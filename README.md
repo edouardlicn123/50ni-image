@@ -1,2 +1,40 @@
 # 50ni-image
-App for some of the sony camera‘s photos transfer.
+
+App for some of the sony camera's photos transfer.
+
+开源 Android 相机客户端：通过 Wi-Fi **PTP/IP（TCP 15740）** 连接 Sony 相机，提供
+**实时取景 · 拍照/录像控制 · 参数调整 · 卡内浏览与下载（JPEG / ARW / 视频）**。
+V1 唯一目标机型：**ILCE-7C（A7C）**；后续机型靠能力探测与 `DeviceProfile` 扩展。
+
+- 许可证：Apache-2.0（`LICENSE` 待添加，属 M0 验收项）
+- 状态：**计划完成、尚未开工**（下一步 M0）→ 见 [devdocs/PROGRESS.md](devdocs/PROGRESS.md)
+- 技术栈：Kotlin 2.x · Jetpack Compose · 纯 JVM 协议层（零第三方依赖）
+- 上游分析参考（只读外部目录，不进本仓库）：`/home/edo/imedecode/`（IEM 7.8.6 逆向分析）
+
+## 文档
+
+| 位置 | 说明 |
+|---|---|
+| [AGENTS.md](AGENTS.md) | **协作者 / AI 先读**：硬规则（clean-room）、目录、流程、DoD |
+| [devdocs/PROGRESS.md](devdocs/PROGRESS.md) | 进度跟踪（唯一真相源）：里程碑状态、当前焦点、阻塞、决策、流水 |
+| [devdocs/IMPLEMENTATION_PLAN.md](devdocs/IMPLEMENTATION_PLAN.md) | V1 实施计划：范围、架构、核心抽象、M0–M7、测试、风险、排期 |
+| [docs/OPEN_SOURCE_APP_PLAN.md](docs/OPEN_SOURCE_APP_PLAN.md) | 立项准备清单：路线选择（PTP/IP vs WebAPI vs CrSDK）、准备项、拍板记录 |
+| [docs/A7C_CAPABILITY.md](docs/A7C_CAPABILITY.md) | A7C 单机能力边界：能做什么、三模式互斥、M0 实机验证清单 |
+| [docs/README.md](docs/README.md) / [devdocs/README.md](devdocs/README.md) | 两个文档目录的定位与索引 |
+
+## 仓库结构（现状 → 目标）
+
+```
+50ni-image/
+├── AGENTS.md         # 协作/AI 工作指引与红线
+├── README.md
+├── docs/             # 对外文档：决策、能力评估、脱敏协议规格（spec/ 待补）
+├── devdocs/          # 开发内部文档：实施计划、进度、设计笔记
+└── （代码模块 M0 起逐步落地：protocol / protocol-replay / device / data / feature / app / tools）
+```
+
+## 合规红线（clean-room）
+
+- **不引入**任何反编译产物（`decompiled*`、`smali_patches`、`extracted`、`libpmmtp.so` 等）
+- **不使用** Sony 商标、图标、`DeveloperID`、`getTp` 常量、APK 证书或私钥
+- 协议实现只依据**协议事实**（数值、时序、字段布局），依据可由公开资料或用户实机抓包复核；细则见 [AGENTS.md](AGENTS.md)
