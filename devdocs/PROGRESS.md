@@ -6,11 +6,11 @@
 | 项 | 值 |
 |---|---|
 | 截至日期 | 2026-12-28 |
-| 当前阶段 | **M0 进行中（部分阻塞：等用户实机；可离线部分推进中，尚未编码）** |
+| 当前阶段 | **M0 进行中（部分阻塞：等用户实机；架构已定型（D11：Flutter UI + 纯 Dart 协议层），可离线推进）** |
 | 当前里程碑 | M0 · 验证与回放底座 |
 | 总体完成度 | 里程碑 0/8；代码 0 行；单测 0；fixture 0 |
 | 仓库 | `/media/edo/data/git/50ni-image`（branch `main`，remote `origin` = `git@github.com:edouardlicn123/50ni-image.git`） |
-| 最近一次提交 | 本次文档基线提交（规划文档迁移 + clean-room 表述清理 + `.gitignore`）；此前 `93ec2f3` Initial commit |
+| 最近一次提交 | 本次架构改型提交（方案 B：Flutter UI + 纯 Dart 协议层，文档同步）；此前 `d3880a1` 文档基线 |
 
 ---
 
@@ -18,9 +18,9 @@
 
 | 里程碑 | 内容 | 估算 | 状态 | 完成度 | 验收口径（摘要） | 证据 / 备注 |
 |---|---|---|---|---|---|---|
-| **M0** | 验证与回放底座 | 3 天 | **进行中**（部分阻塞：实机项等用户；M0-3/4/6 可离线推进） | 0% | 4 项实机验证有结论；3 组抓包并转出 fixture；回放引擎重放一次完整握手；LICENSE 就位 | 见 §2 |
+| **M0** | 验证与回放底座 | 3 天 | **进行中**（部分阻塞：实机项等用户；M0-3/4/6 可离线推进） | 0% | 4 项实机验证有结论；3 组抓包并转出 fixture；回放引擎重放一次完整握手（`dart test`）；LICENSE 就位 + Flutter 工程骨架 | 见 §2 |
 | M1 | 协议核心 | 5 天 | 未开始 | 0% | 回放全流程通过；单测 ≥ 40；真机探测屏连上并打印 139 项属性 | 依赖 M0 |
-| M2 | Android 外壳与连接体验 | 4 天 | 未开始 | 0% | 自动发现并连上；断 Wi-Fi 重连成功；权限拒绝有可读提示 | 依赖 M1 |
+| M2 | Flutter 外壳与连接体验 | 4 天 | 未开始 | 0% | 自动发现并连上；断 Wi-Fi 重连成功；权限拒绝有可读提示 | 依赖 M1 |
 | M3 | 取景与状态 | 3 天 | 未开始 | 0% | 取景 ≥ 10fps；相机模式切换 UI 跟随；回前台不黑屏 | 依赖 M2 |
 | M4 | 拍摄与录像 | 5 天 | 未开始 | 0% | 真实拍照成功；录像 10s 起停事件一致；改 3 个参数相机确认 | 依赖 M3 |
 | M5 | 卡内浏览与下载（智能控制） | 5 天 | 未开始 | 0% | 浏览 100+ 项不崩；下 JPEG+视频成功；杀进程可续传 | 依赖 M4；结论受 M0-1 影响 |
@@ -42,16 +42,16 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | M0-1 | 4 项实机验证（配对入口 / 卡内枚举 / `DeleteObject` / 录像键事件） | 用户 | 未开始 | 结论回填 `docs/A7C_CAPABILITY.md` §5 |
 | M0-2 | 抓 3 组包（握手全序列 / 拍+录 / 下载） | 用户 | 未开始 | 原始 pcap 放 `captures/`（gitignore），脱敏后入库 |
 | M0-3 | `tools/pcap2fixture.py` + `tools/redact.py` | AI | 未开始 | 3 个 JSONL fixture |
-| M0-4 | `protocol-replay` 回放引擎 | AI | 未开始 | 1 个回放单测：重放一次完整握手 |
+| M0-4 | `packages/protocol_replay` 回放引擎 | AI | 未开始 | 1 个回放单测（`dart test`）：重放一次完整握手 |
 | M0-5 | 冻结计划 + 记录 A7C 固件版本 | 双方 | 未开始 | 固件版本写入本文 §3；计划签核 |
-| M0-6 | 仓库就绪：`LICENSE`(Apache-2.0) + `NOTICE`、`.gitignore`、Gradle 工程骨架 | AI | 进行中 | `.gitignore` 已就位；`LICENSE`/`NOTICE`/Gradle 骨架待补（本次提交） |
+| M0-6 | 仓库就绪：`LICENSE`(Apache-2.0) + `NOTICE`、`.gitignore`、Flutter 工程骨架（`app/` + `packages/*` + `camera_platform`）、接入 `phonekit` | AI | 进行中 | `.gitignore`、架构决策文档已就位；`LICENSE`/`NOTICE`/Flutter 骨架/phonekit 接入待补 |
 
 ### 2.2 可立即推进（不依赖相机与用户）
 
-- [ ] M0-6 仓库骨架（Gradle 多模块、`protocol` 空模块、CI 占位、`.gitignore`）
+- [ ] M0-6 剩余：`LICENSE`/`NOTICE` + Flutter 工程骨架（`app/`、`packages/protocol`、`protocol_replay`、`device`、`camera_platform`）+ 接入 `phonekit`
 - [ ] 从外部报告脱敏改写协议规格到 `docs/spec/`（`PTP_IP_PROTOCOL.md` → 分包/握手/操作码/属性/事件/时序几篇）
 - [ ] M0-3 两个 Python 工具（可先用合成 pcap 自测）
-- [ ] M0-4 回放引擎接口（`Transport` + fixture 读取器）
+- [ ] M0-4 回放引擎接口（纯 Dart：`Transport` + fixture 读取器）
 - [ ] 向用户提供一页抓包与实机验证操作手册
 
 ---
@@ -63,7 +63,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | B1 | 用户本机 A7C **固件版本**（`docs/A7C_CAPABILITY.md` §1 的 2.02 为第三方参考机版本） | 写入能力评估与诊断基线 | **等用户回复** |
 | B2 | 4 项实机验证结论（见 `docs/A7C_CAPABILITY.md` §5） | R1/R2 走向：配对能否第三方完成、智能控制能否枚举卡内、删除是否可用 | **等用户执行** |
 | B3 | 3 组抓包（需笔记本共享热点 / 中继，约 30 分钟） | 协议细节从「静态推断」升级为「实测」；回放 fixture 的唯一来源 | **等用户执行** |
-| B4 | 构建环境：本机 PATH 未见 JDK / Gradle / Android SDK | 阻碍建 Gradle 工程 | 待解决（M0-6 时安装；分析项目里有便携 JRE 17 可临时跑脚本，但不含 javac） |
+| B4 | 构建环境：JDK 17（`~/opt/jdk-17`）、Android SDK（`~/android-sdk`）、Gradle 8.9 缓存、Flutter 3.27（`~/flutter`）都在本机，只是不在 PATH | 不阻碍；设置 `JAVA_HOME`/`ANDROID_HOME`/`PATH` 即可 | 已查清：配置环境变量即可 |
 | B5 | 包名 / `applicationId` 未定 | 建工程前需定 | 待用户或 M0-6 时建议默认（如 `dev.50ni.image`） |
 | B6 | 抓包操作手册尚未写 | 用户执行 B3 的前置 | 待产出 |
 
@@ -83,6 +83,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | D8 | 2026-12-28 | **clean-room 红线**：反编译产物不进仓库；只用协议事实 | `AGENTS.md` §2 |
 | D9 | 2026-12-28 | 项目落到 `/media/edo/data/git/50ni-image`；文档分 `docs/`（对外）与 `devdocs/`（开发内部），进度以 `devdocs/PROGRESS.md` 为准 | 本次迁移 |
 | D10 | 2026-12-28 | 文档中外部分析产物统一以只读路径 `/home/edo/imedecode/` 引用，不拷贝 | 本次迁移 |
+| D11 | 2026-12-28 | **架构定型：方案 B —— Flutter UI + 纯 Dart 协议包（零第三方依赖）+ `camera_platform` 薄 Kotlin 插件只做系统胶水**；UI 基座复用 `/media/edo/data/git/phonekit`（path 依赖）。替代 D3 中「协议层做成纯 JVM 模块」的约定 | `devdocs/design/00-ui-stack-decision.md`（A/B/C 对比） |
 
 ---
 
@@ -95,6 +96,8 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | R3 | 双模式互斥造成 UX 复杂 | 已知（确定性风险） | 连接页能力卡片 + 切换向导 |
 | R4 | Wi-Fi ~1 MB/s | 已知（确定性风险） | 缩略图优先、队列+续传+速度显示 |
 | R7 | 协议细节与静态分析有偏差 | **待验证**（B3） | 每个 opcode 先有回放用例再实现 |
+| R11 | Flutter 后台执行受系统限制 | 已知（需对策） | 1MB 分片 + offset 持久化可续传；前台 Service 由 `camera_platform` 承载 |
+| R12 | phonekit 业务耦合 / 依赖偏重 | 已知（可控） | 只用主题/widgets/l10n/权限基座；必要时拆 `phonekit_ui` 子包 |
 
 ---
 
@@ -102,7 +105,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 
 | 指标 | 当前 | M1 目标 | M5 目标 |
 |---|---|---|---|
-| 代码行数（Kotlin，不含生成） | 0 | — | — |
+| 代码行数（Dart + Kotlin，不含生成） | 0 | — | — |
 | 单测数 | 0 | ≥ 40 | — |
 | 回放 fixture 数 | 0 | 3 | — |
 | 回放用例数 | 0 | ≥ 1/opcode（用到的） | — |
@@ -134,6 +137,12 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 - 仓库基线：新增 `.gitignore`（`captures/`、`*.pcap*`、Gradle/Android 构建产物等），防原始抓包误入库。
 - 计划对齐：`IMPLEMENTATION_PLAN.md` M0 任务表补齐 M0-6 并修正验收口径；本文件 M0 状态改为「进行中（部分阻塞）」、M0-6 改为进行中。
 - **下一步**：补 `LICENSE`/`NOTICE` 与 Gradle 骨架（M0-6），或先做可离线推进的 M0-3 工具 / M0-4 回放接口；B1–B3 仍等用户。
+
+### 2026-12-28 · 架构定型：方案 B（Flutter UI + 纯 Dart 协议层）
+- 新增 `devdocs/design/00-ui-stack-decision.md`：对比 A（Flutter + Kotlin 桥接）/ B（纯 Dart 协议 + Flutter）/ C（Kotlin + Compose），拍板 **B**（D11）；约束：`packages/protocol` 纯 Dart 零第三方依赖、`camera_platform` 只做系统胶水、UI 复用 `phonekit`（现位于 `/media/edo/data/git/phonekit`）。
+- 同步改型：`IMPLEMENTATION_PLAN.md`（技术选型、模块结构、核心抽象、并发模型、M0–M7、测试命令 `dart test`/`flutter test`、风险 R11–R12、工程约定）、`AGENTS.md`（速览/技术边界/目录/环境/不要做）、`README.md`、`docs/OPEN_SOURCE_APP_PLAN.md`（加历史口径说明）。
+- 环境核实：JDK 17（`~/opt/jdk-17`）、Android SDK（`~/android-sdk`）、Gradle 8.9 缓存、Flutter 3.27 / Dart 3.6（`~/flutter`）均在本机，仅不在 PATH；B4 改为「配置环境变量即可」。
+- **下一步**：M0-6 剩余（LICENSE/NOTICE + Flutter 工程骨架 + phonekit 接入）或 M0-3/M0-4 离线工具与回放；B1–B3 仍等用户。
 
 ---
 

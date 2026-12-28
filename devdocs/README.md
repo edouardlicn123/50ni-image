@@ -6,8 +6,9 @@
 
 | 文件 | 内容 | 维护节奏 |
 |---|---|---|
-| [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | V1 实施计划：范围、架构、核心抽象、线程模型、M0–M7 里程碑与验收、测试、风险、排期 | 计划性变更时改；变更须在 `PROGRESS.md` 流水记一条 |
+| [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | V1 实施计划：范围、架构、核心抽象、并发模型、M0–M7 里程碑与验收、测试、风险、排期 | 计划性变更时改；变更须在 `PROGRESS.md` 流水记一条 |
 | [PROGRESS.md](PROGRESS.md) | **进度唯一真相源**：里程碑状态、当前焦点、阻塞/待用户、决策记录、量化指标、进度流水 | 每次任务完成或状态变化后立即更新 |
+| [design/00-ui-stack-decision.md](design/00-ui-stack-decision.md) | 架构决策：UI 栈与协议层语言（A/B/C → 方案 B：Flutter UI + 纯 Dart 协议层）及不可协商约束 | 决策已拍板；变更须新开决策记录 |
 | `design/` | 按里程碑沉淀的设计笔记（接口草案、状态机细节、实测记录） | 按需新建（M1 起） |
 
 ## 规则

@@ -7,9 +7,10 @@ App for some of the sony camera's photos transfer.
 V1 唯一目标机型：**ILCE-7C（A7C）**；后续机型靠能力探测与 `DeviceProfile` 扩展。
 
 - 许可证：Apache-2.0（`LICENSE` 待添加，属 M0 验收项）
-- 状态：**计划完成、尚未开工**（下一步 M0）→ 见 [devdocs/PROGRESS.md](devdocs/PROGRESS.md)
-- 技术栈：Kotlin 2.x · Jetpack Compose · 纯 JVM 协议层（零第三方依赖）
+- 状态：**M0 进行中（部分阻塞：实机项等用户）** → 见 [devdocs/PROGRESS.md](devdocs/PROGRESS.md)
+- 技术栈：Flutter 3.x（Dart 3.6）· 纯 Dart 协议层（零第三方依赖）· `camera_platform` 薄 Kotlin 插件（系统胶水）· UI 基座复用 `phonekit`
 - 上游分析参考（只读外部目录，不进本仓库）：`/home/edo/imedecode/`（IEM 7.8.6 逆向分析）
+- UI 共享库：`/media/edo/data/git/phonekit`（本地 Flutter package）
 
 ## 文档
 
@@ -18,6 +19,7 @@ V1 唯一目标机型：**ILCE-7C（A7C）**；后续机型靠能力探测与 `D
 | [AGENTS.md](AGENTS.md) | **协作者 / AI 先读**：硬规则（clean-room）、目录、流程、DoD |
 | [devdocs/PROGRESS.md](devdocs/PROGRESS.md) | 进度跟踪（唯一真相源）：里程碑状态、当前焦点、阻塞、决策、流水 |
 | [devdocs/IMPLEMENTATION_PLAN.md](devdocs/IMPLEMENTATION_PLAN.md) | V1 实施计划：范围、架构、核心抽象、M0–M7、测试、风险、排期 |
+| [devdocs/design/00-ui-stack-decision.md](devdocs/design/00-ui-stack-decision.md) | 架构决策：为何选 Flutter UI + 纯 Dart 协议层（方案 B）与不可协商的约束 |
 | [docs/OPEN_SOURCE_APP_PLAN.md](docs/OPEN_SOURCE_APP_PLAN.md) | 立项准备清单：路线选择（PTP/IP vs WebAPI vs CrSDK）、准备项、拍板记录 |
 | [docs/A7C_CAPABILITY.md](docs/A7C_CAPABILITY.md) | A7C 单机能力边界：能做什么、三模式互斥、M0 实机验证清单 |
 | [docs/README.md](docs/README.md) / [devdocs/README.md](devdocs/README.md) | 两个文档目录的定位与索引 |
@@ -29,8 +31,11 @@ V1 唯一目标机型：**ILCE-7C（A7C）**；后续机型靠能力探测与 `D
 ├── AGENTS.md         # 协作/AI 工作指引与红线
 ├── README.md
 ├── docs/             # 对外文档：决策、能力评估、脱敏协议规格（spec/ 待补）
-├── devdocs/          # 开发内部文档：实施计划、进度、设计笔记
-└── （代码模块 M0 起逐步落地：protocol / protocol-replay / device / data / feature / app / tools）
+├── devdocs/          # 开发内部文档：实施计划、进度、design/ 决策与设计笔记
+├── packages/         # 纯 Dart：protocol（零第三方依赖）/ protocol_replay / device
+├── camera_platform/  # 本地 Flutter 插件（Kotlin）：网络绑定、前台 Service、MediaStore、USB MTP
+├── app/              # Flutter App：data / features / theme
+└── tools/            # pcap2fixture.py、redact.py（M0 起落地）
 ```
 
 ## 合规红线（clean-room）

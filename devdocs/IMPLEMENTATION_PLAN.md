@@ -1,10 +1,11 @@
 # 50ni-image · 实施计划（V1：A7C）
 
 > 输入：`../docs/OPEN_SOURCE_APP_PLAN.md`（路线与拍板）、`../docs/A7C_CAPABILITY.md`（测试机能力边界）、
+> `design/00-ui-stack-decision.md`（**UI 栈与协议层语言决策：方案 B = Flutter UI + 纯 Dart 协议层**）、
 > 外部只读参考 `/home/edo/imedecode/docs/PTP_IP_PROTOCOL.md`（协议规格）、`/home/edo/imedecode/docs/CODE_DESIGN.md`（设计参考）、
 > `/home/edo/imedecode/ptpip_enums.json`（枚举数值）。**这些外部报告不进本仓库**（clean-room 红线，见根目录 `AGENTS.md`）。
 > 本文是**可执行计划**：范围、架构、里程碑、验收标准、风险、排期。
-> 状态：待开工（M0 尚未开始）；进度实时状态见 `PROGRESS.md`。
+> 状态：M0 进行中（部分阻塞：实机项等用户）；进度实时状态见 `PROGRESS.md`。
 
 ---
 
@@ -28,7 +29,7 @@
 | 云端/账号/同步 | 与「开源本地工具」定位无关 |
 | 多机同时控制 | V2 |
 | 其它机型兼容性承诺 | 仅 A7C 实测；靠能力探测不崩，但不承诺 |
-| iOS / 桌面端 | V2 再评估（协议层是纯 Kotlin/JVM，为复用留了口） |
+| iOS / 桌面端 | V2 再评估（协议层是纯 Dart 包，为跨平台复用留了口） |
 | USB PTP 控制 | V1 的 USB 只做 MTP 读卡；PTP-USB transport 留接口 |
 
 ### 1.3 前置约束（来自 A7C 实测，决定设计）
@@ -36,7 +37,7 @@
 | 约束 | 设计含义 |
 |---|---|
 | 发现走 UPnP + HTTP 64321（`/dd.xml`、`/DigitalImagingDesc.xml`） | M2 要同时支持 SSDP 发现与手动 IP |
-| PTP/IP over TCP 15740，命令/事件两条连接 | 传输层必须是双连接；事件通道独立协程 |
+| PTP/IP over TCP 15740，命令/事件两条连接 | 传输层必须是双连接；事件通道独立异步读循环 |
 | `X_PTP_PairingNecessity=Necessary`，随机 GUID 被 `Init_Fail` 拒 | 配对是独立功能（M1），GUID 持久化；首次配对路径待 M0-1 确认 |
 | 「智能控制」与「PC Remote」互斥；前者可浏览旧片(JPEG)，后者可 RAW 只能拿最新一张 | V1 就做**双模式**：`ControlMode` 抽象，两种会话；UI 明确提示当前能做什么 |
 | Wi-Fi 实测 ≈0.95 MB/s | 浏览只加载缩略图；下载队列 + 进度 + 断点续传；下载 RAW 建议 USB |
@@ -49,19 +50,20 @@
 
 | 项 | 选择 | 理由 |
 |---|---|---|
-| 语言 / UI | Kotlin 2.x + Jetpack Compose（Material 3） | 单语言、声明式 UI |
-| 异步 | 协程 + `Flow`/`SharedFlow` | 事件总线、状态流天然匹配 |
-| 模块边界 | 多模块 Gradle：协议层是**纯 JVM 模块** | 可单测、可回放、可与 UI 解耦 |
-| 序列化 | `kotlinx.serialization`（仅配置与诊断包） | 二进制协议手写编解码，不上库 |
-| 网络 | 原生 `java.nio` / `Socket`（`TcpTransport`） | 协议是裸 TCP，HTTP 发现用 `HttpURLConnection` 即可 |
-| 持久化 | `DataStore`（GUID、设置）；`MediaStore`（下载落盘） | 系统托管，免权限烦恼 |
-| 后台 | 前台 Service（下载队列） | Android 14+ 需要 `dataSync` 类型 + 通知 |
-| 图片 | `Coil`（缩略图） | Compose 原生 |
-| 测试 | JUnit5 + 回放 fixture（JSONL，来自 pcap） | 无相机也能回归协议层 |
-| 构建 | Gradle 8.x / AGP 8.x，`minSdk 26`，`targetSdk 35` | Android 8.0 起覆盖绝大多数 |
+| 语言 / UI | Dart 3.6+ · Flutter 3.27+（Material 3） | 单语言全栈；复用 phonekit 的 UI 基座与现有 Flutter 经验（D11） |
+| UI 基座 | `/media/edo/data/git/phonekit`（path 依赖，后续可改 git 依赖） | 主题 / 通用 widgets / l10n 引擎 / 权限基座；其 watermark、docx、xlsx、gps 等业务模块不使用 |
+| 异步 / 状态 | Dart `async`/`Stream`/`Isolate`；`ValueNotifier` / `ChangeNotifier` + `StreamController` | 与 phonekit 的 ValueNotifier 风格一致，不额外引三方状态管理库 |
+| 协议层 | `packages/protocol`：**纯 Dart 包** | 不依赖 Flutter / 平台 API；**零第三方依赖**；`dart test` 可离线回放 |
+| 平台胶水 | `camera_platform`：本地 Flutter 插件（Kotlin/Android，`MethodChannel`/`EventChannel`） | 只做系统能力：网络绑定、`MulticastLock`、前台 Service、MediaStore、权限、USB MTP；**不写协议逻辑** |
+| 网络 | `dart:io` `Socket` / `RawDatagramSocket` + `camera_platform` 的进程级网络绑定 | 协议是裸 TCP；SSDP 组播需要原生 `MulticastLock` |
+| 持久化 | `shared_preferences`（设置、GUID） + `path_provider`（队列状态、`.part`） + MediaStore（成品） | 轻量，避免数据库迁移负担 |
+| 后台 | 前台 Service（`camera_platform`，Kotlin，`dataSync` + 通知） | Android 14+ 约束；下载期间保活 |
+| 图片 | Flutter `Image.memory` / `RawImage` + 自建缩略图内存/磁盘缓存 | 不引 Android-only 的 Coil；取景帧自行控制队列 |
+| 测试 | `dart test`（packages）+ `flutter test`（app）+ JSONL 回放 fixture | 无相机也能回归协议层 |
+| 构建 | Flutter 3.27 / Dart 3.6；AGP / Gradle 随 Flutter 模板；`minSdk 26`，`targetSdk 35` | 覆盖主流设备；本机工具链见 `AGENTS.md` §8 |
 | 许可证 | Apache-2.0；`NOTICE` 声明与 Sony 无关 | 拍板 5 |
 
-**依赖红线**：`core:protocol` 模块**零第三方依赖**（只用 Kotlin stdlib + JDK）。
+**依赖红线**：`packages/protocol` 包**零第三方依赖**（仅 Dart SDK，不依赖 Flutter）；`camera_platform` 不含协议层逻辑。
 
 ---
 
@@ -74,44 +76,46 @@
 ├── AGENTS.md                 # 给 AI/协作者的工作约定与红线
 ├── README.md
 ├── docs/                     # 对外文档：决策记录、能力评估、脱敏后的协议规格（spec/，待补）
-├── devdocs/                  # 开发内部文档：本计划、PROGRESS.md（进度）、设计笔记
-├── protocol/                 # 纯 JVM（无 Android）：协议核心
-│   ├── packet/               # 8B 包头编解码、全部包类型(1..14)
-│   ├── transaction/          # Operation 请求/响应/数据三阶段、事务表、超时重试
-│   ├── sdio/                 # 0x92xx 私有操作、属性数据集编解码、ControlDevice
-│   ├── event/                # 事件通道解析（0xC2xx / 0x4000 段）
-│   ├── session/              # 会话状态机（握手 → 初始化 → Ready → 断开）
-│   └── model/                # 139 属性码/26 事件码/33 操作码/37 响应码的枚举与值对象
-├── protocol-replay/          # 纯 JVM：把 pcap fixture 当“假相机”，供单测与离线调试
-├── device/                   # 纯 JVM：DeviceProfile(A7cProfile) + 能力探测结果模型
-├── data/                     # Android：CameraRepository、网络绑定、权限、DataStore、MediaStore
-├── feature/
-│   ├── connect/              # 发现列表 / 手动 IP / 配对引导 / 模式切换向导
-│   ├── liveview/             # 取景 + 状态栏
-│   ├── capture/              # 快门、录像、参数面板
-│   └── gallery/              # 卡内浏览、缩略图网格、下载队列、本地已下载
-├── app/                      # 装配、导航、主题、前台 Service、诊断包导出
+├── devdocs/                  # 开发内部文档：本计划、PROGRESS.md（进度）、design/（决策与设计）
+├── packages/
+│   ├── protocol/             # 纯 Dart（零第三方依赖，不依赖 Flutter）
+│   │   ├── lib/src/packet/        # 8B 包头编解码、全部包类型(1..14)
+│   │   ├── lib/src/transaction/   # Operation 请求/响应/数据三阶段、事务表、超时重试
+│   │   ├── lib/src/sdio/          # 0x92xx 私有操作、属性数据集编解码、ControlDevice
+│   │   ├── lib/src/event/         # 事件通道解析（0xC2xx / 0x4000 段）
+│   │   ├── lib/src/session/       # 会话状态机（握手 → 初始化 → Ready → 断开）
+│   │   ├── lib/src/transport/     # Transport 抽象 + SocketTransport（dart:io）
+│   │   └── lib/src/model/         # 33 操作码/37 响应码/26 事件码/139 属性码等枚举与值对象
+│   ├── protocol_replay/      # 纯 Dart：把 JSONL fixture 当“假相机”，供单测与离线调试
+│   └── device/               # 纯 Dart：DeviceProfile(A7cProfile) + 能力探测结果模型
+├── camera_platform/          # 本地 Flutter 插件（Kotlin/Android）：网络绑定、MulticastLock、前台服务、MediaStore、权限、USB MTP
+├── app/                      # Flutter App
+│   ├── lib/data/             # CameraRepository、状态流、下载队列、设置持久化、CameraBackend 装配
+│   ├── lib/features/         # connect / liveview / capture / gallery / settings / diagnostics
+│   ├── lib/theme/            # phonekit 主题接入 + 相机暗色/沉浸式样式
+│   └── lib/main.dart
 ├── tools/
 │   ├── pcap2fixture.py       # pcap → JSONL fixture（离线）
 │   └── redact.py             # 抓包脱敏（GUID / MAC / 序列号）
-└── (docs/spec/ 待 M0 起从外部报告脱敏改写，见 §7 工程约定)
+└── captures/                 # 原始抓包（.gitignore，不入库）
 ```
 
-**依赖方向**：`app → feature → data → device → protocol`；`protocol` 不反向依赖任何模块；
-`feature` 之间不互相依赖（通过 `data` 的 repository 通信）。
+**依赖方向**：`app → camera_platform（系统能力）`、`app → device → protocol`；`protocol_replay` 仅在测试中使用；`protocol` 不反向依赖任何模块；`features/` 之间不互相 import（通过 `data/` 的 repository 通信）。
 
 ### 3.2 核心抽象（先定接口，再填实现）
 
 | 抽象 | 职责 | 关键方法/状态 |
 |---|---|---|
-| `Transport` | 字节流通道（TCP 真机 / Replay 假相机） | `connect() / send(ByteArray) / receive(): ByteArray / close()` |
-| `PtpIpCodec` | 包编解码 | `decode(header+body): Packet` / `encode(Packet): ByteArray` |
-| `TransactionEngine` | 事务调度 | `submit(operation, params, data?): Result`（挂起函数，内部 tid/超时/重试） |
-| `EventChannel` | 事件分发 | `events: Flow<CameraEvent>` + Probe 应答 |
-| `CameraSession` | 会话状态机 | `State: Idle/Handshaking/Initializing/Ready/Failed` |
+| `Transport` | 字节流通道（TCP 真机 / Replay 假相机） | `connect() / send(Uint8List) / Stream<Uint8List> receive / close()` |
+| `PtpIpCodec` | 包编解码 | `decode(header+body): Packet` / `encode(Packet): Uint8List` |
+| `TransactionEngine` | 事务调度 | `Future<Result> submit(operation, params, data?)`（内部 tid/超时/重试） |
+| `EventChannel` | 事件分发 | `Stream<CameraEvent> events` + Probe 应答 |
+| `CameraSession` | 会话状态机 | `State: Idle / Handshaking / Initializing / Ready / Busy / Failed / Closed` |
+| `CameraBackend` | 后端抽象（未来 CrSDK / USB 可替换） | `discover / connect / liveview / events / props / gallery / transfer` |
 | `DeviceProfile` | 机型差异点 | `A7cProfile`: 初始化序列差异、分片步长 1MB、引导文案 |
 | `Capability` | 能力探测结果 | `prop(code): PropCapability?`（值域、可写、当前值） |
-| `CameraRepository` | 面向 UI 的单一入口 | `state: StateFlow<CameraState>`、`capture()`、`setProp()`、`browse()`、`download()` |
+| `CameraRepository` | 面向 UI 的单一入口 | `state: ValueListenable<CameraState>`、`capture()`、`setProp()`、`browse()`、`download()` |
+| `CameraPlatform` | `camera_platform` 插件的 Dart 门面 | 网络绑定 / MulticastLock / 前台服务 / MediaStore / 权限 / USB MTP |
 | `ControlMode` | 会话模式 | `SmartphoneControl` / `PcRemote` / `UsbMtp` |
 
 ### 3.3 会话状态机（协议层）
@@ -126,12 +130,13 @@ Idle → Discovering → Handshaking(InitCommandRequest/Ack)
     → Closed
 ```
 
-### 3.4 线程模型
+### 3.4 并发模型（Dart / Flutter）
 
-- 1 个 `Dispatchers.IO` 读循环（命令连接）；1 个独立读循环（事件连接）
-- 事务全部以 `suspend` 暴露；同一时刻仅允许 1 个在途事务（相机侧是串行的）
-- 事件流 `SharedFlow(extraBufferCapacity=64)`；UI 用 `collectAsStateWithLifecycle`
-- 下载队列单独串行（避免和事务抢带宽；A7C 的 1MB/s 经不起并发）
+- 协议核心跑在主 isolate 的事件循环：两条 TCP 连接各用 `Socket` 异步流读取；事务全部以 `Future` 暴露，同一时刻仅允许 1 个在途事务（相机侧串行）
+- 事件流用 `StreamController.broadcast`；UI 用 `ValueListenableBuilder` / `StreamBuilder`（与 phonekit 风格一致）
+- LiveView 帧队列长度 1（只保留最新帧，丢旧帧）；JPEG 解码交给 Flutter 引擎，避免阻塞 UI
+- 下载队列单独串行（避免和事务抢带宽；A7C 的 1MB/s 经不起并发）；分片写入走异步文件 I/O，必要时下放 `Isolate.run`；断点状态持久化
+- 后台保活由 `camera_platform` 的前台 Service 承担；平台调用经 `MethodChannel` / `EventChannel`，Dart 侧不直接触碰 Android API
 
 ---
 
@@ -146,33 +151,34 @@ Idle → Discovering → Handshaking(InitCommandRequest/Ack)
 | M0-1 | 用户执行 4 项实机验证（配对入口 / 卡内枚举 / DeleteObject / 录像键），记录结论 | `A7C_CAPABILITY.md` §5 回填 |
 | M0-2 | 抓 3 组包：握手全序列、拍+录、下载（缩略图 + 原图） | `captures/*.pcapng`（脱敏后入库） |
 | M0-3 | `pcap2fixture.py` + `redact.py` | 3 个 JSONL fixture |
-| M0-4 | `protocol-replay` 回放引擎：读 fixture 回答请求 | 1 个回放单测通过 |
+| M0-4 | `packages/protocol_replay` 回放引擎：读 fixture 回答请求（纯 Dart） | 1 个回放单测（`dart test`）通过 |
 | M0-5 | 冻结本计划 + 记录 A7C 固件版本 | 计划签核 |
-| M0-6 | 仓库就绪：`LICENSE`(Apache-2.0) + `NOTICE`、`.gitignore`、Gradle 工程骨架 | 首个 `feat:` 提交 |
+| M0-6 | 仓库就绪：`LICENSE`(Apache-2.0) + `NOTICE`、`.gitignore`、Flutter 工程骨架（`app/` + `packages/*` + `camera_platform`）、接入 `phonekit` | 首个 `feat:` 提交；`flutter analyze` / `dart test` 离线可跑 |
 
-**验收**：回放引擎能完整「重放」一次握手；4 项验证有结论；仓库就绪（`LICENSE`/`NOTICE`/`.gitignore`/Gradle 骨架）并有首个 `feat:` 提交。
+**验收**：回放引擎能完整「重放」一次握手；4 项验证有结论；仓库就绪（`LICENSE`/`NOTICE`/`.gitignore`/Flutter 工程骨架 + `phonekit` 接入）并有首个 `feat:` 提交。
 
 ### M1 · 协议核心（约 5 天）
 
-| # | 任务 | 输出类 |
+| # | 任务 | 输出 |
 |---|---|---|
-| M1-1 | 包头 + 全部包类型编解码（含 UTF-16 名、GUID） | `packet/*`，单测 20+ |
+| M1-1 | 包头 + 全部包类型编解码（含 UTF-16 名、GUID） | `packages/protocol` `packet/*`，单测 20+ |
 | M1-2 | 事务层：请求/响应/数据三阶段、tid、超时、重试、取消 | `transaction/TransactionEngine` |
 | M1-3 | 握手 + Probe 应答 + 事件通道 | `session/Handshake`、`event/EventChannel` |
 | M1-4 | 初始化状态机（SDIO 三步 + GetExtDeviceInfo） | `session/CameraSession` |
-| M1-5 | 属性数据集编解码 + 139 属性表 + 能力探测 | `sdio/PropertyCodec`、`DeviceProfile` |
+| M1-5 | 属性数据集编解码 + 139 属性表 + 能力探测 | `sdio/PropertyCodec`、`packages/device` `A7cProfile` |
 | M1-6 | 配对：GUID 生成/持久化 + 首次配对引导流程（依 M0-1 结论） | `session/Pairing` |
 
-**验收**：回放 fixture 上全流程通过；单测 ≥ 40 个；真机（debug 探测屏）能连上并打印设备信息 + 属性表 + 收到事件。
+**验收**：回放 fixture 上全流程通过；`dart test` 单测 ≥ 40 个；真机（Flutter debug 探测屏）能连上并打印设备信息 + 属性表 + 收到事件。
 
-### M2 · Android 外壳与连接体验（约 4 天）
+### M2 · Flutter 外壳与连接体验（约 4 天）
 
 | # | 任务 | 说明 |
 |---|---|---|
-| M2-1 | 网络底座：`requestNetwork` + `bindProcessToNetwork`、`MulticastLock`、SSDP | 相机 AP 无外网时的关键 |
+| M2-1 | 网络底座：`camera_platform` 提供 `requestNetwork` + `bindProcessToNetwork` + `NetworkCallback`、`MulticastLock`（SSDP 用 `RawDatagramSocket`） | 相机 AP 无外网时的关键 |
 | M2-2 | 权限流：`INTERNET`、`NEARBY_WIFI_DEVICES`(33+)、`ACCESS_NETWORK_STATE`、通知(前台服务) | 拒绝后的降级（手动 IP） |
-| M2-3 | 连接页：发现列表（fresh/已配对）、手动 IP、配对引导、错误与重试 | Compose |
-| M2-4 | 断线重连与状态恢复（回前台/切 Wi-Fi） | 退避策略 |
+| M2-3 | 应用外壳与主题：接入 phonekit（`AppTheme`/`AppPalette`/`ThemeController`/`L10n`/`SurfaceCard` 等），注入中/英翻译表 | 复用 UI 基座 |
+| M2-4 | 连接页：发现列表（fresh/已配对）、手动 IP、配对引导、错误与重试 | Flutter |
+| M2-5 | 断线重连与状态恢复（回前台/切 Wi-Fi） | 退避策略 |
 
 **验收**：连 A7C 自动发现并连上；断 Wi-Fi → 重连成功；飞行模式/拒绝权限有可读提示。
 
@@ -180,9 +186,9 @@ Idle → Discovering → Handshaking(InitCommandRequest/Ack)
 
 | # | 任务 |
 |---|---|
-| M3-1 | LiveView：`GetObject 0xFFFFC002` 轮询（33ms 节流、丢帧策略、JPEG 解码显示） |
+| M3-1 | LiveView：`GetObject 0xFFFFC002` 轮询（33ms 节流、丢帧策略、JPEG 帧经 `Image.memory` / `RawImage` 显示） |
 | M3-2 | 状态栏：电量、存储介质/剩余张数、拍摄模式、当前参数值（属性↔UI 映射） |
-| M3-3 | 性能：帧队列长度 1（只保留最新帧），避免主线程卡顿 |
+| M3-3 | 性能：帧队列长度 1（只保留最新帧）、`RepaintBoundary`、避免主 isolate 卡顿 |
 
 **验收**：取景稳定 ≥10fps；切换相机模式（M/A/S/P）UI 跟随；后台回来不黑屏。
 
@@ -203,8 +209,8 @@ Idle → Discovering → Handshaking(InitCommandRequest/Ack)
 |---|---|
 | M5-1 | `SetContentsTransferMode(ON)` 会话切换 + 5s 异步确认（`0xC20D`/`0xD295`） |
 | M5-2 | 浏览：`GetStorageIDs → GetObjectHandles → GetObjectInfo`，分页 + Photo/Video 过滤（`EnumContentFilter`） |
-| M5-3 | 缩略图网格（Coil + 占位/失败态），滚动不阻塞 |
-| M5-4 | 下载队列：`GetPartialObject` 1MB 分片、`.part` 断点续传、进度、并发=1、前台 Service、MediaStore 落盘 |
+| M5-3 | 缩略图网格（`GridView.builder` + 内存/磁盘缓存 + 占位/失败态），滚动不阻塞 |
+| M5-4 | 下载队列：`GetPartialObject` 1MB 分片、`.part` 断点续传、进度、并发=1、前台 Service（`camera_platform`）、MediaStore 落盘 |
 | M5-5 | 错误处理：空间不足、相机断开中断、权限不足（写 MediaStore） |
 
 **验收**：浏览 100+ 项不崩；下载 JPEG 1 张 + 视频 1 段成功；中途杀 App 后重进能续传。
@@ -214,7 +220,7 @@ Idle → Discovering → Handshaking(InitCommandRequest/Ack)
 | # | 任务 |
 |---|---|
 | M6-1 | `PcRemote` 会话：引导用户切相机菜单 → 连上后取最新一张（`0xFFFFC001`）、下 ARW |
-| M6-2 | USB MTP：`UsbManager` + `MtpDevice` 读卡内全部（ARW 原图），不做 USB 控制 |
+| M6-2 | USB MTP：`camera_platform` 内用 `UsbManager` + `MtpDevice` 读卡内全部（ARW 原图），不做 USB 控制 |
 | M6-3 | 删除：若 M0-3 通过则用 `DeleteObject(0x100B)`，否则从 UI 移除并在文档说明 |
 | M6-4 | 模式切换向导：明确「现在能做什么/不能做什么」 |
 
@@ -224,10 +230,10 @@ Idle → Discovering → Handshaking(InitCommandRequest/Ack)
 
 | # | 任务 |
 |---|---|
-| M7-1 | 诊断包导出：设备描述 XML + 属性 dump + 会话日志（脱敏），一键分享 |
+| M7-1 | 诊断包导出：设备描述 XML + 属性 dump + 会话日志（脱敏），一键分享（`share_plus`） |
 | M7-2 | 错误文案：37 个响应码 → 可读中文；统一 `CameraError` |
 | M7-3 | 设置：手动 IP、默认模式、缓存上限、清缓存 |
-| M7-4 | i18n（中/英）、深浅色、无障碍（contentDescription） |
+| M7-4 | i18n（中/英，phonekit `L10n`）、深浅色、无障碍（`Semantics`） |
 | M7-5 | 文档与发布：README、LICENSE、NOTICE、CONTRIBUTING、issue 模板、v1.0.0 GitHub Release |
 
 **验收**：v1.0.0 tag + 构建产物；新用户按 README 5 分钟连上；诊断包能脱敏导出。
@@ -253,11 +259,11 @@ Idle → Discovering → Handshaking(InitCommandRequest/Ack)
 
 | 层 | 内容 | 运行时机 |
 |---|---|---|
-| **L1 单元测试** | 包编解码、数据集编解码、状态机转换、属性映射、分片/续传算法 | 每次提交（CI） |
-| **L2 回放测试** | 用 M0 的 fixture 驱动 `CameraSession` 走完整流程；每个新 opcode 都要有回放用例 | 每次提交（CI） |
+| **L1 单元测试** | 包编解码、数据集编解码、状态机转换、属性映射、分片/续传算法（`packages/*`，`dart test`） | 每次提交（CI） |
+| **L2 回放测试** | 用 M0 的 fixture 驱动 `CameraSession` 走完整流程（`packages/protocol_replay`，`dart test`）；每个新 opcode 都要有回放用例 | 每次提交（CI） |
 | **L3 真机 smoke** | 用户按清单手测（见每里程碑验收） | 每个里程碑结束 |
 
-**CI 门禁**：`./gradlew test` 全绿 + detekt/ktlint + 禁止 workflow 里跑真机。
+**CI 门禁**：`dart test`（各 packages）+ `flutter analyze` + `flutter test` 全绿 + `dart format --output=none --set-exit-if-changed`；禁止 workflow 里跑真机。
 
 ### 5.2 真机 smoke 清单（固定模板，每里程碑复用）
 
@@ -292,6 +298,8 @@ Idle → Discovering → Handshaking(InitCommandRequest/Ack)
 | R8 | 单机型过拟合 | 确定 | 中 | `DeviceProfile` + 能力探测驱动 UI；诊断包收集社区机型数据 |
 | R9 | 合规风险（代码被指搬运 IEM 反编译结果） | 低 | 高 | 只按 `PTP_IP_PROTOCOL.md` 的规格重写；不引入任何 smali/jadx 产物；NOTICE 写明 clean-room |
 | R10 | 固件升级后行为变化 | 低 | 中 | 能力探测 + 版本记录在诊断包 |
+| R11 | Flutter 后台执行受系统限制（前台 Service 下 Dart isolate 被回收/断连） | 中 | 中 | 下载分片小（1MB）+ offset 持久化，恢复后可续传；前台 Service 由 `camera_platform` 原生插件承载；必要时把下载循环下放原生侧 |
+| R12 | phonekit 业务耦合 / 依赖偏重（geolocator、sensors_plus、image、archive） | 中 | 低 | 只使用其主题/widgets/l10n/权限基座；如包体或冲突成问题，拆出只含 UI 基座的子包 |
 
 ---
 
@@ -301,8 +309,9 @@ Idle → Discovering → Handshaking(InitCommandRequest/Ack)
 - **提交**：`feat(protocol): ...` / `fix(app): ...` 约定式提交；一个提交只做一件事。
 - **分支**：`main` 保护，功能短分支合并；每个里程碑一个 tag（`v0.x`）。
 - **版本**：`0.1.0`(M1) → `0.2.0`(M2) → `0.3.0`(M3–M4) → `0.4.0`(M5) → `0.5.0`(M6) → `1.0.0`(M7)。
-- **目录**：`docs/spec/` 放对外规格（从外部报告脱敏改写，去掉 IEM 类名与内部细节，只留协议事实）；`docs/` 放决策与能力文档；`devdocs/` 放本计划、`PROGRESS.md`、设计笔记（不进用户文档站）。
-- **日志**：结构化（tag 前缀），默认 INFO，debug 包可开 DEBUG；日志里不打印 GUID 全量、不打印文件路径。
+- **目录**：`packages/` 放纯 Dart 协议与模型（`protocol` / `protocol_replay` / `device`）；`camera_platform/` 放 Android 系统胶水插件（Kotlin）；`app/` 放 Flutter 应用；`docs/spec/` 放对外规格（从外部报告脱敏改写，去掉 IEM 类名与内部细节，只留协议事实）；`docs/` 放决策与能力文档；`devdocs/` 放本计划、`PROGRESS.md`、`design/`（不进用户文档站）。
+- **依赖红线**：`packages/protocol` 零第三方依赖、不依赖 Flutter；`camera_platform` 不含协议逻辑；UI 复用 `phonekit`（path 依赖）只用于主题/widgets/l10n/权限基座。
+- **日志**：结构化（tag 前缀，`dart:developer` `log` 封装），默认 INFO，debug 包可开 DEBUG；日志里不打印 GUID 全量、不打印文件路径。
 
 ---
 
@@ -319,10 +328,10 @@ Idle → Discovering → Handshaking(InitCommandRequest/Ack)
 
 ## 9. V2 展望（不在本计划内）
 
-- 多机型：按社区诊断包补 `DeviceProfile`；接 CrSDK 覆盖新机型
-- USB PTP 控制（`Transport` 已留口）
+- 多机型：按社区诊断包补 `DeviceProfile`；接 CrSDK 覆盖新机型（作为独立 `CameraBackend` 实现）
+- USB PTP 控制（`CameraBackend` 已留口）
 - 蓝牙唤醒 / 位置信息写入
-- 其它平台（协议层是纯 Kotlin，桌面 JVM 可复用）
+- 其它平台：纯 Dart 协议包可直接复用；Flutter 桌面端、iOS 均在可评估范围内（iOS 需另做平台胶水）
 
 ---
 
@@ -330,8 +339,9 @@ Idle → Discovering → Handshaking(InitCommandRequest/Ack)
 
 | 计划内容 | 依据文档 | 位置 |
 |---|---|---|
-| 路由选择 / 为什么 PTP/IP | `OPEN_SOURCE_APP_PLAN.md` §0 | `docs/OPEN_SOURCE_APP_PLAN.md` |
+| 路线选择 / 为什么 PTP/IP | `OPEN_SOURCE_APP_PLAN.md` §0 | `docs/OPEN_SOURCE_APP_PLAN.md` |
 | A7C 能力边界 / 实测数字 | `A7C_CAPABILITY.md` | `docs/A7C_CAPABILITY.md` |
+| UI 栈与协议层语言（方案 B） | `design/00-ui-stack-decision.md` | `devdocs/design/00-ui-stack-decision.md` |
 | 握手、操作码、属性、事件、控制码 | `PTP_IP_PROTOCOL.md` §2–§9 | 外部参考 `/home/edo/imedecode/docs/`（待脱敏改写进 `docs/spec/`） |
 | 枚举数值（1139 项） | `ptpip_enums.json` | 外部参考 `/home/edo/imedecode/` |
 | 状态机 / 线程模型 / 数据流 | `CODE_DESIGN.md` §4、§9、§12 | 外部参考 `/home/edo/imedecode/docs/` |

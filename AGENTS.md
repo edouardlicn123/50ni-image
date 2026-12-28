@@ -4,17 +4,18 @@
 
 ## 0. 项目速览
 
-- **是什么**：开源 Android 相机客户端（Kotlin + Compose），走 Wi-Fi **PTP/IP（TCP 15740）+ Sony SDIO 扩展**。
+- **是什么**：开源 Android 相机客户端（Flutter UI + 纯 Dart 协议层），走 Wi-Fi **PTP/IP（TCP 15740）+ Sony SDIO 扩展**。
 - **V1 范围**：仅 **ILCE-7C（A7C）**；连接/配对 → LiveView → 拍照/录像 → 参数读写 → 卡内浏览与下载（JPEG/ARW/视频）。
-- **当前状态**：计划完成，**尚未写代码**，下一步 M0（详见 `devdocs/PROGRESS.md`）。
+- **当前状态**：**M0 进行中**（部分阻塞：实机项等用户；尚未写代码），详见 `devdocs/PROGRESS.md`。
 - **许可证**：Apache-2.0（`LICENSE` 待 M0 添加）。
 
 ## 1. 先读什么（按顺序，够用即止）
 
 1. `devdocs/PROGRESS.md` —— 现在在哪、下一步做什么、在等谁（**最先看**）
 2. `devdocs/IMPLEMENTATION_PLAN.md` —— 范围、架构、里程碑与验收、工程约定
-3. 按任务需要：`docs/A7C_CAPABILITY.md`（A7C 能/不能做什么、待验证项）、`docs/OPEN_SOURCE_APP_PLAN.md`（路线与拍板）
-4. 协议细节：外部只读目录 `/home/edo/imedecode/` 下 `docs/PTP_IP_PROTOCOL.md`（规格）、`ptpip_enums.json`（枚举数值）
+3. `devdocs/design/00-ui-stack-decision.md` —— 为什么选 **Flutter UI + 纯 Dart 协议层（方案 B）**、架构红线
+4. 按任务需要：`docs/A7C_CAPABILITY.md`（A7C 能/不能做什么、待验证项）、`docs/OPEN_SOURCE_APP_PLAN.md`（路线与拍板）
+5. 协议细节：外部只读目录 `/home/edo/imedecode/` 下 `docs/PTP_IP_PROTOCOL.md`（规格）、`ptpip_enums.json`（枚举数值）
 
 ## 2. 硬规则（不可协商）
 
@@ -25,8 +26,10 @@
 - 路线 D（新版 Scalar WebAPI 的 `getTp` 鉴权）依赖 IEM 的 APK 证书，**不得**以此为基础做联网功能。
 
 ### 2.2 技术边界
-- `protocol` 模块**零第三方依赖**（仅 Kotlin stdlib + JDK）；`protocol-replay`、`device` 同为纯 JVM，不引用 Android API。
-- 依赖方向 `app → feature → data → device → protocol`；`feature` 之间不互相依赖；`protocol` 不反向依赖。
+- `packages/protocol` **零第三方依赖**（仅 Dart SDK，不依赖 Flutter / 平台 API）；`packages/protocol_replay`、`packages/device` 同为纯 Dart。
+- 依赖方向：`app → camera_platform（系统能力）`、`app → device → protocol`；`app/lib/features/` 之间不互相依赖（经 `app/lib/data` 的 repository 通信）；`protocol` 不反向依赖。
+- `camera_platform`（本地 Flutter 插件，Kotlin）只做 Android 系统胶水（网络绑定、`MulticastLock`、前台 Service、MediaStore、权限、USB MTP），**不写协议逻辑**。
+- UI 基座复用 `/media/edo/data/git/phonekit`（path 依赖）：只用其主题 / 通用 widgets / l10n / 权限基座；不把 50ni-image 业务写进 phonekit。
 - 新增第三方依赖须：确有必要、许可证兼容 Apache-2.0、记录在 PR/提交说明里。
 
 ### 2.3 真机由人操作
@@ -46,13 +49,14 @@ AGENTS.md            本文件
 README.md            项目门面
 docs/                对外文档：决策、能力评估、脱敏协议规格（spec/ 待补）
 devdocs/             开发内部文档：IMPLEMENTATION_PLAN.md、PROGRESS.md、design/
-protocol/            纯 JVM 协议核心（packet / transaction / sdio / event / session / model）
-protocol-replay/     纯 JVM：pcap fixture 当假相机，供单测与离线调试
-device/              纯 JVM：DeviceProfile(A7cProfile) + 能力探测模型
-data/                Android：CameraRepository、网络绑定、权限、DataStore、MediaStore
-feature/             connect / liveview / capture / gallery
-app/                 装配、导航、主题、前台 Service、诊断包
+packages/
+  protocol/          纯 Dart 协议核心（packet / transaction / sdio / event / session / transport / model）
+  protocol_replay/   纯 Dart：fixture 当假相机，供单测与离线调试
+  device/            纯 Dart：DeviceProfile(A7cProfile) + 能力探测模型
+camera_platform/     本地 Flutter 插件（Kotlin）：网络绑定、MulticastLock、前台 Service、MediaStore、权限、USB MTP
+app/                 Flutter App：data（CameraRepository/下载队列/设置）、features（connect/liveview/capture/gallery/settings/diagnostics）、theme
 tools/               pcap2fixture.py、redact.py 等可复用脚本
+captures/            原始抓包（.gitignore，不入库）
 ```
 
 > 现状只存在 `docs/`、`devdocs/`；其余为 M0 起逐步落地的目标结构。
@@ -83,7 +87,7 @@ tools/               pcap2fixture.py、redact.py 等可复用脚本
 
 - 可复用脚本一律放 `tools/`：必须带 `--help`、参数化输入输出路径、**不写死绝对路径**；被用 ≥2 次就固化成工具。
 - Python 3（本机 `python3` 3.13 可用）；工具依赖保持零或最少（标准库优先）。
-- 构建/测试命令（M0 建工程后生效）：`./gradlew :protocol:test`、`./gradlew test`；CI 只跑离线测试，**禁止在 CI 里连真机**。
+- 构建/测试命令（M0 建工程后生效）：各 `packages/*` 跑 `dart test`；`app/` 跑 `flutter analyze` 与 `flutter test`；CI 只跑离线测试，**禁止在 CI 里连真机**。
 
 ## 7. 外部参考（只读，位于 `/home/edo/imedecode/`，不进本仓库）
 
@@ -97,14 +101,22 @@ tools/               pcap2fixture.py、redact.py 等可复用脚本
 | `docs/WEBAPI_TRANSFER_MTP.md`、`docs/LIBPMMTP_TOKEN.md`、`docs/SMALI_PATCH.md` | 仅背景知识（V1 不使用 WebAPI 路线、不使用 `getTp`） |
 | `PROJECT_INDEX.md`、`devdocs/PROGRESS.md` | 该分析项目自身的说明与日志（**不要与本仓库 `PROGRESS.md` 混淆**） |
 
+UI 基座（可依赖，不是只读参考）：`/media/edo/data/git/phonekit` —— Flutter package v0.1.0（主题 / 通用 widgets / l10n / 权限基座）。
+
 ## 8. 环境现状（2026-12-28 核查）
 
-- 本机 PATH 未见 `java` / `gradle` / `javac`，未见 `ANDROID_HOME`；`python3` 3.13 可用。
-- `/home/edo/imedecode/tools/jdk-17.0.21.1+2-jre` 只有 JRE（可跑脚本，不能编译 Java/Kotlin）。
-- → M0-6 建 Gradle 工程前需先装 JDK 17+ 与 Android SDK（或明确只做纯 JVM 模块先用 JDK）。
+- 工具链都在本机，只是不在默认 PATH：
+  - Flutter 3.27.0 / Dart 3.6.0：`~/flutter/bin`
+  - JDK 17（含 `javac`）：`~/opt/jdk-17`
+  - Android SDK（platforms 34/35、build-tools 33/34）：`~/android-sdk`
+  - Gradle 8.9 已缓存：`~/.gradle/wrapper/dists`
+- 使用前设置：`export PATH="$HOME/flutter/bin:$HOME/opt/jdk-17/bin:$PATH"`、`JAVA_HOME="$HOME/opt/jdk-17"`、`ANDROID_HOME="$HOME/android-sdk"`。
+- `python3` 3.13 可用。
+- UI 基座：`/media/edo/data/git/phonekit`（Flutter package，v0.1.0）。
 
 ## 9. 不要做
 
 - 不要把外部目录的文件整段复制进来，也不要 `git add` 任何 `decompiled*`/`smali*`/`*.apk`/`*.so`/原始 pcap。
+- 不要往 `packages/protocol` 加第三方依赖或 Flutter 依赖；不要把协议逻辑写进 `camera_platform`；不要把 50ni-image 业务写进 `phonekit`。
 - 不要编造实测结果、固件版本、错误码含义；不确定就写「待验证」并列入 `PROGRESS.md` §3。
 - 不要同时改多个里程碑的任务（一个提交一个主题）；不要跳过 `PROGRESS.md` 的更新。

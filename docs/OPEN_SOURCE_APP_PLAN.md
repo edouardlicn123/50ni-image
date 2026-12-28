@@ -1,5 +1,7 @@
 # 50ni-image · 立项准备清单
 
+> **架构口径更新（2026-12-28，D11）**：立项时技术栈定为 Kotlin + Compose、协议层纯 JVM；开工前已改选 **Flutter UI + 纯 Dart 协议层（方案 B）**，见 `../devdocs/design/00-ui-stack-decision.md` 与 `../devdocs/IMPLEMENTATION_PLAN.md`。本文其余部分保留为立项时的决策记录（`§2.C` 的技术栈与目录草案为历史内容）。
+
 > 目标：基于对官方 App 协议行为的分析经验，从零实现一个开源 App：
 > 连接相机 → 浏览/存取图片 → 控制视频拍摄。
 > 本文只回答一件事：**开工前必须准备什么，以及先走哪条路。**
