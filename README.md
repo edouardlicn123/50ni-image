@@ -6,7 +6,7 @@ App for some of the sony camera's photos transfer.
 **实时取景 · 拍照/录像控制 · 参数调整 · 卡内浏览与下载（JPEG / ARW / 视频）**。
 V1 唯一目标机型：**ILCE-7C（A7C）**；后续机型靠能力探测与 `DeviceProfile` 扩展。
 
-- 许可证：Apache-2.0（`LICENSE` 待添加，属 M0 验收项）
+- 许可证：[Apache-2.0](LICENSE)（见 [NOTICE](NOTICE)，声明与 Sony 无关）
 - 状态：**M0 进行中（部分阻塞：实机项等用户）**；Flutter 工程骨架已落地（`app/`、`packages/*`、`camera_platform/`）→ 见 [devdocs/PROGRESS.md](devdocs/PROGRESS.md)
 - 技术栈：Flutter 3.x（Dart 3.6）· 纯 Dart 协议层（零第三方依赖）· `camera_platform` 薄 Kotlin 插件（系统胶水）· UI 基座复用 `phonekit`
 - 上游分析参考（只读外部目录，不进本仓库）：`/home/edo/imedecode/`（IEM 7.8.6 逆向分析）

@@ -8,9 +8,9 @@
 | 截至日期 | 2026-12-28 |
 | 当前阶段 | **M0 进行中（部分阻塞：等用户实机；架构已定型（D11：Flutter UI + 纯 Dart 协议层），可离线推进）** |
 | 当前里程碑 | M0 · 验证与回放底座 |
-| 总体完成度 | 里程碑 0/8；工程骨架已落地（Dart 125 行 / Kotlin 38 行）；单测 5 个；fixture 0 |
+| 总体完成度 | 里程碑 0/8；工程骨架 + `LICENSE`/`NOTICE` 就位（Dart 125 行 / Kotlin 38 行）；单测 5 个；fixture 0 |
 | 仓库 | `/media/edo/data/git/50ni-image`（branch `main`，remote `origin` = `git@github.com:edouardlicn123/50ni-image.git`） |
-| 最近一次提交 | 本次 Flutter 工程骨架提交（M0-6 主体）；此前为方案 B 架构改型提交 |
+| 最近一次提交 | 本次 `LICENSE`/`NOTICE` 收尾 M0-6；此前 `e848d81` 工程骨架、`5ee6f02` 方案 B 文档改型 |
 
 ---
 
@@ -18,7 +18,7 @@
 
 | 里程碑 | 内容 | 估算 | 状态 | 完成度 | 验收口径（摘要） | 证据 / 备注 |
 |---|---|---|---|---|---|---|
-| **M0** | 验证与回放底座 | 3 天 | **进行中**（部分阻塞：实机项等用户；M0-3/4/6 可离线推进） | 0% | 4 项实机验证有结论；3 组抓包并转出 fixture；回放引擎重放一次完整握手（`dart test`）；LICENSE 就位 + Flutter 工程骨架 | 见 §2 |
+| **M0** | 验证与回放底座 | 3 天 | **进行中**（部分阻塞：实机项等用户；M0-3/4/6 可离线推进） | 1/6 任务完成（M0-6） | 4 项实机验证有结论；3 组抓包并转出 fixture；回放引擎重放一次完整握手（`dart test`）；LICENSE 就位 + Flutter 工程骨架 | M0-6 完成（`e848d81` + 本次 LICENSE/NOTICE）；见 §2 |
 | M1 | 协议核心 | 5 天 | 未开始 | 0% | 回放全流程通过；单测 ≥ 40；真机探测屏连上并打印 139 项属性 | 依赖 M0 |
 | M2 | Flutter 外壳与连接体验 | 4 天 | 未开始 | 0% | 自动发现并连上；断 Wi-Fi 重连成功；权限拒绝有可读提示 | 依赖 M1 |
 | M3 | 取景与状态 | 3 天 | 未开始 | 0% | 取景 ≥ 10fps；相机模式切换 UI 跟随；回前台不黑屏 | 依赖 M2 |
@@ -44,12 +44,11 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | M0-3 | `tools/pcap2fixture.py` + `tools/redact.py` | AI | 未开始 | 3 个 JSONL fixture |
 | M0-4 | `packages/protocol_replay` 回放引擎 | AI | 未开始 | 1 个回放单测（`dart test`）：重放一次完整握手 |
 | M0-5 | 冻结计划 + 记录 A7C 固件版本 | 双方 | 未开始 | 固件版本写入本文 §3；计划签核 |
-| M0-6 | 仓库就绪：`LICENSE`(Apache-2.0) + `NOTICE`、`.gitignore`、Flutter 工程骨架（`app/` + `packages/*` + `camera_platform`）、接入 `phonekit` | AI | 进行中 | `.gitignore`、架构决策文档、Flutter 工程骨架（`app/`、`packages/{protocol,protocol_replay,device}`、`camera_platform/`）与 phonekit 主题接入已完成；`dart test`×3、`flutter analyze`/`flutter test`（app + plugin）、`flutter build apk --debug` 均通过。**剩余：`LICENSE`/`NOTICE`** |
+| M0-6 | 仓库就绪：`LICENSE`(Apache-2.0) + `NOTICE`、`.gitignore`、Flutter 工程骨架（`app/` + `packages/*` + `camera_platform`）、接入 `phonekit` | AI | **完成** | `LICENSE`/`NOTICE` 已入库；工程骨架与会话基线见 `e848d81`（`dart test`×3、`flutter analyze`/`flutter test`、`flutter build apk --debug` 均通过） |
 
 ### 2.2 可立即推进（不依赖相机与用户）
 
-- [x] M0-6 Flutter 工程骨架：`app/`、`packages/protocol`、`protocol_replay`、`device`、`camera_platform` + 接入 `phonekit`
-- [ ] M0-6 剩余：`LICENSE`（Apache-2.0）+ `NOTICE`
+- [x] M0-6：`LICENSE`（Apache-2.0）+ `NOTICE` + Flutter 工程骨架 + 接入 `phonekit`
 - [ ] 从外部报告脱敏改写协议规格到 `docs/spec/`（`PTP_IP_PROTOCOL.md` → 分包/握手/操作码/属性/事件/时序几篇）
 - [ ] M0-3 两个 Python 工具（可先用合成 pcap 自测）
 - [ ] M0-4 回放引擎接口（纯 Dart：`Transport` + fixture 读取器）
@@ -155,6 +154,11 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 - 新增 `.gitignore` 规则（`.dart_tool/`、`.flutter-plugins*`、`packages/*/pubspec.lock`）。
 - **未完成**：`LICENSE`/`NOTICE`（M0-6 剩余）；`tools/`、`docs/spec/` 待后续。
 - **下一步**：补 `LICENSE` + `NOTICE` 收尾 M0-6，然后做 M0-3（pcap 工具）或 M0-4（回放引擎）；B1–B3、B5（applicationId 确认）仍等用户。
+
+### 2026-12-28 · M0-6 收尾：LICENSE + NOTICE
+- 新增 `LICENSE`（Apache License 2.0 全文）与 `NOTICE`：声明 50ni-image 与 Sony 无关联、名称仅用于识别与互操作，协议实现基于文档化的协议事实、不含 Sony 专有软件/证书/反编译代码。
+- 同步 `AGENTS.md`、`README.md` 许可证口径；`PROGRESS.md` 标记 M0-6 **完成**（M0 完成 1/6 任务，里程碑仍进行中，M0-1/2/3/4/5 待做）。
+- **下一步**：M0-3（`pcap2fixture.py` + `redact.py`）与 M0-4（回放引擎）可离线推进；B6 抓包手册待写；B1–B3、B5 等用户。
 
 ---
 

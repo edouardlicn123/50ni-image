@@ -1,0 +1,16 @@
+50ni-image
+Copyright 2026 The 50ni-image contributors
+
+This product is licensed under the Apache License, Version 2.0. See the
+LICENSE file for the full license text.
+
+50ni-image is an independent open-source project. It is not affiliated with,
+endorsed by, or sponsored by Sony Corporation. "Sony" and "ILCE-7C" are
+trademarks or registered trademarks of Sony Corporation and are used solely
+for identification and interoperability purposes.
+
+The protocol implementation is written from documented protocol facts
+(protocol specifications, public information, and the project's own packet
+captures). This repository does not include, link against, or redistribute
+Sony's proprietary software, SDKs, libraries, certificates, or decompiled
+application code.
