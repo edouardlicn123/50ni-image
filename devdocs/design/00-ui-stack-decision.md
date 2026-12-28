@@ -85,6 +85,6 @@
 
 ## 7. 待跟进
 
-- `app` 的 `applicationId` 未定（B5，默认 `dev.50ni.image`）。
+- `app` 的 `applicationId` 定稿待确认（B5）；骨架暂用 `dev.fiftyni.image`（`dev.50ni.image` 非法：Android `applicationId` 每段须以字母开头，见 D12）。
 - `phonekit` 移动后工作区有大量文件 mode 变更（100644 → 100755）与少量内容改动，接入前先整理并确认版本。
 - 若 `phonekit` 全量依赖（geolocator / sensors_plus / image / archive）给包体带来负担，可后续拆出只含 theme/widgets/l10n 的 `phonekit_ui` 子包。

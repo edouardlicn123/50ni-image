@@ -8,6 +8,13 @@ __pycache__/
 *.pyc
 .venv/
 
+# Dart / Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+# 库包不锁定依赖；app/pubspec.lock 需要入库
+packages/*/pubspec.lock
+
 # Gradle / Android
 .gradle/
 build/

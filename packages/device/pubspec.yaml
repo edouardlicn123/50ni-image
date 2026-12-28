@@ -1,0 +1,15 @@
+name: device
+description: Device profiles (A7cProfile) and capability probing models for 50ni-image.
+publish_to: none
+version: 0.0.1
+
+environment:
+  sdk: ^3.6.0
+
+dependencies:
+  protocol:
+    path: ../protocol
+
+dev_dependencies:
+  lints: ^5.1.1
+  test: ^1.25.4

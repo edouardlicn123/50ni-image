@@ -1,0 +1,12 @@
+name: protocol
+description: Pure Dart implementation of the Sony PTP/IP camera protocol (packet codec, transactions, session state machine).
+publish_to: none
+version: 0.0.1
+
+environment:
+  sdk: ^3.6.0
+
+# Intentionally no runtime dependencies: Dart SDK only.
+dev_dependencies:
+  lints: ^5.1.1
+  test: ^1.25.4
