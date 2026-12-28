@@ -6,11 +6,11 @@
 | 项 | 值 |
 |---|---|
 | 截至日期 | 2026-12-28 |
-| 当前阶段 | **M0 进行中（部分阻塞：等用户实机；架构已定型（D11：Flutter UI + 纯 Dart 协议层），可离线推进）** |
+| 当前阶段 | **M0 进行中（部分阻塞：实机项等用户；M0-3 抓包工具链就绪，M0-4 可开工）** |
 | 当前里程碑 | M0 · 验证与回放底座 |
-| 总体完成度 | 里程碑 0/8；工程骨架 + `LICENSE`/`NOTICE` 就位（Dart 125 行 / Kotlin 38 行）；单测 5 个；fixture 0 |
+| 总体完成度 | 里程碑 0/8；工程骨架 + `LICENSE`/`NOTICE` 就位（Dart 125 行 / Kotlin 38 行）；抓包工具链就绪（`tools/` 6 个脚本 2204 行，Python 单测 23 个）；fixture 1（合成）/ 实测 0 |
 | 仓库 | `/media/edo/data/git/50ni-image`（branch `main`，remote `origin` = `git@github.com:edouardlicn123/50ni-image.git`） |
-| 最近一次提交 | 本次 `LICENSE`/`NOTICE` 收尾 M0-6；此前 `e848d81` 工程骨架、`5ee6f02` 方案 B 文档改型 |
+| 最近一次提交 | 本次 M0-3 工具与合成 fixture；此前 `e098a1b` LICENSE/NOTICE、`e848d81` 工程骨架、`5ee6f02` 方案 B 文档改型 |
 
 ---
 
@@ -18,7 +18,7 @@
 
 | 里程碑 | 内容 | 估算 | 状态 | 完成度 | 验收口径（摘要） | 证据 / 备注 |
 |---|---|---|---|---|---|---|
-| **M0** | 验证与回放底座 | 3 天 | **进行中**（部分阻塞：实机项等用户；M0-3/4/6 可离线推进） | 1/6 任务完成（M0-6） | 4 项实机验证有结论；3 组抓包并转出 fixture；回放引擎重放一次完整握手（`dart test`）；LICENSE 就位 + Flutter 工程骨架 | M0-6 完成（`e848d81` + 本次 LICENSE/NOTICE）；见 §2 |
+| **M0** | 验证与回放底座 | 3 天 | **进行中**（部分阻塞：实机项等用户；M0-4 可离线开工） | 1/6 任务完成（M0-6）；M0-3 工具完成、实测 fixture 待 B3 | 4 项实机验证有结论；3 组抓包并转出 fixture；回放引擎重放一次完整握手（`dart test`）；LICENSE 就位 + Flutter 工程骨架 | M0-6 完成（`e848d81` + `e098a1b`）；M0-3 工具与合成 fixture 见本次提交；见 §2 |
 | M1 | 协议核心 | 5 天 | 未开始 | 0% | 回放全流程通过；单测 ≥ 40；真机探测屏连上并打印 139 项属性 | 依赖 M0 |
 | M2 | Flutter 外壳与连接体验 | 4 天 | 未开始 | 0% | 自动发现并连上；断 Wi-Fi 重连成功；权限拒绝有可读提示 | 依赖 M1 |
 | M3 | 取景与状态 | 3 天 | 未开始 | 0% | 取景 ≥ 10fps；相机模式切换 UI 跟随；回前台不黑屏 | 依赖 M2 |
@@ -41,7 +41,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 |---|---|---|---|---|
 | M0-1 | 4 项实机验证（配对入口 / 卡内枚举 / `DeleteObject` / 录像键事件） | 用户 | 未开始 | 结论回填 `docs/A7C_CAPABILITY.md` §5 |
 | M0-2 | 抓 3 组包（握手全序列 / 拍+录 / 下载） | 用户 | 未开始 | 原始 pcap 放 `captures/`（gitignore），脱敏后入库 |
-| M0-3 | `tools/pcap2fixture.py` + `tools/redact.py` | AI | 未开始 | 3 个 JSONL fixture |
+| M0-3 | `tools/pcap2fixture.py` + `tools/redact.py` | AI | **进行中**（工具完成；实测 fixture 等 B3） | `tools/`：`redact.py`/`pcap2fixture.py`/`pcapio.py`/`ptpip.py`/`synth_capture.py`/`test_tools.py`，23 个单测通过；合成 fixture `packages/protocol_replay/test/fixtures/synthetic_handshake.jsonl`（33 包）已入库；3 个实测 fixture 待抓包（B3） |
 | M0-4 | `packages/protocol_replay` 回放引擎 | AI | 未开始 | 1 个回放单测（`dart test`）：重放一次完整握手 |
 | M0-5 | 冻结计划 + 记录 A7C 固件版本 | 双方 | 未开始 | 固件版本写入本文 §3；计划签核 |
 | M0-6 | 仓库就绪：`LICENSE`(Apache-2.0) + `NOTICE`、`.gitignore`、Flutter 工程骨架（`app/` + `packages/*` + `camera_platform`）、接入 `phonekit` | AI | **完成** | `LICENSE`/`NOTICE` 已入库；工程骨架与会话基线见 `e848d81`（`dart test`×3、`flutter analyze`/`flutter test`、`flutter build apk --debug` 均通过） |
@@ -50,7 +50,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 
 - [x] M0-6：`LICENSE`（Apache-2.0）+ `NOTICE` + Flutter 工程骨架 + 接入 `phonekit`
 - [ ] 从外部报告脱敏改写协议规格到 `docs/spec/`（`PTP_IP_PROTOCOL.md` → 分包/握手/操作码/属性/事件/时序几篇）
-- [ ] M0-3 两个 Python 工具（可先用合成 pcap 自测）
+- [x] M0-3 两个 Python 工具 + 合成抓包自测（真实 fixture 待 B3）
 - [ ] M0-4 回放引擎接口（纯 Dart：`Transport` + fixture 读取器）
 - [ ] 向用户提供一页抓包与实机验证操作手册
 
@@ -85,6 +85,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | D10 | 2026-12-28 | 文档中外部分析产物统一以只读路径 `/home/edo/imedecode/` 引用，不拷贝 | 本次迁移 |
 | D11 | 2026-12-28 | **架构定型：方案 B —— Flutter UI + 纯 Dart 协议包（零第三方依赖）+ `camera_platform` 薄 Kotlin 插件只做系统胶水**；UI 基座复用 `/media/edo/data/git/phonekit`（path 依赖）。替代 D3 中「协议层做成纯 JVM 模块」的约定 | `devdocs/design/00-ui-stack-decision.md`（A/B/C 对比） |
 | D12 | 2026-12-28 | 工程骨架约定：`applicationId`/namespace 暂用 `dev.fiftyni.image`（B5 留待确认，`dev.50ni.image` 非法）；`app` 包名 `fifty_ni_image`；Gradle 8.9 / AGP 8.7.3 / Kotlin 2.2.0 与本机已有 Flutter 工程一致；`minSdk 26` / `targetSdk 35`；`phonekit` 以相对 path `../../phonekit` 依赖 | 本次骨架提交 |
+| D13 | 2026-12-28 | **fixture 格式 v1（JSONL）与脱敏约定**：头记录 + 每包一行（`seq/t/conn/dir/type/len/hex` + 尽力解码字段）；`Data`/`EndData` 默认按 256 字节截断；脱敏一律等长替换，GUID 用 `…0001`/`…0002`、FriendlyName 用 `client/camera`+`x`、序列号与文本隐私用 `x`/`0` 占位；`pcap2fixture.py` 写入前残留校验不过则拒绝 | `devdocs/design/01-fixture-format.md`、`tools/README.md` |
 
 ---
 
@@ -107,8 +108,8 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | 指标 | 当前 | M1 目标 | M5 目标 |
 |---|---|---|---|
 | 代码行数（Dart + Kotlin，不含生成） | Dart 125 + Kotlin 38 | — | — |
-| 单测数 | 5（app 1 / plugin 1 / packages 3） | ≥ 40 | — |
-| 回放 fixture 数 | 0 | 3 | — |
+| 单测数 | Dart 5（app 1 / plugin 1 / packages 3）+ Python 23（`tools/`） | ≥ 40（Dart）+ tools 保持全绿 | — |
+| 回放 fixture 数 | 1（合成 `synthetic_handshake`）/ 实测 0（等 B3） | 3（实测）+ 合成 | — |
 | 回放用例数 | 0 | ≥ 1/opcode（用到的） | — |
 | 版本 tag | 无 | `v0.1.0` | `v0.4.0` |
 | 真机 smoke 通过项 | 0/8 | — | — |
@@ -159,6 +160,14 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 - 新增 `LICENSE`（Apache License 2.0 全文）与 `NOTICE`：声明 50ni-image 与 Sony 无关联、名称仅用于识别与互操作，协议实现基于文档化的协议事实、不含 Sony 专有软件/证书/反编译代码。
 - 同步 `AGENTS.md`、`README.md` 许可证口径；`PROGRESS.md` 标记 M0-6 **完成**（M0 完成 1/6 任务，里程碑仍进行中，M0-1/2/3/4/5 待做）。
 - **下一步**：M0-3（`pcap2fixture.py` + `redact.py`）与 M0-4（回放引擎）可离线推进；B6 抓包手册待写；B1–B3、B5 等用户。
+
+### 2026-12-28 · M0-3：抓包脱敏与 fixture 工具链（工具完成，实测 fixture 待 B3）
+- 新增 `tools/`：`pcapio.py`（pcap/pcapng 读写 + 链路层/IPv4/TCP 解析 + TCP 重组）、`ptpip.py`（PTP/IP 分帧、包类型/操作码/响应码/事件码数值表、DeviceInfo 序列号定位）、`redact.py`（等长脱敏：链路 MAC、Init GUID、FriendlyName、DeviceInfo 序列号、文本 MAC/UUID、XML 隐私标签、家目录用户名、`--mask-literal`；输出经典 pcap + 残留校验）、`pcap2fixture.py`（TCP 重组 → PTP/IP 包 → JSONL，写入前校验）、`synth_capture.py`（合成握手抓包，含假 dd.xml 隐私字段）、`test_tools.py`（23 个单测）。
+- 文档：`tools/README.md`（用法/脱敏规则/退出码）、`devdocs/design/01-fixture-format.md`（fixture JSONL v1 字段、截断、占位值、兼容性约定，决策 D13）。
+- 产出：合成 fixture `packages/protocol_replay/test/fixtures/synthetic_handshake.jsonl`（33 个 PTP/IP 包：cmd 28 / event 5，覆盖 Init 双连接、Probe、SDIO 初始化三步、GetExtDeviceInfo、GetDeviceInfo（跨 TCP 分段）、GetStorageIDs、0xC203 事件与增量属性刷新）。
+- 验证：`python3 -m unittest discover -s tools` 23/23 通过；合成抓包 `synth → redact → fixture` 全流程无残留敏感字段（`redact.py` 报告 `guid=2, friendly_name=2, serial=1, mac_text=1, uuid_text=1, xml_tag=4, home_path=1, l2_mac=90`）；`pcap2fixture.py` 对未脱敏抓包返回退出码 2 并拒绝写出。
+- 未完成：3 个实测 fixture（等 M0-2/B3 抓包）；B6 抓包手册仍待写。
+- **下一步**：M0-4 回放引擎（消费 fixture 格式 v1，用 `synthetic_handshake.jsonl` 写 1 个握手回放 `dart test`）；B6 抓包手册；B1–B3、B5 仍等用户。
 
 ---
 

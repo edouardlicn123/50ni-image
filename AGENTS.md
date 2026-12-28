@@ -6,7 +6,7 @@
 
 - **是什么**：开源 Android 相机客户端（Flutter UI + 纯 Dart 协议层），走 Wi-Fi **PTP/IP（TCP 15740）+ Sony SDIO 扩展**。
 - **V1 范围**：仅 **ILCE-7C（A7C）**；连接/配对 → LiveView → 拍照/录像 → 参数读写 → 卡内浏览与下载（JPEG/ARW/视频）。
-- **当前状态**：**M0 进行中**（部分阻塞：实机项等用户；Flutter 工程骨架已落地），详见 `devdocs/PROGRESS.md`。
+- **当前状态**：**M0 进行中**（部分阻塞：实机项等用户；Flutter 工程骨架与抓包工具链已落地），详见 `devdocs/PROGRESS.md`。
 - **许可证**：Apache-2.0（`LICENSE` + `NOTICE`，`NOTICE` 声明与 Sony 无关）。
 
 ## 1. 先读什么（按顺序，够用即止）
@@ -41,6 +41,7 @@
 - 不入库：相机序列号、MAC（`X_MacAddress`）、真实 GUID、用户名路径、原始 pcap。
 - 原始抓包放 `captures/`（`.gitignore`），仅入库 `tools/redact.py` 处理后的 JSONL fixture。
 - 日志不打印 GUID 全量、不打印文件路径。
+- 脱敏规则、占位值与 JSONL fixture 格式见 `tools/README.md`、`devdocs/design/01-fixture-format.md`（D13）。
 
 ## 3. 仓库结构
 
@@ -59,7 +60,7 @@ tools/               pcap2fixture.py、redact.py 等可复用脚本
 captures/            原始抓包（.gitignore，不入库）
 ```
 
-> 现状：`packages/*`、`camera_platform/`、`app/` 骨架已落地（M0-6 主体，2026-12-28）；`tools/`、`captures/`、`docs/spec/` 待后续任务建立。
+> 现状：`packages/*`、`camera_platform/`、`app/` 骨架已落地（M0-6，2026-12-28）；`tools/` 抓包工具链已落地（M0-3：`redact.py` / `pcap2fixture.py` / `pcapio.py` / `ptpip.py` / `synth_capture.py` / `test_tools.py`）；`captures/`、`docs/spec/` 待后续任务建立。
 
 ## 4. 文档职责与更新规则
 
@@ -91,6 +92,7 @@ captures/            原始抓包（.gitignore，不入库）
   - `packages/*`：`dart pub get` → `dart analyze` → `dart test`
   - `camera_platform`、`app`：`flutter pub get` → `flutter analyze` → `flutter test`
   - `app` 打包：`flutter build apk --debug`
+  - `tools/`：`python3 -m unittest discover -s tools`（离线；三个脚本均带 `--help`）
   - CI 只跑离线测试，**禁止在 CI 里连真机**。
 
 ## 7. 外部参考（只读，位于 `/home/edo/imedecode/`，不进本仓库）

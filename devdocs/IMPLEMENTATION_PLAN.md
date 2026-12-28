@@ -281,6 +281,8 @@ Idle → Discovering → Handshaking(InitCommandRequest/Ack)
 - fixture 里不能有：相机序列号、MAC（`X_MacAddress`）、真实 GUID、文件路径里的用户名
 - `tools/redact.py` 统一替换为 `00:00:00:00:00:00` / 固定占位 GUID
 - 原始 pcap 不入库（`captures/` 进 `.gitignore`），只入库脱敏后的 JSONL
+- fixture 字段定义与脱敏占位值：`devdocs/design/01-fixture-format.md`（D13）；工具用法：`tools/README.md`
+- 合成抓包（`tools/synth_capture.py`）用于离线自测与复现合成 fixture；与实测 fixture 用头记录 `synthetic` 区分
 
 ---
 

@@ -7,7 +7,7 @@ App for some of the sony camera's photos transfer.
 V1 唯一目标机型：**ILCE-7C（A7C）**；后续机型靠能力探测与 `DeviceProfile` 扩展。
 
 - 许可证：[Apache-2.0](LICENSE)（见 [NOTICE](NOTICE)，声明与 Sony 无关）
-- 状态：**M0 进行中（部分阻塞：实机项等用户）**；Flutter 工程骨架已落地（`app/`、`packages/*`、`camera_platform/`）→ 见 [devdocs/PROGRESS.md](devdocs/PROGRESS.md)
+- 状态：**M0 进行中（部分阻塞：实机项等用户）**；Flutter 工程骨架（`app/`、`packages/*`、`camera_platform/`）与抓包工具链（`tools/`）已落地 → 见 [devdocs/PROGRESS.md](devdocs/PROGRESS.md)
 - 技术栈：Flutter 3.x（Dart 3.6）· 纯 Dart 协议层（零第三方依赖）· `camera_platform` 薄 Kotlin 插件（系统胶水）· UI 基座复用 `phonekit`
 - 上游分析参考（只读外部目录，不进本仓库）：`/home/edo/imedecode/`（IEM 7.8.6 逆向分析）
 - UI 共享库：`/media/edo/data/git/phonekit`（本地 Flutter package）
@@ -35,7 +35,7 @@ V1 唯一目标机型：**ILCE-7C（A7C）**；后续机型靠能力探测与 `D
 ├── packages/         # 纯 Dart：protocol（零第三方依赖）/ protocol_replay / device
 ├── camera_platform/  # 本地 Flutter 插件（Kotlin）：网络绑定、前台 Service、MediaStore、USB MTP
 ├── app/              # Flutter App：data / features / theme
-└── tools/            # pcap2fixture.py、redact.py（M0 起落地）
+└── tools/            # 抓包脱敏与 fixture 转换：redact.py、pcap2fixture.py + 自测（见 tools/README.md）
 ```
 
 ## 合规红线（clean-room）
