@@ -11,6 +11,8 @@ library;
 export 'src/packet/frame.dart';
 export 'src/packet/packets.dart';
 export 'src/session/probe.dart';
+export 'src/transaction/transaction_engine.dart';
+export 'src/transport/frame_channel.dart';
 export 'src/transport/socket_transport.dart';
 export 'src/transport/transport.dart';
 

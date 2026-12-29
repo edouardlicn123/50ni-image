@@ -6,11 +6,11 @@
 | 项 | 值 |
 |---|---|
 | 截至日期 | 2026-12-29 |
-| 当前阶段 | **M0 收尾 + M1 先行**：本机 2.03 实测固件/设备描述与握手已通过（随机 GUID 免配对，R1 解除）；M0 余 B2 三项 + B3 抓包等用户；M1-1 协议包编解码 + `SocketTransport` + App 内握手探测屏已真机跑通 |
-| 当前里程碑 | M0 · 验证与回放底座（收尾中）→ M1 · 协议核心（已开工） |
-| 总体完成度 | 里程碑 0/8；M0 2/6 任务完成（M0-4、M0-6），M0-3 工具完成待实测 fixture；M1-1 完成（探测屏真机通过）；协议规格 `docs/spec/` 8 篇 + 抓包手册已就绪；Dart 2211 行（lib，测试另 1049）/ Kotlin 38 行；Dart 单测 26（protocol 14 / replay 9 / device 1 / app 1 / plugin 1）+ Python 23；fixture 1（合成）/ 实测 0 |
+| 当前阶段 | **M1 推进中**：M1-1 编解码、M1-2 事务引擎完成并替换探针临时实现，真机 2.03 以 `TransactionEngine` 复测握手通过；M0 余 B2 三项 + B3 抓包等用户 |
+| 当前里程碑 | M1 · 协议核心（进行中） |
+| 总体完成度 | 里程碑 0/8；M0 2/6 任务完成（M0-4、M0-6），M0-3 工具完成待实测 fixture；M1-1、M1-2 完成；协议规格 `docs/spec/` 8 篇 + 抓包手册已就绪；Dart 2653 行（lib，测试另 1398）/ Kotlin 38 行；Dart 单测 38（protocol 26 / replay 9 / device 1 / app 1 / plugin 1）+ Python 23；fixture 1（合成）/ 实测 0 |
 | 仓库 | `/media/edo/data/git/50ni-image`（branch `main`，remote `origin` = `git@github.com:edouardlicn123/50ni-image.git`） |
-| 最近一次提交 | 本次 M1-1 + 握手探测屏 + 2.03 真机握手实测；此前 docs/spec 协议规格 + B6 抓包手册、`9fbcf89` M0-4、`0ca8de7` M0-3 |
+| 最近一次提交 | 本次 M1-2 事务引擎（`TransactionEngine` + `FrameChannel`）+ 探针重构；此前 `d77b384` M1-1 + 探测屏真机握手、`9f66429` docs/spec + B6 |
 
 ---
 
@@ -19,7 +19,7 @@
 | 里程碑 | 内容 | 估算 | 状态 | 完成度 | 验收口径（摘要） | 证据 / 备注 |
 |---|---|---|---|---|---|---|
 | **M0** | 验证与回放底座 | 3 天 | **进行中**（部分阻塞：实机项等用户；离线部分已完成） | 2/6 任务完成（M0-4、M0-6）；M0-3 工具完成、实测 fixture 待 B3 | 4 项实机验证有结论；3 组抓包并转出 fixture；回放引擎重放一次完整握手（`dart test`）；LICENSE 就位 + Flutter 工程骨架 | M0-4 `9fbcf89`；M0-6 `e848d81` + `e098a1b`（debug APK 已装到 GIA-AN00 / Android 12 启动通过）；M0-3 `0ca8de7`；docs/spec + 抓包手册见本次提交；见 §2 |
-| M1 | 协议核心 | 5 天 | **进行中** | M1-1 完成（探测屏真机握手通过） | 回放全流程通过；单测 ≥ 40；真机探测屏连上并打印 139 项属性 | `packages/protocol`：包帧/载荷编解码、`SocketTransport`、`HandshakeProbe`；App 探测屏在 GIA-AN00 真机对相机 2.03 完成握手（随机 GUID 免配对）；见 §7 2026-12-29 条 |
+| M1 | 协议核心 | 5 天 | **进行中** | M1-1、M1-2 完成（探测屏真机握手通过） | 回放全流程通过；单测 ≥ 40；真机探测屏连上并打印 139 项属性 | `packages/protocol`：`packet/*` 编解码、`SocketTransport`、`FrameChannel`、`TransactionEngine`（三阶段/tid/超时/重试/DataOut）、`HandshakeProbe` 已改用事务引擎；真机以事务引擎复测握手通过（`0x2001` 全程）；见 §7 2026-12-29 条 |
 | M2 | Flutter 外壳与连接体验 | 4 天 | 未开始 | 0% | 自动发现并连上；断 Wi-Fi 重连成功；权限拒绝有可读提示 | 依赖 M1 |
 | M3 | 取景与状态 | 3 天 | 未开始 | 0% | 取景 ≥ 10fps；相机模式切换 UI 跟随；回前台不黑屏 | 依赖 M2 |
 | M4 | 拍摄与录像 | 5 天 | 未开始 | 0% | 真实拍照成功；录像 10s 起停事件一致；改 3 个参数相机确认 | 依赖 M3 |
@@ -110,8 +110,8 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 
 | 指标 | 当前 | M1 目标 | M5 目标 |
 |---|---|---|---|
-| 代码行数（Dart + Kotlin，不含生成） | Dart 2211（lib）+ 1049（test）+ Kotlin 38 | — | — |
-| 单测数 | Dart 26（protocol 14 / protocol_replay 9 / device 1 / app 1 / plugin 1）+ Python 23（`tools/`） | ≥ 40（Dart）+ tools 保持全绿 | — |
+| 代码行数（Dart + Kotlin，不含生成） | Dart 2653（lib）+ 1398（test）+ Kotlin 38 | — | — |
+| 单测数 | Dart 38（protocol 26 / protocol_replay 9 / device 1 / app 1 / plugin 1）+ Python 23（`tools/`） | ≥ 40（Dart）+ tools 保持全绿 | — |
 | 回放 fixture 数 | 1（合成 `synthetic_handshake`）/ 实测 0（等 B3） | 3（实测）+ 合成 | — |
 | 回放用例数 | 1 条完整握手回放（`replay_handshake_test.dart`，另含拆帧/乱序/错误 opCode/截断 4 条边界用例） | ≥ 1/opcode（用到的） | — |
 | 版本 tag | 无 | `v0.1.0` | `v0.4.0` |
@@ -203,6 +203,15 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 - 验证：`dart analyze`/`dart test`（protocol 14）、`flutter analyze`/`flutter test`（app 1）全绿；APK 构建（`/tmp/50ni-build` + `LD_PRELOAD` shim）并 `adb install -r` 成功；logcat 证据见上。手机处于息屏，UI 截图待解锁确认。
 - 未完成：B2 ②卡内枚举 / ③删除 / ④录像键、B3 三组抓包（仍需用户按手册执行）；M1-2 事务引擎、M1-3.. 属性/事件。
 - **下一步**：继续 M1-2 事务层（统一请求/响应/数据三阶段，替换探针里的临时 `_transact`）与 `GetDeviceInfo`/`SDIO_GetAllExtDevicePropInfo` 拉 139 项属性；或用户按手册完成 B3 抓包产出实测 fixture。
+
+### 2026-12-29 · M1-2 事务引擎（`TransactionEngine`）+ 探针改用事务层并真机复测
+- 新增 `packages/protocol/lib/src/transport/frame_channel.dart`：`FrameChannel`（`Transport` 之上做分帧队列、带 deadline 的 `next()`、自动应答 `ProbeRequest`、关闭/异常语义），探针的临时 `_Channel` 删除。
+- 新增 `packages/protocol/lib/src/transaction/transaction_engine.dart`：`TransactionEngine`/`TransactionResult`/`TransactionException`（`timeout`/`connectionClosed`/`transport`/`protocol`）。能力：tid 从 1 单调递增（回绕保护）；事务串行排队；NoData/DataIn（`StartData`+`Data`*+`EndData` 重组、进度回调、长度校验 `0x2007`）/DataOut（单条 `StartData`+`EndData`）；`tid` 错配按 `0x2004`；超时映射 `0x2017` 且仅 `idempotent: true` 重试（新 tid、可配重试次数/间隔）；非 OK 响应按正常 `TransactionResult` 返回；`onLog` 诊断回调；`sendFrame`/`nextFrame` 供握手阶段使用。
+- `HandshakeProbe` 重构：命令通道改用 `TransactionEngine`（Init 帧走 `sendFrame/nextFrame`，`OpenSession` 与 SDIO 各步改走 `execute`，非 OK 结果转 `ProbeException`），事件通道改用 `FrameChannel`；日志格式保持可读（含步骤标签）。
+- 测试：新增 `test/transaction_engine_test.dart` 12 个（tid 递增、DataIn 多片重组与进度、非 OK 结果、DataOut 帧序列、并发串行化、幂等重试、非幂等不重试、超时码 `0x2017` 且后续事务可用、tid 错配 `0x2004`、长度不一致 `0x2007`、事务中应答 ProbeRequest、对端断连）；`protocol` 26 个全绿，`dart analyze` 无问题；全仓库回归：replay 9、device 1、app 1、plugin 1、Python 23 全绿。
+- 真机复测（GIA-AN00 仍连 `DIRECT-auE1:ILCE-7C`）：重装 debug APK 后探测屏经 `TransactionEngine` 重跑握手，`OpenSession(1)` → `SDIO_Connect(1/2)` → `SDIO_GetExtDeviceInfo(300)`（260B）→ `SDIO_Connect(3)` 全部 `0x2001 OK`，日志与重构前一致。
+- 未完成：B2 ②卡内枚举 / ③删除 / ④录像键、B3 抓包；M1-3 事件通道/Handshake 封装、M1-4 会话状态机、M1-5 属性数据集、M1-6 GUID 持久化。
+- **下一步**：M1-3（`session/Handshake` 复用 `TransactionEngine` + `event/EventChannel` 收 `0xC203` 等事件）或 M1-4 初始化状态机（`SDIO_Connect` 后拉 `GetDeviceInfo`/`SDIO_GetAllExtDevicePropInfo`，探测屏打印设备信息与属性表）。
 
 ---
 
