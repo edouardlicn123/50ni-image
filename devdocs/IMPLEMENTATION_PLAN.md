@@ -282,6 +282,7 @@ Idle → Discovering → Handshaking(InitCommandRequest/Ack)
 - `tools/redact.py` 统一替换为 `00:00:00:00:00:00` / 固定占位 GUID
 - 原始 pcap 不入库（`captures/` 进 `.gitignore`），只入库脱敏后的 JSONL
 - fixture 字段定义与脱敏占位值：`devdocs/design/01-fixture-format.md`（D13）；工具用法：`tools/README.md`
+- 回放引擎语义与匹配规则：`devdocs/design/02-replay-engine.md`（D14）；`Transport` 接口在 `packages/protocol`，回放实现 `ReplayCamera`/`ReplayTransport` 在 `packages/protocol_replay`
 - 合成抓包（`tools/synth_capture.py`）用于离线自测与复现合成 fixture；与实测 fixture 用头记录 `synthetic` 区分
 
 ---

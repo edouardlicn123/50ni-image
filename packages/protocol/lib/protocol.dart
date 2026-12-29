@@ -4,8 +4,11 @@
 /// - depends only on the Dart SDK (`dart:io` / `dart:async` allowed);
 /// - no Flutter, no third-party runtime packages, no platform channels.
 ///
-/// M1 will fill in `lib/src/{packet,transaction,sdio,event,session,transport,model}`.
+/// M0-4 provides the [Transport] interface; M1 fills in
+/// `lib/src/{packet,transaction,sdio,event,session,model}`.
 library;
+
+export 'src/transport/transport.dart';
 
 /// Package version, kept in sync with `pubspec.yaml`.
 const String protocolVersion = '0.0.1';

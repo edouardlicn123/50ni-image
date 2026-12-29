@@ -1,7 +1,7 @@
 # 01 · 回放 Fixture 格式（JSONL v1）与脱敏约定
 
 > 状态：v1，2026-12-28 定稿（D13）。生产工具：[`tools/redact.py`](../../tools/README.md)、[`tools/pcap2fixture.py`](../../tools/README.md)；
-> 消费方：`packages/protocol_replay`（M0-4 回放引擎）与 `dart test` 回放用例。
+> 消费方：`packages/protocol_replay`（M0-4 回放引擎，回放语义与匹配规则见 [`02-replay-engine.md`](02-replay-engine.md)）与 `dart test` 回放用例。
 > 如果格式需要**破坏性**调整：提升 `version`，并在 `devdocs/PROGRESS.md` 记一条决策。
 
 ## 1. 文件形态

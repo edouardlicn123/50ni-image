@@ -5,12 +5,12 @@
 
 | 项 | 值 |
 |---|---|
-| 截至日期 | 2026-12-28 |
-| 当前阶段 | **M0 进行中（部分阻塞：实机项等用户；M0-3 抓包工具链就绪，M0-4 可开工）** |
+| 截至日期 | 2026-12-29 |
+| 当前阶段 | **M0 进行中（部分阻塞：实机项等用户；M0-3 工具与 M0-4 回放引擎已完成，余实测 fixture 与 B6 手册）** |
 | 当前里程碑 | M0 · 验证与回放底座 |
-| 总体完成度 | 里程碑 0/8；工程骨架 + `LICENSE`/`NOTICE` 就位（Dart 125 行 / Kotlin 38 行）；抓包工具链就绪（`tools/` 6 个脚本 2204 行，Python 单测 23 个）；fixture 1（合成）/ 实测 0 |
+| 总体完成度 | 里程碑 0/8；M0 2/6 任务完成（M0-4、M0-6），M0-3 工具完成待实测 fixture；Dart 1016 行 / Kotlin 38 行；Dart 单测 13（packages 11）+ Python 23；fixture 1（合成）/ 实测 0 |
 | 仓库 | `/media/edo/data/git/50ni-image`（branch `main`，remote `origin` = `git@github.com:edouardlicn123/50ni-image.git`） |
-| 最近一次提交 | 本次 M0-3 工具与合成 fixture；此前 `e098a1b` LICENSE/NOTICE、`e848d81` 工程骨架、`5ee6f02` 方案 B 文档改型 |
+| 最近一次提交 | 本次 M0-4 回放引擎；此前 `0ca8de7` M0-3 工具与合成 fixture、`e098a1b` LICENSE/NOTICE、`e848d81` 工程骨架 |
 
 ---
 
@@ -18,7 +18,7 @@
 
 | 里程碑 | 内容 | 估算 | 状态 | 完成度 | 验收口径（摘要） | 证据 / 备注 |
 |---|---|---|---|---|---|---|
-| **M0** | 验证与回放底座 | 3 天 | **进行中**（部分阻塞：实机项等用户；M0-4 可离线开工） | 1/6 任务完成（M0-6）；M0-3 工具完成、实测 fixture 待 B3 | 4 项实机验证有结论；3 组抓包并转出 fixture；回放引擎重放一次完整握手（`dart test`）；LICENSE 就位 + Flutter 工程骨架 | M0-6 完成（`e848d81` + `e098a1b`）；M0-3 工具与合成 fixture 见本次提交；见 §2 |
+| **M0** | 验证与回放底座 | 3 天 | **进行中**（部分阻塞：实机项等用户；离线部分已完成） | 2/6 任务完成（M0-4、M0-6）；M0-3 工具完成、实测 fixture 待 B3 | 4 项实机验证有结论；3 组抓包并转出 fixture；回放引擎重放一次完整握手（`dart test`）；LICENSE 就位 + Flutter 工程骨架 | M0-4 回放引擎与握手回放见本次提交（`dart test` 9 用例）；M0-6 `e848d81` + `e098a1b`；M0-3 `0ca8de7`；见 §2 |
 | M1 | 协议核心 | 5 天 | 未开始 | 0% | 回放全流程通过；单测 ≥ 40；真机探测屏连上并打印 139 项属性 | 依赖 M0 |
 | M2 | Flutter 外壳与连接体验 | 4 天 | 未开始 | 0% | 自动发现并连上；断 Wi-Fi 重连成功；权限拒绝有可读提示 | 依赖 M1 |
 | M3 | 取景与状态 | 3 天 | 未开始 | 0% | 取景 ≥ 10fps；相机模式切换 UI 跟随；回前台不黑屏 | 依赖 M2 |
@@ -42,7 +42,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | M0-1 | 4 项实机验证（配对入口 / 卡内枚举 / `DeleteObject` / 录像键事件） | 用户 | 未开始 | 结论回填 `docs/A7C_CAPABILITY.md` §5 |
 | M0-2 | 抓 3 组包（握手全序列 / 拍+录 / 下载） | 用户 | 未开始 | 原始 pcap 放 `captures/`（gitignore），脱敏后入库 |
 | M0-3 | `tools/pcap2fixture.py` + `tools/redact.py` | AI | **进行中**（工具完成；实测 fixture 等 B3） | `tools/`：`redact.py`/`pcap2fixture.py`/`pcapio.py`/`ptpip.py`/`synth_capture.py`/`test_tools.py`，23 个单测通过；合成 fixture `packages/protocol_replay/test/fixtures/synthetic_handshake.jsonl`（33 包）已入库；3 个实测 fixture 待抓包（B3） |
-| M0-4 | `packages/protocol_replay` 回放引擎 | AI | 未开始 | 1 个回放单测（`dart test`）：重放一次完整握手 |
+| M0-4 | `packages/protocol_replay` 回放引擎 | AI | **完成** | `packages/protocol` 补 `Transport` 接口；`protocol_replay` 实现 `Fixture` JSONL v1 解析 + `ReplayCamera`/`ReplayTransport`（全局顺序匹配、s2c 突发回放、跨通道事件、语义校验、截断清晰报错）；`dart test` 9/9 通过，含 `synthetic_handshake.jsonl` 33 包完整握手回放（Init 双连接 → Probe → SDIO 三步 → GetExtDeviceInfo → GetDeviceInfo 137B 分段重组 → GetStorageIDs → `0xC203` 事件 → 属性刷新）；设计见 `devdocs/design/02-replay-engine.md`（D14） |
 | M0-5 | 冻结计划 + 记录 A7C 固件版本 | 双方 | 未开始 | 固件版本写入本文 §3；计划签核 |
 | M0-6 | 仓库就绪：`LICENSE`(Apache-2.0) + `NOTICE`、`.gitignore`、Flutter 工程骨架（`app/` + `packages/*` + `camera_platform`）、接入 `phonekit` | AI | **完成** | `LICENSE`/`NOTICE` 已入库；工程骨架与会话基线见 `e848d81`（`dart test`×3、`flutter analyze`/`flutter test`、`flutter build apk --debug` 均通过） |
 
@@ -51,7 +51,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 - [x] M0-6：`LICENSE`（Apache-2.0）+ `NOTICE` + Flutter 工程骨架 + 接入 `phonekit`
 - [ ] 从外部报告脱敏改写协议规格到 `docs/spec/`（`PTP_IP_PROTOCOL.md` → 分包/握手/操作码/属性/事件/时序几篇）
 - [x] M0-3 两个 Python 工具 + 合成抓包自测（真实 fixture 待 B3）
-- [ ] M0-4 回放引擎接口（纯 Dart：`Transport` + fixture 读取器）
+- [x] M0-4 回放引擎（纯 Dart：`Transport` 接口 + `Fixture` 读取器 + `ReplayCamera`/`ReplayTransport`）
 - [ ] 向用户提供一页抓包与实机验证操作手册
 
 ---
@@ -86,6 +86,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | D11 | 2026-12-28 | **架构定型：方案 B —— Flutter UI + 纯 Dart 协议包（零第三方依赖）+ `camera_platform` 薄 Kotlin 插件只做系统胶水**；UI 基座复用 `/media/edo/data/git/phonekit`（path 依赖）。替代 D3 中「协议层做成纯 JVM 模块」的约定 | `devdocs/design/00-ui-stack-decision.md`（A/B/C 对比） |
 | D12 | 2026-12-28 | 工程骨架约定：`applicationId`/namespace 暂用 `dev.fiftyni.image`（B5 留待确认，`dev.50ni.image` 非法）；`app` 包名 `fifty_ni_image`；Gradle 8.9 / AGP 8.7.3 / Kotlin 2.2.0 与本机已有 Flutter 工程一致；`minSdk 26` / `targetSdk 35`；`phonekit` 以相对 path `../../phonekit` 依赖 | 本次骨架提交 |
 | D13 | 2026-12-28 | **fixture 格式 v1（JSONL）与脱敏约定**：头记录 + 每包一行（`seq/t/conn/dir/type/len/hex` + 尽力解码字段）；`Data`/`EndData` 默认按 256 字节截断；脱敏一律等长替换，GUID 用 `…0001`/`…0002`、FriendlyName 用 `client/camera`+`x`、序列号与文本隐私用 `x`/`0` 占位；`pcap2fixture.py` 写入前残留校验不过则拒绝 | `devdocs/design/01-fixture-format.md`、`tools/README.md` |
+| D14 | 2026-12-29 | **回放引擎语义（M0-4）**：`Transport` 接口归 `packages/protocol`（仅 4 方法，真机 `SocketTransport` 与回放 `ReplayTransport` 共用）；`ReplayCamera` 按 fixture 全局 `seq` 严格匹配客户端 `c2s`（类型一致；OperationRequest 校验 phase/op/tid/params；InitEventRequest 校验 connectionNumber；InitCommandRequest 只校验类型），匹配后按序回放后续 `s2c` 突发（跨通道事件按时序落入各通道缓冲）；忽略 `t`、不改写响应；截断包回放报 `ReplayException` 提示 `--max-data-bytes 0` | `devdocs/design/02-replay-engine.md` |
 
 ---
 
@@ -107,10 +108,10 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 
 | 指标 | 当前 | M1 目标 | M5 目标 |
 |---|---|---|---|
-| 代码行数（Dart + Kotlin，不含生成） | Dart 125 + Kotlin 38 | — | — |
-| 单测数 | Dart 5（app 1 / plugin 1 / packages 3）+ Python 23（`tools/`） | ≥ 40（Dart）+ tools 保持全绿 | — |
+| 代码行数（Dart + Kotlin，不含生成） | Dart 1016 + Kotlin 38 | — | — |
+| 单测数 | Dart 13（packages 11：protocol 1 / protocol_replay 9 / device 1；app 1；plugin 1）+ Python 23（`tools/`） | ≥ 40（Dart）+ tools 保持全绿 | — |
 | 回放 fixture 数 | 1（合成 `synthetic_handshake`）/ 实测 0（等 B3） | 3（实测）+ 合成 | — |
-| 回放用例数 | 0 | ≥ 1/opcode（用到的） | — |
+| 回放用例数 | 1 条完整握手回放（`replay_handshake_test.dart`，另含拆帧/乱序/错误 opCode/截断 4 条边界用例） | ≥ 1/opcode（用到的） | — |
 | 版本 tag | 无 | `v0.1.0` | `v0.4.0` |
 | 真机 smoke 通过项 | 0/8 | — | — |
 
@@ -168,6 +169,15 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 - 验证：`python3 -m unittest discover -s tools` 23/23 通过；合成抓包 `synth → redact → fixture` 全流程无残留敏感字段（`redact.py` 报告 `guid=2, friendly_name=2, serial=1, mac_text=1, uuid_text=1, xml_tag=4, home_path=1, l2_mac=90`）；`pcap2fixture.py` 对未脱敏抓包返回退出码 2 并拒绝写出。
 - 未完成：3 个实测 fixture（等 M0-2/B3 抓包）；B6 抓包手册仍待写。
 - **下一步**：M0-4 回放引擎（消费 fixture 格式 v1，用 `synthetic_handshake.jsonl` 写 1 个握手回放 `dart test`）；B6 抓包手册；B1–B3、B5 仍等用户。
+
+### 2026-12-29 · M0-4：回放引擎与完整握手回放
+- `packages/protocol`：新增 `src/transport/transport.dart` 的 `Transport` 接口（`connect` / `send` / `incoming` / `close`，纯 Dart、零依赖），`protocol.dart` 导出；`protocol` 冒烟测试仍通过。
+- `packages/protocol_replay`：`Fixture`/`FixturePacket`/`FixtureHeader`（JSONL v1 解析与结构校验，保留未知字段，`toWireBytes()` 复原 8 字节头）、`PtpIpFrameDecoder`（拆包/粘包）、`ReplayCamera`（全局 `seq` 游标、语义匹配、s2c 突发与跨通道事件、`isExhausted`）、`ReplayTransport`（实现 `Transport`）、错误类型（`FixtureFormatException`/`ReplayException`/`ReplayMismatchException`）。
+- 设计文档：`devdocs/design/02-replay-engine.md`（语义、匹配规则、截断策略、用法、局限，决策 D14）；`01-fixture-format.md` 增加回放引擎引用。
+- 测试：`test/fixture_test.dart`（3）、`test/replay_handshake_test.dart`（5：完整握手回放、跨 `send` 拆帧、乱序报错、错误 opCode 报错、截断包报错）、`test/protocol_replay_test.dart`（1）；`dart test` 9/9 通过，`dart analyze` 无问题；`packages/protocol`、`packages/device` 的 analyze/test 也通过。
+- 验证要点：用 `synthetic_handshake.jsonl`（33 包，cmd 28 / event 5）完整重放握手——Init 命令/事件双连接、Probe、SDIO_OpenSession、SDIO_Connect×3、GetExtDeviceInfo（16B）、GetDeviceInfo（137B 跨 Data/EndData 重组，含 `ILCE-7C` 与 `2.02`）、GetStorageIDs、`0xC203` 事件（在 GetStorageIDs 响应后、下一条请求前到达 event 通道）、GetAllExtDevicePropInfo；全部 33 包消费完 `camera.isExhausted == true`，响应字节与 fixture `s2c` 完全一致。
+- 未完成：3 个实测 fixture（等 B3 抓包）；B6 抓包手册；B1/B2/B5 仍等用户。
+- **下一步**：B6 抓包手册（解除 B3 前置），或 `docs/spec/` 协议规格脱敏改写；M1 可基于 `Transport` 先做包头编解码（M1-1）。
 
 ---
 
