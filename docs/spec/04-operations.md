@@ -49,7 +49,7 @@
 | `0x923E` | Sony RemoteTransfer: GetContentsCompressedData | `[contentId, (slot<<24)\|fileId, type]` | 压缩预览：`type=1` 缩略图、`type=2` 约 1616×1080 大图。依据同上；**A7C 待实测** |
 
 > 注：`0x920E` 在部分参考机初始化序列中出现（见 `docs/A7C_CAPABILITY.md` §1.2），名称与语义**待实测**。
-> 注：`0x923B`–`0x923E` 为 RemoteTransfer 非阻塞传输路径（不发送 `0x9212`、相机保持可拍摄）；是否可用以 `GetDeviceInfo.operationsSupported` 是否同时含这 4 个操作码为准。A7C 2.03 的 31 个操作码列表尚未核对，评估见 `docs/REFERENCE_PROJECTS.md` §1.2、§4。
+> 注：`0x923B`–`0x923E` 为 RemoteTransfer 非阻塞传输路径（不发送 `0x9212`、相机保持可拍摄）；是否可用以 `GetDeviceInfo.operationsSupported` 是否同时含这 4 个操作码为准。A7C 2.03 的 31 个操作码列表尚未核对，评估见 `docs/REFERENCE_PROJECTS.md` §1.2、§5。
 
 ## 3. 对象属性操作（0x9800 段，MTP）
 

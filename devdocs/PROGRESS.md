@@ -6,11 +6,11 @@
 | 项 | 值 |
 |---|---|
 | 截至日期 | 2026-12-29 |
-| 当前阶段 | **M1 完成**：M1-1～M1-6 全部实现并在本机 2.03 真机验证通过（持久 GUID 握手 + `GetDeviceInfo` + `0x9209` 属性表 97 项逐条打印 + 收到 `0xC203` 事件）；`0x9209` 数据集实测补上 8 字节头并入库真机 dump fixture；M0 余 B2（②③④）与 B3 抓包等用户；可开始 M2。真机诊断实验代码已清理并补测提交（`PtpObjectInfo`、存储枚举/对象信息/删除/按键控制/内容传输模式会话 API + `CameraDiagnostics`，默认不启用；B2 ②③④ 结论仍未闭环，见 §7 2026-12-29 清理条）。外部参考项目调研完成（SonyCompanion / a7c_custom_lut / a7c-lut-studio，评估见 `docs/REFERENCE_PROJECTS.md`，决策 D22） |
+| 当前阶段 | **M1 完成**：M1-1～M1-6 全部实现并在本机 2.03 真机验证通过（持久 GUID 握手 + `GetDeviceInfo` + `0x9209` 属性表 97 项逐条打印 + 收到 `0xC203` 事件）；`0x9209` 数据集实测补上 8 字节头并入库真机 dump fixture；M0 余 B2（②③④）与 B3 抓包等用户；可开始 M2。真机诊断实验代码已清理并补测提交（`PtpObjectInfo`、存储枚举/对象信息/删除/按键控制/内容传输模式会话 API + `CameraDiagnostics`，默认不启用；B2 ②③④ 结论仍未闭环，见 §7 2026-12-29 清理条）。外部参考项目调研完成（SonyCompanion / a7c_custom_lut / a7c-lut-studio / sevensee，评估见 `docs/REFERENCE_PROJECTS.md`，决策 D22/D23） |
 | 当前里程碑 | M1 · 协议核心（**完成**）→ 下一步 M2 · Flutter 外壳与连接体验 |
 | 总体完成度 | 里程碑 1/8（M1 完成）；M0 2/6 任务完成（M0-4、M0-6），M0-3 工具完成待实测 fixture；M1-1～M1-6 全部完成并真机验证（M1-5 真机 97 项属性打印 + 真机 dump fixture）；协议规格 `docs/spec/` 8 篇 + 抓包手册 + 参考项目评估 1 篇 + 外参笔记 1 篇已就绪；Dart 6323 行（lib，测试另 4246）/ Kotlin 63 行；Dart 单测 125（protocol 104 / replay 9 / device 5 / app 5 / plugin 2）+ Python 23；回放 fixture 1（合成）/ 实测 0（另有真机属性 dump golden 1：`a7c_2.03_properties.bin`） |
 | 仓库 | `/media/edo/data/git/50ni-image`（branch `main`，remote `origin` = `git@github.com:edouardlicn123/50ni-image.git`） |
-| 最近一次提交 | 本次：参考项目作者与致谢名单补记（`README.md` 致谢表、`docs/REFERENCE_PROJECTS.md` §5、外参笔记同步）；此前 `1d24c1a` 参考项目评估、`72d3cbb` 诊断 API 清理补测、`56842a9` M1 收尾 |
+| 最近一次提交 | 本次：新增参考项目 sevensee 评估（`docs/REFERENCE_PROJECTS.md` §4、README 致谢表、外参笔记与能力文档 5 GHz 注记，决策 D23）；此前 `2f32156` 作者与致谢名单、`1d24c1a` 参考项目评估、`72d3cbb` 诊断 API 清理补测 |
 
 ---
 
@@ -61,7 +61,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | # | 事项 | 影响 | 状态 |
 |---|---|---|---|
 | B1 | 用户本机 A7C **固件版本**（`docs/A7C_CAPABILITY.md` §1 的 2.02 为第三方参考机版本） | 写入能力评估与诊断基线 | **已回复**：本机固件 **2.03**（2026-12-29 手机直连相机 AP，读 `192.168.122.1:64321/DigitalImagingDesc.xml`）；同次读到 `X_PTP_Versions=3.00`、`X_PTP_PairingNecessity=Unnecessary`（与参考机 2.02 的 `Necessary` 不同，已写入 `docs/A7C_CAPABILITY.md` 与 `docs/spec/01`、`02`） |
-| B2 | 4 项实机验证结论（见 `docs/A7C_CAPABILITY.md` §5） | R1/R2 走向：配对能否第三方完成、智能控制能否枚举卡内、删除是否可用 | **部分完成**：①配对入口已实测（2026-12-29，本机 2.03 + 本项目 App 随机 GUID：直接 `InitCommandAck`，无需官方 App 配对）；②卡内枚举、③删除、④录像键做了 7 轮真机实验但**均未闭环**（`SetContentsTransferMode(2,1,0)` 被接受且 `0xD295=1`，但同会话 `GetStorageIDs`/`GetObjectHandles` 仍 `0x2013`；`DeleteObject(0xFFFFFFFF)` 探测超时 `0x2017`；`MovieRecButton` 请求全 `0x2001` 但 `MovieRecordingState` 恒 0、无事件——疑与相机当前档位/模式有关，需用户看相机屏幕确认）；实验记录见 [HANDOFF.md](HANDOFF.md) §3，实验代码已清理提交并默认关闭。**新增核查方向（参考项目，待用户核实）**：② 先核对 `GetDeviceInfo` 的 31 个操作码是否含 `0x923B`–`0x923E`（RemoteTransfer，不锁相机）；④ 核对 `0x500E` 是否在视频档，A7C 的 `0xD21D` 为 `Range 0..2 / DispOnly`、`0xD21F` 是 FELock（不是新机型的录像状态）——见 §4 D22、`docs/REFERENCE_PROJECTS.md` §4 |
+| B2 | 4 项实机验证结论（见 `docs/A7C_CAPABILITY.md` §5） | R1/R2 走向：配对能否第三方完成、智能控制能否枚举卡内、删除是否可用 | **部分完成**：①配对入口已实测（2026-12-29，本机 2.03 + 本项目 App 随机 GUID：直接 `InitCommandAck`，无需官方 App 配对）；②卡内枚举、③删除、④录像键做了 7 轮真机实验但**均未闭环**（`SetContentsTransferMode(2,1,0)` 被接受且 `0xD295=1`，但同会话 `GetStorageIDs`/`GetObjectHandles` 仍 `0x2013`；`DeleteObject(0xFFFFFFFF)` 探测超时 `0x2017`；`MovieRecButton` 请求全 `0x2001` 但 `MovieRecordingState` 恒 0、无事件——疑与相机当前档位/模式有关，需用户看相机屏幕确认）；实验记录见 [HANDOFF.md](HANDOFF.md) §3，实验代码已清理提交并默认关闭。**新增核查方向（参考项目，待用户核实）**：② 先核对 `GetDeviceInfo` 的 31 个操作码是否含 `0x923B`–`0x923E`（RemoteTransfer，不锁相机）；④ 核对 `0x500E` 是否在视频档，A7C 的 `0xD21D` 为 `Range 0..2 / DispOnly`、`0xD21F` 是 FELock（不是新机型的录像状态）——见 §4 D22、`docs/REFERENCE_PROJECTS.md` §5 |
 | B3 | 3 组抓包（需笔记本共享热点 / 中继，约 30 分钟） | 协议细节从「静态推断」升级为「实测」；回放 fixture 的唯一来源 | **等用户执行** |
 | B4 | 构建环境：JDK 17（`~/opt/jdk-17`）、Android SDK（`~/android-sdk`）、Gradle 8.9 缓存、Flutter 3.27（`~/flutter`）都在本机，只是不在 PATH | 不阻碍；设置 `JAVA_HOME`/`ANDROID_HOME`/`PATH` 即可 | 已查清并打通：① 本机 fd 级时间戳调用（`futimes*`/`futimens`）被限制返回 EPERM，Gradle `Files.copy(COPY_ATTRIBUTES)` 会失败 → 用 `LD_PRELOAD` shim 覆盖 `futimes`/`futimesat`/`futimens` 为 no-op；② `/media` 为 FUSE（aapt2 写入受限）→ 在 `/tmp` 的仓库副本构建（`/tmp/50ni-build`，`phonekit` 软链为兄弟目录）；`adb` 在 `~/android-sdk/platform-tools/adb`，手机 GIA-AN00（Android 12 / SDK 31 / arm64）已安装并启动骨架 APK |
 | B5 | 包名 / `applicationId` 未定 | 建工程需先有占位值 | 暂用 **`dev.fiftyni.image`**（D12）；注意原建议 `dev.50ni.image` 不合法（Android `applicationId` 每一段必须以字母开头）。定稿待用户确认 |
@@ -95,6 +95,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | D20 | 2026-12-29 | **`0x9209` 数据集实测修正**：DataIn = 8 字节头（`u32 recordCount` + `u32 reserved`，2.03 实测为 0）+ `recordCount` 条记录；`DevicePropertyCodec.decode` 要求长度 ≥ 8 且解析记录数等于 `recordCount`，`encode` 写同样的头（外部报告「无总计数」与实测不符，以实测为准）。`[1]` 增量刷新实测同样带 8 字节头（见 §7 2026-12-29 实验条），按同格式解析。本机 2.03 `[0]` 实测 3626B / 97 条：参考表 139 行命中 81，表外 16 码（`0xD268/0xD269/0xD26B–0xD270/0xD279–0xD280`，暂显示 `Unknown(0x....)`）；`FormFlag` 仅见 0/1/2；能力门控以相机实际上报集合为准 | 真机日志「属性表：97 项（可写 31，DataIn 3626B）」+ golden fixture 单测；`docs/spec/05`、`docs/A7C_CAPABILITY.md`、`tools/synth_capture.py`、`synthetic_handshake.jsonl` 同步 |
 | D21 | 2026-12-29 | **真机诊断 API 收归协议包（默认不启用）**：`OperationCode` 补 `GetStorageIDs/GetObjectHandles/GetObjectInfo/DeleteObject/GetPartialObject`，`SdioOperationCode` 补 `0x9205/0x9207/0x9212`，新增 `ControlCode`/`ControlValue` 与响应码名称；`PtpObjectInfo` 编解码；`CameraSession` 增 `executeRaw/getStorageIds/getObjectHandles/getObjectInfo/deleteObject/controlDevice/setContentsTransferMode`；`CameraDiagnostics` 实验套件（A=`0x9209 [1]`、C=录像键抽样、R=内容传输模式+枚举+仅删实验期间新建对象）默认关闭（`HandshakeProbe.runExperiments=false`，`CameraDiagnostics.runContentsTransfer=false`），App 常规连接路径不触发任何实验或删除 | `packages/protocol` 新 API 单测 + `FakeCamera` 补对象/DataOut 支持；`docs/spec/05` 回填 `[1]` 头 |
 | D22 | 2026-12-29 | **外部参考项目纳入只读参考**：记录 `Zephyr73/SonyCompanion`、`edwardvon/a7c_custom_lut`（含 `phonelink/IMPLEMENTATION.md`）、`chanhf/a7c-lut-studio` 为外部参考（均 GPL-3.0，与本项目 Apache-2.0 不兼容）：**只借协议事实与思路，不拷代码**；**不采用**机身模组/固件补丁/A7C 的 LUT 渲染（超 V1 范围、触及 clean-room 红线）；M2 吸收网络绑定/发现/扫码，M5 备选 DLNA 64321（JPG/视频、RAW 需模组），B2 ② 新增 RemoteTransfer 核查方向、④ 新增模式/属性语义核查方向；引用事实须标来源与核实状态 | `docs/REFERENCE_PROJECTS.md`、`devdocs/design/03-external-reference-notes.md`、`docs/spec/04/07`、`docs/A7C_CAPABILITY.md` |
+| D23 | 2026-12-29 | **补入 `ProductivityToys/sevensee`（SevenSee）为同赛道产品参考**：仓库仅 README + 安装指南（无源码、无 LICENSE，闭源），机内服务 + 配套 App 路线（固件 2.00）**不采用**；仅记录产品/交互思路（配对三入口、脱敏诊断反馈、安装器回滚/旁路）与 5 GHz 速度自述（~4.8 MB/s，属相机接入外部 5 GHz AP 且依赖机内服务，**不等于原厂 P2P 热点支持 5 GHz**，5 GHz 待核实项保留）；README 致谢转记作者 Productivity Toys 与 @SummerMrX（夏天） | `docs/REFERENCE_PROJECTS.md` §0/§4/§5/§6/§7、`devdocs/design/03-external-reference-notes.md`、`docs/A7C_CAPABILITY.md`、`README.md` |
 
 ---
 
@@ -298,6 +299,13 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 - 根 `README.md` 新增「参考项目与致谢」表：三位作者（Zephyr/`Zephyr73`、edwardvon、Evan/`chanhf`）与其 README/NOTICE 致谢的作者（Vereș Deni-Alex；dino2048、751K、ma1co；edwardvon、kalicyh、Zephyr73、nolan2628、HYPOXIC、王总、郑星星儿、cmsang 与 a7c 交流群开发者们，以及 NOTICE 另致谢的 4 个社区项目），并注明仅转记、无隶属/背书关系。
 - `devdocs/design/03-external-reference-notes.md` 同步转记。纯文档变更，未改代码；链接自检通过。
 - **下一步**不变：B2 ② 先核实 `GetDeviceInfo` 操作码列表、录像键档位；B3 抓包等用户；离线可开 M2。
+
+### 2026-12-29 · 参考项目补记：ProductivityToys/sevensee（SevenSee）
+- 用户新增参考 <https://github.com/ProductivityToys/sevensee>：浅克隆到 `/tmp/ref-projects/sevensee/`，读完 `README.md` 与 `docs/INSTALL_GUIDE.md`（仓库仅此二文档 + 截图，无源码、无 LICENSE）。
+- 定位：A7C（固件 2.00）「机内服务（第 7 页触控菜单）+ iOS/Android/桌面配套 App」，经 USB 服务模式安装、固件指纹校验、卸载与 SD 标记文件紧急旁路、蓝牙下发路由器密码、若 WiFi 5 GHz 自述 ~4.8 MB/s（2.4 GHz ~1 MB/s）；配对入口：蓝牙附近发现+6 位验证码 / 扫码 / IP。团队 Productivity Toys（`ProductivityToys`），README 致谢 @SummerMrX（夏天）。
+- 结论：机内服务/固件改造路线**不采用**；仅作同赛道产品与交互参考（配对入口、脱敏诊断反馈、安装器回滚），并记录 5 GHz 自述的适用场景（相机作 STA 接入外部 5 GHz AP，非原厂 P2P 热点）供 `A7C_CAPABILITY.md` §5 第 8 条参考。
+- 更新：`docs/REFERENCE_PROJECTS.md` 增 §4（原综合评估→§5、作者与致敬→§6、使用规则→§7）并补 sevensee 行；`README.md`「参考项目与致谢」加 sevensee 行；`docs/README.md` 描述；`docs/A7C_CAPABILITY.md` §4 5GHz 行、§1.4 待核实项、§5 第 8 条；`docs/spec/04`、`devdocs/HANDOFF.md` 章节引用 §4→§5；`devdocs/design/03-external-reference-notes.md` 加 SSE 来源、作者与事实 21–25；`PROGRESS.md` 加 D23、状态/提交行。
+- 纯文档变更，未改代码；相对链接自检通过。**下一步**不变：B2 ② 先核实 `GetDeviceInfo` 操作码是否含 `0x923B`–`0x923E`、录像键 `0x500E` 档位；B3 抓包等用户；离线可开 M2。
 
 ---
 

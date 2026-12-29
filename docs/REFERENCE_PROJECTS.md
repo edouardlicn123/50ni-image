@@ -1,7 +1,7 @@
 # 参考项目与相关资料
 
 > 状态：调研记录 v1（2026-12-29）
-> 范围：与本项目（50ni-image，Apache-2.0）主题相近的公开开源项目。**只借思路、协议事实与工程经验，不拷贝代码**——这些项目均为 GPL-3.0，与本项目许可证不兼容；且与 Sony 官方无关。
+> 范围：与本项目（50ni-image，Apache-2.0）主题相近的公开项目。**只借思路、协议事实与工程经验，不拷贝代码**——前三个项目均为 GPL-3.0，与本项目许可证不兼容；sevensee 仓库无源码、无许可证（仅公开文档）。均与 Sony 官方无关。
 > 相关文档：[A7C_CAPABILITY.md](A7C_CAPABILITY.md)、[spec/README.md](spec/README.md)、[../devdocs/PROGRESS.md](../devdocs/PROGRESS.md)
 
 ## 0. 总览
@@ -11,6 +11,7 @@
 | **Zephyr73/SonyCompanion** | <https://github.com/Zephyr73/SonyCompanion> | GPL-3.0 | Android（Kotlin + Compose）Sony 相机遥控/传图客户端，在 ILCE-6700 等多机型上深度实测；文档详实（协议/硬件、架构、测试） | **高**：同为「手机直连相机的第三方客户端」，协议与工程经验可直接对照 |
 | **edwardvon/a7c_custom_lut** | <https://github.com/edwardvon/a7c_custom_lut>（重点文档：[phonelink/IMPLEMENTATION.md](https://github.com/edwardvon/a7c_custom_lut/blob/main/src/mods/phonelink/IMPLEMENTATION.md)） | GPL-3.0 | A7C（固件 2.02）机身侧扩展模组生态：机内 LUT、Wi-Fi 管理、手机直连、DLNA RAW、7790 网页管理 | **中**：路线正交（机身模组 vs 纯客户端），胜在对 A7C 的 BLE/DLNA 行为有实测，提供背景与边界认知 |
 | **chanhf/a7c-lut-studio**（索创） | <https://github.com/chanhf/a7c-lut-studio> | GPL-3.0 | A7C（固件 2.03）机身模组 + Android App（WebView 壳 + HTML5）：DLNA 64321 传图、LUT 管理、NFC/扫码/蓝牙唤醒 | **中**：同为 A7C 2.03 实测，DLNA 64321 流程、连接方式（扫码/NFC/5GHz）可作 M2/M5 参考 |
+| **ProductivityToys/sevensee**（SevenSee） | <https://github.com/ProductivityToys/sevensee> | 未声明（仓库仅文档与 Release，**闭源**） | A7C（固件 2.00）「机内扩展 + 配套 App」：机内服务（第 7 页触控菜单）+ iOS/Android/桌面 App，配对、Wi-Fi 配置、OTA | **低**：同赛道产品，但机内服务路线不可用；仅产品/交互与 5 GHz 速度自述可参考 |
 
 > 附：a7c-lut-studio 的 `NOTICE.md` 提到其 DLNA 流程与扫码解析参考了 **kalicyh/ImagingEdge-Next**（MIT）。就许可兼容性而言，若后续要细读 DLNA 传图流程，优先看该 MIT 项目比看 GPL 项目更省事（但同样只取协议事实）。
 
@@ -33,13 +34,13 @@
    - `0x923D` GetContentsData：参数 `[contentId, fileParam, offLo, offHi, sizeOrEndBit]`，4 MB 分片流式读取，**最后一片**把大小与 `1<<31` 相或。
    - `0x923E` GetContentsCompressedData：参数 `[contentId, (slot<<24)|fileId, type]`，`type=1` 缩略图、`type=2` 约 1616×1080 大图预览。
    - **能力判定**：`GetDeviceInfo.operationsSupported` 同时含这 4 个操作码即支持；支持时走 `SDIO_Connect(1/2)` → `GetExtDeviceInfo` → `SDIO_Connect(3)`，**不发 `0x9212`**，相机保持可拍摄。
-   - 对照本项目的现状：`0x9212`（ContentsTransfer）会**锁住相机**（屏幕提示导入中、快门不可用），且本项目真机实验里 `0x9212` 被接受但 `GetStorageIDs/GetObjectHandles` 仍返回 `0x2013 StoreNotAvailable`（见 `devdocs/HANDOFF.md` §3）。若 A7C 支持 RemoteTransfer，则「浏览卡内 + 同时可拍摄」这一矛盾（`A7C_CAPABILITY.md` §2）可能被绕开。**A7C 是否支持待核实**（见 §4）。
+   - 对照本项目的现状：`0x9212`（ContentsTransfer）会**锁住相机**（屏幕提示导入中、快门不可用），且本项目真机实验里 `0x9212` 被接受但 `GetStorageIDs/GetObjectHandles` 仍返回 `0x2013 StoreNotAvailable`（见 `devdocs/HANDOFF.md` §3）。若 A7C 支持 RemoteTransfer，则「浏览卡内 + 同时可拍摄」这一矛盾（`A7C_CAPABILITY.md` §2）可能被绕开。**A7C 是否支持待核实**（见 §5）。
 2. **`0x9212` 的副作用**：会切到旧式内容传输模式并锁机，新机型上他们已改为优先 RemoteTransfer，仅在 legacy 路径使用。
 3. **Wi-Fi PTP/IP 只允许一个活动会话**：第二个连接会握手失败（InitCommand 失败 type=5）。他们的架构用单线程 `MediaSessionActor` 串行调度所有 PTP 操作（三级优先级：即时任务 → 可视区缩略图 → 后台目录分页），跨功能共用同一 PTP 槽位。→ 对 M2/M5 的并发模型有直接参考价值。
 4. **LiveView 单帧解析（`GetObject 0xFFFFC002`）的宽松兜底**：先看是否以 JPEG SOI `FF D8 FF` 开头；否则按 `u32 jpegOffset + u32 jpegSize` 解析；再不行就扫描 SOI/EOI 兜底。另：取景前若 `0xD221 LiveViewStatus` 可写且为 0 则写 1；事件 `0xC203` 等触发属性刷新，空闲轮询可降到秒级。→ 对 M3 取景健壮性有参考价值（与本项目 `docs/spec/07` §1.2 的 16 字节头结构可并存）。
 5. **`0x9209` 属性数据集的「二级枚举列表」**：`formFlag == 2` 后若紧跟的 `u16 < 0x0200`（属性码都在 `0x5xxx`/`0xDxxx`），则后面还有第二组「当前启用选项」枚举，应优先采用。→ 本项目 `property_codec.dart` 目前按单组枚举解析；A7C 实测 97 条 `FormFlag` 只出现 0/1/2 且解析到末尾无剩余，暂未遇到，但实现多机型时应支持。
 6. **属性写入时序**：写属性走 `0x9205`（参数 `[propCode]` + 按数据类型编码的 DataOut）；写后常需延迟再读回（示例：某些属性写后约 80 ms 再读 `0x9209`，连续参数写入间隔约 25 ms）。→ 对 M4 参数调整有参考。
-7. **模式判定 `0x500E ExposureProgram`**：用低 16 位判定（Movie 档 `0x78051`–`0x78054`、S&Q `0x98059`、Auto `0x8000/0x8001/0x8054/0x8059`、SCN 低 16 位 `0x8010..0x801F`/`0x0007` 等）；切到视频模式的候选值优先 `0x8053` 再 `0x8050`。→ **本项目录像键实验不生效可能与此有关**（见 §4）。
+7. **模式判定 `0x500E ExposureProgram`**：用低 16 位判定（Movie 档 `0x78051`–`0x78054`、S&Q `0x98059`、Auto `0x8000/0x8001/0x8054/0x8059`、SCN 低 16 位 `0x8010..0x801F`/`0x0007` 等）；切到视频模式的候选值优先 `0x8053` 再 `0x8050`。→ **本项目录像键实验不生效可能与此有关**（见 §5）。
 8. **属性码因机型而异**：在 ILCE-6700 上 `0xD21D` 是 Drive Mode、`0xD21F` 是 Recording State（`1=idle, 2=recording` 或老式 `0/1`）；而 A7C 真机 dump 里 `0xD21D` 是 Movie Recording State（`Range 0..2`，`DispOnly`）、`0xD21F` 是 FELock 指示。→ **属性语义必须按机型/实测，不可跨机型套用**。
 9. **发现（Discovery）流程**：先试固定网关 `192.168.122.1` 的 15740/22；再发 SSDP M-SEARCH（`urn:schemas-sony-com:service:ScalarWebAPI:1`、`upnp:rootdevice`，239.255.255.250:1900）；再并发扫本地 `/24`（跳过 VPN/蜂窝等接口，接口优先级 `ap/swlan > wlan`）。判定「像 Sony 相机」：15740 开，或 22 开且 SSH banner 不是 OpenSSH/dropbear（后者是新机型的访问鉴权 SSH 特性，A7C 无）。→ M2 自动发现可参考（本项目 `docs/spec/01` 的 64321 `DigitalImagingDesc.xml` 更贴近 A7C，二者可互补）。
 10. **Android 网络绑定**：用 `WifiNetworkSpecifier`（SSID + WPA2 密码）+ `NetworkRequest`（移除 `NET_CAPABILITY_INTERNET`）选网；**所有到 `192.168.122.1` 的 Socket 必须走该 `Network` 的 `socketFactory`**，否则流量会走蜂窝网。→ M2 的关键实现细节。
@@ -110,7 +111,36 @@
 
 ---
 
-## 4. 综合评估：哪些值得借鉴、哪些待核实
+## 4. ProductivityToys/sevensee（SevenSee）
+
+### 4.1 是什么
+
+- 面向初代 Sony A7C 的「机内扩展 + 配套 App」：机内服务（安装到相机，设置菜单新增第 7 页触控菜单）+ iOS/Android/桌面配套 App；官网 <https://sevensee.app>。
+- **仓库本身只有 `README.md`、`docs/INSTALL_GUIDE.md` 与截图**，无源码、无 LICENSE 文件（闭源，仅发布 Release 安装包）。
+- **作者/团队**：Productivity Toys（GitHub `ProductivityToys`）；README「Contributors & Acknowledgements」致谢 **@SummerMrX（夏天）**。
+- 版本：README 标 `PUBLIC BETA 0.6.0`；安装指南文档为 v0.5.0-beta.2，写明仅支持初代 ILCE-7C **固件 2.00**（自动校验型号与固件指纹）。
+
+### 4.2 文档中的公开自述（第三方自述，本项目未复核）
+
+- **安装**：USB「海量存储器」连接 → 安装器切到 USB 服务模式（短暂断开重连）→ 写入机内服务并校验；提供一键卸载与紧急旁路（SD 根目录放 `SEVENSEE.OFF` / `SEVENSEE.DISABLE` 空文件）；安装前备份原厂无线配置。→ **属机身固件级改造，本项目不做**。
+- **配对/连接**：机内第 7 页「配对新设备」；App 支持「蓝牙附近发现 + 6 位数字验证码确认」「扫配对二维码」「同局域网 IP 配对」；Android 安装器可自动完成配对。
+- **Wi-Fi 配置**：App 通过蓝牙扫描并下发路由器密码（免相机屏输入），也支持连手机热点。
+- **速度自述**：5 GHz Wi-Fi 下传视频约 ~4.8 MB/s，2.4 GHz 约 ~1 MB/s（快 3–5 倍）。注意这是「相机接入 5 GHz 路由器/手机热点（STA）」且依赖其机内服务的场景，**不等于 A7C 原厂 P2P 热点是 5 GHz**。
+- 机内服务声明对 SD 卡照片/视频**只读**；OTA 包 `.svsota` 校验签名；一键反馈整理本地脱敏诊断信息（不含 Wi-Fi 密码/配对密钥）。
+
+### 4.3 对 50ni-image 的价值与边界
+
+- **无代码/协议细节可借**：闭源、无许可证；只能作「同赛道产品」与公开自述参考，不能复制其安装包、文档或截图。
+- 可参考的产品/交互思路：
+  - 5 GHz 吞吐（~4–5 MB/s）被其作为传图卖点，而 A7C 原厂 P2P 2.4 GHz 实测 ≈1 MB/s → 提示「速率上限」与「接入外部 5 GHz AP」是两件事（对应 `A7C_CAPABILITY.md` §4/§5 第 8 条待核实）。
+  - 配对三种入口（6 位验证码 / 扫码 / IP）与设备发现交互，对 M2 连接页有参考价值；但**不能照搬**——本项目 PTP 配对是 GUID 绑定，且 A7C 2.03 实测免配对（见 `A7C_CAPABILITY.md` §1.2）。
+  - 「脱敏诊断一键反馈」与本项目「导出诊断包（脱敏）」方向一致。
+  - 安装器的备份/校验/回滚与安全旁路设计，若未来做安装或诊断引导可借产品化思路（本项目纯客户端、无安装环节）。
+- **边界**：本项目不装模组、不写相机文件、不做蓝牙配网/机内服务；sevensee 的机内服务类能力一律不采用。
+
+---
+
+## 5. 综合评估：哪些值得借鉴、哪些待核实
 
 | 方向 | 来源 | 目标阶段 | 建议 | 状态 |
 |---|---|---|---|---|
@@ -127,18 +157,20 @@
 | 缩略图 LRU、可视区优先、流式写相册、EXIF 头解析 | SonyCompanion | M5 | 工程做法参考 | 设计参考 |
 | 7790 式本地 HTTP 限流/超时 | a7c_custom_lut | 未来（非 V1） | 若做局域网/诊断服务再参考 | 记录 |
 | 机身模组 / BLE 写钩子 / DLNA RAW 补丁 / 固件偏移 | a7c_custom_lut、a7c-lut-studio | — | **不做**（超出纯客户端路线，触及 clean-room 红线） | 明确排除 |
+| 「机内服务 + 配套 App」闭源路线（仅产品参考） | sevensee | — | **不做机内服务**；配对入口/诊断反馈/安装器回滚等交互设计可参考 | 仅背景 |
+| 5 GHz 传输速度自述（~4.8 MB/s vs 2.4 GHz ~1 MB/s） | sevensee 文档（第三方自述，未复核） | 5 GHz 待核实项 | 与「A7C 原厂 P2P 热点是否 5 GHz」区分；其场景是相机接入外部 5 GHz 路由器/手机热点且依赖机内服务 | 第三方自述，待实测 |
 
 ### 待核实清单（都需要用户在 A7C 上实测，AI 不代跑）
 
 1. A7C 2.03 `GetDeviceInfo`（303 B）的 31 个操作码完整列表，是否包含 `0x923B`/`0x923C`/`0x923D`/`0x923E`。→ 决定 B2 ② 是否可改走 RemoteTransfer（不锁相机）。
 2. 录像键：相机 `0x500E` 当前值/模式档位；在明确切到视频档后重试 `0xD2C8`；观察 `0xD21D` 是否出现 1/2；对照 `0xD21F`（A7C 为 FELock 指示）。
 3. A7C `GetObject 0xFFFFC002` 实际帧格式（是否 16 字节头、有无偏移量头），决定 M3 的解析兜底。
-4. A7C 是否支持 5GHz 相机热点（菜单项与实测）。
+4. A7C 是否支持 5GHz 相机热点（菜单项与实测）；对照 sevensee 文档「经其机内服务接入 5 GHz 路由器/热点后 ~4.8 MB/s」的自述，区分「原厂 P2P 热点频段」与「相机作 STA 接入外部 5 GHz AP」。
 5. A7C 上 DLNA 64321 的 `XPlsDesc.xml` 能力与 `ORG_` 行为（若走备选路线）。
 
 ---
 
-## 5. 作者与致敬名单（汇总，摘自上列各项目 README / NOTICE）
+## 6. 作者与致敬名单（汇总，摘自上列各项目 README / NOTICE）
 
 > 以下名单来自各参考项目自己的 README 致谢段落与 `NOTICE.md`；本项目（50ni-image）仅作转记与感谢，与这些作者/项目**无隶属、合作或背书关系**，不代表其认可本项目。
 
@@ -147,10 +179,12 @@
 | SonyCompanion | Zephyr（`Zephyr73`） | Vereș Deni-Alex（veresdenialex.com）；第三方库作者见其 `THIRD_PARTY_NOTICES.md` |
 | a7c_custom_lut | edwardvon | dino2048（`ZV-E10-Custom-LUT`）、751K（`sony-look-bridge`）、ma1co（`Sony-PMCA-RE`） |
 | a7c-lut-studio（索创） | Evan（`chanhf`） | edwardvon（`a7c_custom_lut`、`a7c_lut_studio`）、kalicyh（`ImagingEdge-Next`，MIT）、Zephyr73（`SonyCompanion`）、nolan2628（`ZVE10-Plugin`）、HYPOXIC（Sony Camera BLE Control Protocol）、王总、郑星星儿、cmsang、a7c 交流群开发者们；`NOTICE.md` 另致谢 `chanhf/sony-a7c-playback-focus-2.03`、`chanhf/sony-a7c-dualhud-2.03`、`yyffqq261020-yu/sony-a7c-fw203-adapter`、`zxc8023xiao-cell/a7c-look-focus-dualexp` |
+| sevensee（SevenSee） | Productivity Toys（GitHub `ProductivityToys`） | @SummerMrX（夏天）（README「Contributors & Acknowledgements」）；仓库无源码、无 LICENSE 文件 |
 
-## 6. 使用规则（许可与 clean-room）
+## 7. 使用规则（许可与 clean-room）
 
-- 上述三个项目均为 **GPL-3.0**；本项目为 **Apache-2.0**。**不复制任何源码、资源或注释文本**；只记录公开的协议事实（操作码、字段布局、时序）与工程思路，并由本项目独立实现。
+- SonyCompanion、a7c_custom_lut、a7c-lut-studio 均为 **GPL-3.0**；本项目为 **Apache-2.0**。**不复制任何源码、资源或注释文本**；只记录公开的协议事实（操作码、字段布局、时序）与工程思路，并由本项目独立实现。
+- sevensee 仓库**无源码、无许可证**：只可引用其公开文档中的产品自述并标「第三方自述，未复核」；不复制其文档、截图或安装包。
 - 引用协议事实时在 `docs/spec/` 标注来源与核实状态（「公开开源项目实测，某机型」≠「A7C 已实测」）；未在 A7C 验证的一律写「待实测」。
 - 固件级改造内容（模组、内存补丁、固件符号与偏移、第三方固件运行库）不进入本仓库任何文档与代码。
 - 上游文字/数据如需引用，只做事实转述，不整段摘抄。

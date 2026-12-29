@@ -2,7 +2,7 @@
 
 > 状态：调研记录（2026-12-29）
 > 用途：满足 `AGENTS.md`「新增任何协议知识，必须能说出依据」的留痕。对外评估见 [`docs/REFERENCE_PROJECTS.md`](../../docs/REFERENCE_PROJECTS.md)；此处只记「哪条事实来自哪里、核实到什么程度、对本项目什么影响」。
-> 所有来源均为公开 GitHub 仓库（GPL-3.0），**只取协议事实与思路，不拷代码**；本地只读副本在 `/tmp/ref-projects/`（临时目录，不入库）。
+> 来源为公开 GitHub 仓库（SC/ACL/ALS 为 GPL-3.0；SSE 无源码、无许可证，仅公开文档），**只取协议事实、产品自述与思路，不拷代码/截图**；本地只读副本在 `/tmp/ref-projects/`（临时目录，不入库）。
 
 ## 来源清单
 
@@ -11,13 +11,15 @@
 | SC | Zephyr73/SonyCompanion | `/tmp/ref-projects/SonyCompanion/` | `docs/PROTOCOLS_AND_HARDWARE.md`、`docs/ARCHITECTURE.md`、`core/ptp/.../{PtpConstants,SonyRemoteTransferParser,PtpIpSession,PtpIpDiscovery,SonyLiveViewParser,SonyExtPropParser,MediaSessionActor,MediaDownloadRunner,MediaThumbnailCache,MediaStoreSaver}.kt`、`core/ble/.../SonyBleConstants.kt`、`app/.../SonyQrParser.kt`、`app/.../CameraConnectionController.kt`、`app/.../LiveViewController.kt` |
 | ACL | edwardvon/a7c_custom_lut | `/tmp/ref-projects/a7c_phonelink_{API,README}.md`、`a7c_PATCH_PATH.md`、`a7c_BT_TRIGGER_PLAN.md`、`a7c_README.md` | `src/mods/phonelink/IMPLEMENTATION.md`（经 WebFetch 全文）、`API.md`、`PATCH_PATH.md` 等 |
 | ALS | chanhf/a7c-lut-studio | `/tmp/ref-projects/a7c-lut-studio/` | `README.md`、`AI_DEPLOY.md`、`NOTICE.md`、`android-app/app/src/main/assets/www/dlna.js`、`camera_link.js`、`SonyBleWake.java` |
+| SSE | ProductivityToys/sevensee（SevenSee） | `/tmp/ref-projects/sevensee/` | `README.md`、`docs/INSTALL_GUIDE.md`（仓库仅此二文档 + 截图，无源码/无 LICENSE） |
 
 ## 作者与致敬（转记）
 
 - SC：作者 Zephyr（`Zephyr73`）；README 致谢/推荐 Vereș Deni-Alex；第三方库见其 `THIRD_PARTY_NOTICES.md`。
 - ACL：作者 edwardvon；README 致谢 dino2048（`ZV-E10-Custom-LUT`）、751K（`sony-look-bridge`）、ma1co（`Sony-PMCA-RE`）。
 - ALS：作者 Evan（`chanhf`）；README 致谢 edwardvon、kalicyh（`ImagingEdge-Next`，MIT）、Zephyr73、nolan2628（`ZVE10-Plugin`）、HYPOXIC、王总、郑星星儿、cmsang、a7c 交流群开发者们；`NOTICE.md` 另致谢 `chanhf/sony-a7c-playback-focus-2.03`、`chanhf/sony-a7c-dualhud-2.03`、`yyffqq261020-yu/sony-a7c-fw203-adapter`、`zxc8023xiao-cell/a7c-look-focus-dualexp`。
-- 以上已同步到 `docs/REFERENCE_PROJECTS.md` §1/§2/§3 与 §5，以及根 `README.md`「参考项目与致谢」。
+- SSE：作者/团队 Productivity Toys（GitHub `ProductivityToys`）；README「Contributors & Acknowledgements」致谢 @SummerMrX（夏天）。
+- 以上已同步到 `docs/REFERENCE_PROJECTS.md` §1/§2/§3/§4 与 §6，以及根 `README.md`「参考项目与致谢」。
 
 ## 事实条目
 
@@ -43,6 +45,11 @@
 | 18 | 下载/缓存/落盘：4MB 分片、`GetPartialObject` 512KB 头取 EXIF（TIFF 兜底）、缩略图只取可视区、内存/磁盘 LRU、流式 + `IS_PENDING` 写相册、SAF 截断模式写 | SC `MediaDownloadRunner.kt`、`MediaThumbnailCache.kt`、`MediaStoreSaver.kt` 等 | 6700 实测 | M5 工程参考 |
 | 19 | 模组侧 7790 HTTP 安全：静态 token、5 次失败冷却 10s、64KB 体上限、空闲 10 分钟超时 | ACL `API.md`、`phonelink/README` | 模组实测 | 未来若做本地 HTTP 服务参考 |
 | 20 | 上游许可：ALS `NOTICE.md` 指出 DLNA 流程与扫码规则另参考 `kalicyh/ImagingEdge-Next`（MIT） | ALS `NOTICE.md` | 文档声明 | 若细读 DLNA 协议，优先看 MIT 项目 |
+| 21 | SevenSee 为 A7C「机内服务 + 配套 App」：机内服务经 USB 服务模式安装（下载器自动校验型号与固件指纹），安装需固件 **2.00**（初代 ILCE-7C），设第 7 页触控菜单；提供卸载与 SD 根目录 `SEVENSEE.OFF`/`SEVENSEE.DISABLE` 紧急旁路；SD 卡照片/视频声明只读；OTA 包 `.svsota` 校验签名 | SSE `README.md`、`docs/INSTALL_GUIDE.md`（v0.5.0-beta.2） | 第三方自述，未复核；仓库无源码/无许可证 | 机内服务/固件改造路线：**不采用**（超纯客户端路线） |
+| 22 | 配对入口：机内第 7 页「配对新设备」；App 支持蓝牙附近发现 + 6 位数字验证码 / 扫配对二维码 / 同局域网 IP 配对；安装器可自动完成配对 | SSE `docs/INSTALL_GUIDE.md` §五 | 第三方自述 | 仅 M2 交互参考；本项目 PTP 是 GUID 绑定且 2.03 免配对，不照搬 |
+| 23 | Wi-Fi 配置：App 经蓝牙扫描并下发路由器密码（免相机屏输入），支持连手机热点 | SSE `docs/INSTALL_GUIDE.md` §五 | 第三方自述，依赖其机内服务 | 本项目无 BLE 配网能力（A7C 无 `CC08`），仅记录 |
+| 24 | 速度自述：5 GHz Wi-Fi 下传视频约 ~4.8 MB/s，2.4 GHz 约 ~1 MB/s（快 3–5 倍） | SSE `docs/INSTALL_GUIDE.md` §五、§七 | 第三方自述，未复核；场景为相机作 STA 接入 5 GHz 路由器/手机热点且依赖机内服务 | 与「原厂 P2P 热点是否 5 GHz」区分；`A7C_CAPABILITY.md` §5 第 8 条仍待实测 |
+| 25 | 一键反馈：整理本地脱敏诊断信息（不含 Wi-Fi 密码/配对密钥）跳转 Discord/GitHub | SSE `docs/INSTALL_GUIDE.md` §七 | 第三方自述 | 与本项目「脱敏诊断包」方向一致 |
 
 ## 不采用
 
