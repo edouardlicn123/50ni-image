@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:phonekit/phonekit.dart';
 import 'package:protocol/protocol.dart';
 
+import '../../services/guid_store.dart';
+
 /// Default camera endpoint while the camera acts as its own access point.
 /// M2 replaces this hard-coded address with discovery.
 const String kDefaultCameraHost = '192.168.122.1';
@@ -11,9 +13,12 @@ const int kDefaultCameraPort = 15740;
 /// packet-level log. Used to settle open protocol questions on real hardware
 /// before the full session layer exists.
 class ConnectPage extends StatefulWidget {
-  const ConnectPage({super.key, this.probeOnStart = true});
+  const ConnectPage({super.key, this.probeOnStart = true, this.guidStore});
 
   final bool probeOnStart;
+
+  /// Persistent initiator GUID store; defaults to Android SharedPreferences.
+  final GuidStore? guidStore;
 
   @override
   State<ConnectPage> createState() => _ConnectPageState();
@@ -42,6 +47,7 @@ class _ConnectPageState extends State<ConnectPage> {
           SocketTransport(kDefaultCameraHost, kDefaultCameraPort),
       openEvent: () => SocketTransport(kDefaultCameraHost, kDefaultCameraPort),
       friendlyName: '50ni-image',
+      guidStore: widget.guidStore ?? const CameraPlatformGuidStore(),
       timeout: const Duration(seconds: 5),
     );
     ProbeReport report;
@@ -128,6 +134,46 @@ class _ConnectPageState extends State<ConnectPage> {
               ),
             ),
           ),
+          if (report?.guidance != null &&
+              (report?.pairingSteps?.isNotEmpty ?? false)) ...[
+            const SizedBox(height: 12),
+            Card(
+              color: theme.colorScheme.errorContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      report!.guidance!.title,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: theme.colorScheme.onErrorContainer,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    for (var i = 0; i < report.pairingSteps!.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          '${i + 1}. ${report.pairingSteps![i]}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onErrorContainer,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          if (report?.initiatorGuidMasked != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              '${tr('本机 GUID')}：${report!.initiatorGuidMasked}'
+              '${report.guidCreated ? '（${tr('首次生成并保存')}）' : '（${tr('已保存')}）'}',
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
           const SizedBox(height: 12),
           Text(tr('探测日志'), style: theme.textTheme.titleSmall),
           const SizedBox(height: 8),

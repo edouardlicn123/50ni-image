@@ -2,7 +2,9 @@ import 'dart:typed_data';
 
 import '../packet/packets.dart';
 import '../session/camera_session.dart';
+import '../session/guid_store.dart';
 import '../session/handshake.dart';
+import '../session/pairing.dart';
 
 /// A probe run that could not finish; [message] is user-presentable (zh).
 class ProbeException implements Exception {
@@ -28,6 +30,9 @@ class ProbeReport {
     this.deviceVersion,
     this.propertyCount,
     this.writablePropertyCount,
+    this.initiatorGuidMasked,
+    this.guidCreated = false,
+    this.guidance,
   });
 
   /// True when the whole sequence (Init → event → session open → SDIO init)
@@ -50,29 +55,62 @@ class ProbeReport {
   /// From `SDIO_GetAllExtDevicePropInfo [0]` when available.
   final int? propertyCount;
   final int? writablePropertyCount;
+
+  /// Masked initiator GUID used for this run (persisted across app restarts
+  /// when a [GuidStore] is supplied).
+  final String? initiatorGuidMasked;
+
+  /// True when this run created and persisted a new initiator GUID.
+  final bool guidCreated;
+
+  /// Pairing instructions when the camera answered `InitFail`.
+  final PairingGuidance? guidance;
+
+  /// Steps to show in the pairing guidance card, if any.
+  List<String>? get pairingSteps => guidance?.steps;
 }
 
-/// Minimal live handshake probe (M1 milestone "探测屏"): runs [CameraSession]
-/// end to end (handshake + SDIO init + optional GetDeviceInfo) and collects
-/// diagnostic logs for the UI.
+/// Minimal live handshake probe (M1 milestone "探测屏"): runs the persisted
+/// identity + [Pairing] / [CameraSession] flow end to end (handshake + SDIO
+/// init + optional GetDeviceInfo/properties) and collects diagnostic logs.
 class HandshakeProbe {
   HandshakeProbe({
     required this.openCommand,
     required this.openEvent,
     this.guid,
+    this.guidStore,
+    this.resetGuid = false,
+    this.generator,
     this.friendlyName = '50ni-image',
     this.timeout = const Duration(seconds: 5),
     this.fetchDeviceInfo = true,
     this.fetchProperties = true,
+    this.busyRetries = 1,
+    this.retryDelay = const Duration(milliseconds: 200),
   });
 
   final TransportFactory openCommand;
   final TransportFactory openEvent;
+
+  /// Explicit fixed GUID; bypasses [guidStore] (tests / diagnostics).
   final List<int>? guid;
+
+  /// Persistence for the initiator GUID. When omitted an in-memory store is
+  /// used (the app passes a platform-backed store).
+  final GuidStore? guidStore;
+
+  /// Generates and persists a brand-new GUID before connecting.
+  final bool resetGuid;
+
+  /// Injectable generator for deterministic tests.
+  final GuidGenerator? generator;
+
   final String friendlyName;
   final Duration timeout;
   final bool fetchDeviceInfo;
   final bool fetchProperties;
+  final int busyRetries;
+  final Duration retryDelay;
 
   final List<String> _logs = <String>[];
 
@@ -80,19 +118,29 @@ class HandshakeProbe {
 
   Future<ProbeReport> run() async {
     _logs.clear();
-    CameraSession? session;
+    PairingConnection? connection;
+    final store = guid != null
+        ? MemoryGuidStore(Uint8List.fromList(guid!))
+        : (guidStore ?? MemoryGuidStore());
+    final pairing = Pairing(
+      store: store,
+      openCommand: openCommand,
+      openEvent: openEvent,
+      friendlyName: friendlyName,
+      timeout: timeout,
+      fetchDeviceInfo: fetchDeviceInfo,
+      fetchProperties: fetchProperties,
+      generator: generator,
+      busyRetries: busyRetries,
+      retryDelay: retryDelay,
+      onLog: _log,
+    );
     try {
-      session = CameraSession(
-        openCommand: openCommand,
-        openEvent: openEvent,
-        guid: guid == null ? null : Uint8List.fromList(guid!),
-        friendlyName: friendlyName,
-        timeout: timeout,
-        fetchDeviceInfo: fetchDeviceInfo,
-        fetchProperties: fetchProperties,
-        onLog: _log,
-      );
-      final info = await session.connect();
+      if (resetGuid) {
+        await pairing.resetGuid();
+      }
+      connection = await pairing.connect();
+      final info = connection.info;
       for (final property in info.properties.records) {
         _log('  ${property.describe()}');
       }
@@ -109,12 +157,16 @@ class HandshakeProbe {
         deviceVersion: info.deviceInfo?.deviceVersion,
         propertyCount: info.properties.length,
         writablePropertyCount: info.properties.writableCount,
+        initiatorGuidMasked: maskGuid(connection.guid),
+        guidCreated: connection.guidCreated,
       );
-    } on InitFailException {
+    } on PairingRequiredException catch (e) {
       return ProbeReport(
         ok: false,
         logs: List<String>.unmodifiable(_logs),
         stage: 'InitFail',
+        initiatorGuidMasked: maskGuid(e.guid),
+        guidance: e.guidance,
       );
     } on SessionException catch (e) {
       _log('失败（${e.stage}）：${e.message}');
@@ -131,7 +183,7 @@ class HandshakeProbe {
         stage: 'unknown',
       );
     } finally {
-      await session?.close();
+      await connection?.close();
     }
   }
 }

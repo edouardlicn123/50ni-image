@@ -20,6 +20,8 @@ class FakeCamera {
     this.propertyDatasetBytes,
     this.incrementalPropertyDatasetBytes,
     this.failProperties = false,
+    this.busyRejections = 0,
+    this.acceptedGuids,
   });
 
   final int? rejectInitReason;
@@ -50,6 +52,13 @@ class FakeCamera {
 
   /// Makes `SDIO_GetAllExtDevicePropInfo` fail with OperationNotSupported.
   final bool failProperties;
+
+  /// Rejects the first N `InitCommandRequest`s with `InitFail reason=1` (busy).
+  final int busyRejections;
+
+  /// When set, only GUIDs in this set receive `InitCommandAck`; others get
+  /// `InitFail reason=0` (rejected initiator, mirrors firmware 2.02 pairing).
+  final Set<String>? acceptedGuids;
 
   static final Uint8List syntheticExtDeviceInfo =
       Uint8List.fromList(List<int>.generate(16, (i) => i + 1));
@@ -125,6 +134,9 @@ class FakeCamera {
       );
 
   final List<int> operations = <int>[];
+  final List<Uint8List> initGuids = <Uint8List>[];
+  int initRequests = 0;
+  int? _busyRemaining;
   final List<OperationRequest> requests = <OperationRequest>[];
   final List<String> initNames = <String>[];
   int eventTransportsOpened = 0;
@@ -178,11 +190,25 @@ class FakeCamera {
         case PacketType.initCommandRequest:
           if (silent) return;
           final req = InitCommandRequest.decode(frame.payload);
+          initRequests++;
+          initGuids.add(req.guid);
           initNames.add(req.friendlyName);
-          if (rejectInitReason != null) {
+          final hex = guidToHex(req.guid);
+          _busyRemaining ??= busyRejections;
+          int? rejectReason = rejectInitReason;
+          if (rejectReason == null &&
+              acceptedGuids != null &&
+              !acceptedGuids!.contains(hex)) {
+            rejectReason = 0;
+          }
+          if (rejectReason == null && _busyRemaining! > 0) {
+            _busyRemaining = _busyRemaining! - 1;
+            rejectReason = 1;
+          }
+          if (rejectReason != null) {
             _pushCommand(
               PacketType.initFail,
-              InitFail(reason: rejectInitReason!).encode(),
+              InitFail(reason: rejectReason).encode(),
             );
           } else {
             final ack = InitCommandAck(

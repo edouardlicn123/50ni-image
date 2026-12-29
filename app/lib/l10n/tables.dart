@@ -16,5 +16,8 @@ const Map<String, Map<String, String>> kTranslationTables = {
     '等待相机响应…': 'Waiting for the camera…',
     '暂无日志': 'No log yet',
     'PTP/IP，相机热点模式': 'PTP/IP, camera hotspot mode',
+    '本机 GUID': 'Local GUID',
+    '首次生成并保存': 'generated and saved',
+    '已保存': 'saved',
   },
 };

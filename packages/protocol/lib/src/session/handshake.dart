@@ -6,6 +6,7 @@ import '../event/event_channel.dart';
 import '../packet/frame.dart';
 import '../packet/packets.dart';
 import '../transaction/transaction_engine.dart';
+import 'guid_store.dart';
 import '../transport/transport.dart';
 
 /// Creates one fresh transport per channel (command / event) to the camera.
@@ -113,7 +114,7 @@ class Handshake {
       stage = 'InitCommandRequest';
       final request =
           InitCommandRequest(guid: guid, friendlyName: friendlyName);
-      _log('→ [cmd] InitCommandRequest guid=${guidToHex(guid)} '
+      _log('→ [cmd] InitCommandRequest guid=${maskGuid(guid)} '
           'name=$friendlyName ver=0x${ptpIpProtocolVersion.toRadixString(16)}');
       try {
         await cmd.sendFrame(

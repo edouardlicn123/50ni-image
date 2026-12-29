@@ -2,7 +2,7 @@
 
 > 结论先行：A7C 走 **Wi-Fi PTP/IP（TCP 15740）** 这套栈，和本项目主路线一致，能覆盖「遥控拍摄 + 录像 + 取景 + 卡内浏览/下载」的绝大部分。
 > 但有 3 条硬边界：**Wi-Fi 实测约 1 MB/s**、**RAW 只在 PC Remote 模式/ USB 下拿得到**、**「使用智能手机控制」与「PC Remote」两个模式互斥**。
-> 另外配对要求随固件/状态而变：参考机 2.02 为 `Necessary`（GUID 绑定），**用户本机 2.03 设备描述为 `Unnecessary`**（2026-12-29 实测）；随机 GUID 能否直接通过握手仍待 B2 #1 发包验证，这是开工第一件要实机确认的事。
+> 另外配对要求随固件/状态而变：参考机 2.02 为 `Necessary`（GUID 绑定），**用户本机 2.03 设备描述为 `Unnecessary`**（2026-12-29 实测），随机 GUID 直接通过握手（M1 探测屏实测，见 §5）。
 
 ---
 
@@ -47,6 +47,7 @@ C→H  0x920E / 0x9205 …             → 读属性
 
 **配对（GUID 绑定）**：参考机 2.02 为 `X_PTP_PairingNecessity=Necessary`，实测随机 GUID 会被拒（`Init_Fail type=5 reason=1`，连试 6 次全拒），换用相机已记住的 GUID 立刻 ACK。→ 相机按 GUID 记忆配对方，不认识的 GUID 会被拒绝。
 → **用户本机 2.03 实测（2026-12-29，本项目 App 探测屏）**：设备描述为 `Unnecessary`；用**随机 GUID** 发 `InitCommandRequest` 直接收到 `InitCommandAck`（相机名 `ILCE-7C`、`connectionNumber` 每次随机），相机屏幕无需任何确认，**首次连接不需要官方 App 配对**。→ R1 在 2.03 上解除；旧固件/参考机 2.02 的 `Necessary` 行为保留在文档中，客户端仍须处理 `InitFail` 并提示配对。
+→ **客户端约定（M1-6）**：首次生成并持久化随机 GUID，重连与重启复用；`InitFail` 时保持同一 GUID 并给出配对引导（`session/pairing.dart`），仅用户主动重置时换 GUID。
 
 **握手全序列（用户本机 2.03 实测，2026-12-29）**：`InitCommandRequest` → `InitCommandAck` → 事件通道 `InitEventRequest` → `InitEventAck` → `OpenSession(1)` → `SDIO_Connect(1,0,0)` → `SDIO_Connect(2,0,0)` → `SDIO_GetExtDeviceInfo(300)` → `SDIO_Connect(3,0,0)`，每个 SDIO 步骤响应均为 `0x2001 OK` 且带 DataIn（Connect 1/2/3 各 8 字节，`GetExtDeviceInfo` 260 字节）。**若跳过 `GetExtDeviceInfo(300)` 直接发 `SDIO_Connect(3,0,0)`，相机会返回 `0xA101`** —— 该私有码的语义即「连接阶段顺序不满足」。
 - 初始化后 `GetDeviceInfo (0x1001)` 实测 303 字节：`manufacturer=Sony Corporation`、`model=ILCE-7C`、`deviceVersion=2.03`、31 项操作、15 项事件、标准 `devicePropertiesSupported` 为 0（属性全部走 SDIO 扩展 `0x9209`）。
