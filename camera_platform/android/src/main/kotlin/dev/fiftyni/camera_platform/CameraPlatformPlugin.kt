@@ -12,6 +12,8 @@ import android.net.NetworkRequest
 import android.net.wifi.WifiManager
 import android.net.wifi.WifiNetworkSpecifier
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -45,6 +47,14 @@ class CameraPlatformPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
     private var multicastLock: WifiManager.MulticastLock? = null
     private var watcherCallback: ConnectivityManager.NetworkCallback? = null
     private var eventSink: EventChannel.EventSink? = null
+
+    // ConnectivityManager.NetworkCallback runs on ConnectivityThread, while
+    // EventSink/MethodChannel.Result must be invoked on the main thread.
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private fun runOnMainThread(block: () -> Unit) {
+        if (Looper.myLooper() == mainHandler.looper) block() else mainHandler.post(block)
+    }
 
     private val connectivityManager: ConnectivityManager
         get() = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -158,8 +168,8 @@ class CameraPlatformPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
             .build()
         var settled = false
         val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
-                if (settled) return
+            override fun onAvailable(network: Network) = runOnMainThread {
+                if (settled) return@runOnMainThread
                 settled = true
                 boundNetwork = network
                 try {
@@ -170,14 +180,14 @@ class CameraPlatformPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
                 }
             }
 
-            override fun onUnavailable() {
-                if (settled) return
+            override fun onUnavailable() = runOnMainThread {
+                if (settled) return@runOnMainThread
                 settled = true
                 releaseRequestCallback()
                 result.success(false)
             }
 
-            override fun onLost(network: Network) {
+            override fun onLost(network: Network) = runOnMainThread {
                 if (boundNetwork == network) {
                     boundNetwork = null
                     try {
@@ -246,14 +256,16 @@ class CameraPlatformPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
         stopNetworkWatcher()
         val cm = connectivityManager
         val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
+            override fun onAvailable(network: Network) = runOnMainThread {
+                if (eventSink !== sink) return@runOnMainThread
                 val caps = cm.getNetworkCapabilities(network)
                 if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) {
                     sink.success(mapOf("type" to "available"))
                 }
             }
 
-            override fun onLost(network: Network) {
+            override fun onLost(network: Network) = runOnMainThread {
+                if (eventSink !== sink) return@runOnMainThread
                 val caps = cm.getNetworkCapabilities(network)
                 if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) {
                     sink.success(mapOf("type" to "lost"))

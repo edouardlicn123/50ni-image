@@ -10,7 +10,7 @@
 | 当前里程碑 | M1 · 协议核心（**完成**）→ M2 · Flutter 外壳与连接体验（**实现完成，待用户真机验收**）→ 下一步 M3 · 取景与状态 |
 | 总体完成度 | 里程碑 1/8（M1 完成）；M0 2/6 任务完成（M0-4、M0-6），M0-3 工具完成待实测 fixture；M1-1～M1-6 全部完成并真机验证（M1-5 真机 97 项属性打印 + 真机 dump fixture）；协议规格 `docs/spec/` 8 篇 + 抓包手册 + 参考项目评估 1 篇 + 外参笔记 1 篇已就绪；Dart 6323+ 行（lib，测试另 4246+）/ Kotlin 63+ 行；Dart 单测 145（protocol 104 / replay 9 / device 5 / app 15 / plugin 7）+ Python 23；回放 fixture 1（合成）/ 实测 0（另有真机属性 dump golden 1：`a7c_2.03_properties.bin`） |
 | 仓库 | `/media/edo/data/git/50ni-image`（branch `main`，remote `origin` = `git@github.com:edouardlicn123/50ni-image.git`） |
-| 最近一次提交 | 本次：M2 连接体验（M2-1～M2-5，见 §7 2026-12-29 M2 条，决策 D24）；此前 `87e0b53` sevensee 评估、`66e17bc` 外参本地副本路径、`2f32156` 作者与致谢名单 |
+| 最近一次提交 | 本次：修复 M2 真机启动闪退（`NetworkCallback` 线程切主线程，见 §7 2026-12-29 闪退修复条）；此前 `3dcd0d0` M2 进度文档、`0262f3f` app 连接体验、`37fbf3c` camera_platform 网络底座（决策 D24） |
 
 ---
 
@@ -317,6 +317,12 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 - **验证**：`dart analyze`/`flutter analyze` 全包无问题；离线回归全绿（protocol 104 / replay 9 / device 5 / app 15 / plugin 7 + Python 23，共 Dart 145 + Python 23）；用 `/tmp/50ni-build` 副本 + `LD_PRELOAD=/tmp/nofutimes.so` 构建 debug APK 通过（Kotlin 编译验证，含一次 `PluginRegistry.RequestPermissionsResultListener` 接口修正）。
 - **真机验收待用户**（AI 不声称真机通过）：① 相机热点开启后自动发现并连上；② 断 Wi-Fi 后重连成功；③ 拒绝 `NEARBY_WIFI_DEVICES` 权限有可读提示并可用手动 IP 兜底。做法见 [HANDOFF.md](HANDOFF.md) §4 新增条。
 - **下一步**：用户对 M2 三项真机验收并回填；随后离线可开 M3（LiveView `GetObject 0xFFFFC002` + 取景帧队列），B2 ②③④/B3 仍等用户。
+
+### 2026-12-29 · M2 真机启动闪退修复（安装验收时发现）
+- 用户安装 M2 debug APK 后点击启动闪退；`adb shell dumpsys dropbox` 抓到 `data_app_crash`：`java.lang.RuntimeException: Methods marked with @UiThread must be executed on the main thread. Current thread: ConnectivityThread`，栈顶 `CameraPlatformPlugin$startNetworkWatcher$callback$1.onAvailable(CameraPlatformPlugin.kt:252)`。
+- 根因：`ConnectivityManager.NetworkCallback` 回调运行在 `ConnectivityThread`，而 `EventChannel.EventSink.success` / `MethodChannel.Result` 需在主线程调用；启动时 `EventChannel.onListen` 注册 watcher 触发 `onAvailable` 即崩溃。
+- 修复：`CameraPlatformPlugin` 加 `mainHandler = Handler(Looper.getMainLooper())` 与 `runOnMainThread`，把 `requestCameraNetwork` 与 `startNetworkWatcher` 的 `onAvailable`/`onUnavailable`/`onLost` 全部切到主线程；`startNetworkWatcher` 增加 `eventSink !== sink` 守卫避免 `onCancel` 后推送。
+- 验证：重新构建 debug APK 并 `adb install -r`、启动复现，进程稳定存活、Flutter 引擎正常、dropbox 无新 `data_app_crash`（仅留修复前 14:29–14:30 的 5 条历史）。M2 三项真机验收仍待用户继续（本机 Android 12/SDK 31，`NEARBY_WIFI_DEVICES` 权限项不适用）。
 
 ---
 
