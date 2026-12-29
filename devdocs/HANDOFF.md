@@ -72,12 +72,14 @@
    - 给新 API 补单测：`PtpObjectInfo` encode/decode 往返与格式名、`CameraSession.executeRaw/getStorageIds/getObjectHandles/getObjectInfo/deleteObject/controlDevice/setContentsTransferMode`（`FakeCamera` 需补对应操作响应分支，支持 DataIn u32 列表与 DataOut 校验）、`CameraDiagnostics` 至少覆盖 `refreshIncremental` 头解析与 `[1]` 空结果 0 条。
    - 全仓库回归（`protocol`/`protocol_replay`/`device`/`app`/`camera_platform` + `python3 -m unittest discover -s tools`），更新 `PROGRESS.md` 指标与流水后提交。
 2. **闭环 B2 ②③④（需要用户配合看相机 + 手机连相机热点）**：
+   - **先核对操作码（最省事）**：`GetDeviceInfo` 的 31 个操作码是否含 `0x923B`–`0x923E`（RemoteTransfer，见 `docs/REFERENCE_PROJECTS.md` §1.2/§4）；若含，优先试 RemoteTransfer（不发 `0x9212`、不锁相机，`0x923B` 日期 → `0x923C` 列表 → `0x923E` 预览 → `0x923D` 4MB 分片下载，末片置 `1<<31`）。
+   - **录像键**：先让用户确认相机 `0x500E ExposureProgram` 处于视频档（参考 SonyCompanion 的 `0x500E` 低 16 位判定，按 A7C 实测值集合核对）；注意 A7C 的 `0xD21D Movie Recording State` 是 `Range 0..2` 且 `DispOnly`、`0xD21F` 是 FELock 指示（不是 6700 的录像状态），不要照搬 6700 属性语义。
    - 让用户确认相机当前拍摄模式（建议手动切到 **视频/电影模式** 或正常拍摄档位，检查 `MENU → 网络 → 使用智能手机控制` 设置与屏幕是否有录像进行提示），再重跑录像键实验；若仍无效，试 `ControlCode.s1Button(0xD2C1)`/`s2Button(0xD2C2)` 对比按键控制是否整体失效，或试 `SDIO_ControlDevice` 值 `1`/`2` 语义是否反了（参考 `SDIO_ControlDevice.java`、`MovieRecMode.java`）。
    - 卡内枚举：核对 `SDIO_SetContentsTransferMode` 的参数顺序/会话模式是否真为 `selectType=2` 且应使用 `contentsTransfer` 专用会话（`SessionMode.contentsTransfer`：`SDIO_OpenSession(1,0/1,1)`）；模式开启后尝试重开命令会话再 `GetStorageIDs`；必要时等 B3 抓官方 App 的「浏览卡内」流程对照 `ContentsTransferModeSetter.java`。
    - 删除：拿到真实 object handle 后测 `DeleteObject`；不要再用 `0xFFFFFFFF` 探测。
    - 若真机方向卡住，别阻塞：把实验结论以「待验证/未知」记入 `docs/A7C_CAPABILITY.md` §5 与 `PROGRESS.md` R2，转去 M2。
 3. **B3 三段抓包**（等用户按 `devdocs/capture-manual.md` 执行；笔记本热点中继），产出实测 fixture 入库。
-4. **M2 连接体验**（可完全离线开工）：网络底座（`requestNetwork`/`bindProcessToNetwork`）、权限流（Android 12+ `NEARBY_WIFI_DEVICES`/位置）、连接页发现/手动 IP/配对引导/重连，把 `Pairing` 接入正式流程。设计参考 `devdocs/IMPLEMENTATION_PLAN.md` M2 条目与 `app/lib/features/connect/connect_page.dart`。
+4. **M2 连接体验**（可完全离线开工）：网络底座（`requestNetwork`/`bindProcessToNetwork`）、权限流（Android 12+ `NEARBY_WIFI_DEVICES`/位置）、连接页发现/手动 IP/配对引导/重连，把 `Pairing` 接入正式流程。设计参考 `devdocs/IMPLEMENTATION_PLAN.md` M2 条目与 `app/lib/features/connect/connect_page.dart`；外参做法（来自 SonyCompanion / a7c-lut-studio，只借思路）：`WifiNetworkSpecifier` 选网 + 到相机 IP 的 Socket 全部走 `network.socketFactory`（否则走蜂窝）、SSDP 发现与 `/24` 扫描、扫码 `W01:`/`WIFI:` 解析（见 `docs/REFERENCE_PROJECTS.md` §1.2/§3.2）。
 
 ## 5. 环境与常用命令
 

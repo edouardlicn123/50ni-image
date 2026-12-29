@@ -50,7 +50,7 @@ C→H  0x920E / 0x9205 …             → 读属性
 → **客户端约定（M1-6）**：首次生成并持久化随机 GUID，重连与重启复用；`InitFail` 时保持同一 GUID 并给出配对引导（`session/pairing.dart`），仅用户主动重置时换 GUID。
 
 **握手全序列（用户本机 2.03 实测，2026-12-29）**：`InitCommandRequest` → `InitCommandAck` → 事件通道 `InitEventRequest` → `InitEventAck` → `OpenSession(1)` → `SDIO_Connect(1,0,0)` → `SDIO_Connect(2,0,0)` → `SDIO_GetExtDeviceInfo(300)` → `SDIO_Connect(3,0,0)`，每个 SDIO 步骤响应均为 `0x2001 OK` 且带 DataIn（Connect 1/2/3 各 8 字节，`GetExtDeviceInfo` 260 字节）。**若跳过 `GetExtDeviceInfo(300)` 直接发 `SDIO_Connect(3,0,0)`，相机会返回 `0xA101`** —— 该私有码的语义即「连接阶段顺序不满足」。
-- 初始化后 `GetDeviceInfo (0x1001)` 实测 303 字节：`manufacturer=Sony Corporation`、`model=ILCE-7C`、`deviceVersion=2.03`、31 项操作、15 项事件、标准 `devicePropertiesSupported` 为 0（属性全部走 SDIO 扩展 `0x9209`）。
+- 初始化后 `GetDeviceInfo (0x1001)` 实测 303 字节：`manufacturer=Sony Corporation`、`model=ILCE-7C`、`deviceVersion=2.03`、31 项操作、15 项事件、标准 `devicePropertiesSupported` 为 0（属性全部走 SDIO 扩展 `0x9209`）。31 个操作码的完整列表尚未入库核对；**是否含 `0x923B`–`0x923E`（RemoteTransfer）待用户确认**（见 `REFERENCE_PROJECTS.md` §4）。
 - `SDIO_GetAllExtDevicePropInfo(0x9209, [0])` 实测 3626 字节：**8 字节头**（`u32 recordCount=97` + `u32 reserved=0`）+ **97 条**属性记录（不是参考枚举的 139 项）。其中 `GetSet=1` 48 项、启用且可写 31 项；`FormFlag` 只出现 `0/1/2`（None/Range/Enumeration）。16 个属性码不在参考表内（`0xD268`、`0xD269`、`0xD26B`–`0xD270`、`0xD279`–`0xD280`），客户端显示 `Unknown(0x....)`。关键实测值：LiveView Status=`1`、LiveView URL=`http://192.168.122.1:<port>/liveviewstream?...`、Movie Recording State=`0`（DispOnly）、Still Capture Mode=`1`、ISO=`16777215`（尚未设值/自动）、F-Number=`280`、Battery Level=`6`、Battery Remaining=`69`。真机 dump（LiveView URL 查询串脱敏）存 `packages/protocol/test/fixtures/a7c_2.03_properties.bin`。
 → **第三方 App 首次如何让 A7C 记住自己的 GUID，是 M0 第一件要验证的事**（见 §5）。
 
@@ -71,6 +71,10 @@ C→H  0x920E / 0x9205 …             → 读属性
 - A7C 这条 PTP/MTP 传输链上没有删除能力；删除只出现在新机型的 WebAPI 能力中
 - 不提供「上传到相机」入口 → **上传在 A7C 上不可行**
 - 浏览卡内前需先 `SetContentsTransferMode(ON)`，成功后才可枚举
+- **参考项目提示的待核实项**（详见 [REFERENCE_PROJECTS.md](REFERENCE_PROJECTS.md)）：
+  - 新机型支持非阻塞 `RemoteTransfer`（`0x923B`–`0x923E`），不发 `0x9212`、相机保持可拍摄；A7C 是否支持待核对 `GetDeviceInfo` 的操作码列表。
+  - A7C 2.03 的 DLNA 64321 只读通道（需相机处于「发送到智能手机/手机浏览」模式）可浏览/下载 JPG 与视频，但 `ORG_*.ARW` 未装模组时返回 404；作为备选，不替代 PTP。
+  - A7C 原厂 BLE `8000CC00` 无 `0xCC08` 等新机型特征，纯客户端无法通过 BLE 唤起热点（需用户在相机上手动开启对应模式）。
 
 ---
 
@@ -86,6 +90,8 @@ A7C 的 Wi-Fi 控制分两个互斥模式，加上 USB：
 
 > 关键点：**「全部」不能靠单一会话满足**。要「浏览旧片」用智能控制模式的 ContentsTransfer；要「RAW 原图」用 PC Remote 模式或 USB MTP。
 > → App 必须做成**模式可切换的双会话**，并且 UI 上明确告诉用户当前模式能做什么（能力探测驱动）。
+>
+> 补充（待核实）：若 A7C 支持 `RemoteTransfer`（`0x923B`–`0x923E`，见 [REFERENCE_PROJECTS.md](REFERENCE_PROJECTS.md) §1.2），浏览卡内不必发 `0x9212`、相机保持可拍摄，「浏览旧片与拍摄互斥」可能被绕开；但 RAW 是否可经此取回同样待实测。
 
 ---
 
@@ -136,6 +142,13 @@ A7C 的 Wi-Fi 控制分两个互斥模式，加上 USB：
    → 决定 M4 能不能按「按键 → 事件确认」的闭环做。
 
 > 这 4 条也是抓包要覆盖的内容（加上 §1.2 的握手全序列与 §1.3 的一次下载）。
+
+**参考项目带来的补充核实项**（人工在 A7C 上确认；来源见 [REFERENCE_PROJECTS.md](REFERENCE_PROJECTS.md) §4）：
+
+- **5.** `GetDeviceInfo` 的 31 个操作码是否含 `0x923B`–`0x923E`（RemoteTransfer）。
+- **6.** 录像键不生效的排查：记录当前 `0x500E ExposureProgram` 值/模式档位，切到视频档后重试 `0xD2C8`，观察 `0xD21D`（`Range 0..2`、`DispOnly`）是否出现 1/2；A7C 的 `0xD21F` 是 FELock 指示，不是新机型的录像状态。
+- **7.** `GetObject 0xFFFFC002` 的实际帧格式（是否 16 字节头 / 有无偏移量头），决定取景解析的兜底顺序。
+- **8.** 相机是否支持 5GHz 热点（菜单与实测）。
 
 ---
 

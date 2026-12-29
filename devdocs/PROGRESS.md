@@ -6,11 +6,11 @@
 | 项 | 值 |
 |---|---|
 | 截至日期 | 2026-12-29 |
-| 当前阶段 | **M1 完成**：M1-1～M1-6 全部实现并在本机 2.03 真机验证通过（持久 GUID 握手 + `GetDeviceInfo` + `0x9209` 属性表 97 项逐条打印 + 收到 `0xC203` 事件）；`0x9209` 数据集实测补上 8 字节头并入库真机 dump fixture；M0 余 B2（②③④）与 B3 抓包等用户；可开始 M2。真机诊断实验代码已清理并补测提交（`PtpObjectInfo`、存储枚举/对象信息/删除/按键控制/内容传输模式会话 API + `CameraDiagnostics`，默认不启用；B2 ②③④ 结论仍未闭环，见 §7 2026-12-29 清理条） |
+| 当前阶段 | **M1 完成**：M1-1～M1-6 全部实现并在本机 2.03 真机验证通过（持久 GUID 握手 + `GetDeviceInfo` + `0x9209` 属性表 97 项逐条打印 + 收到 `0xC203` 事件）；`0x9209` 数据集实测补上 8 字节头并入库真机 dump fixture；M0 余 B2（②③④）与 B3 抓包等用户；可开始 M2。真机诊断实验代码已清理并补测提交（`PtpObjectInfo`、存储枚举/对象信息/删除/按键控制/内容传输模式会话 API + `CameraDiagnostics`，默认不启用；B2 ②③④ 结论仍未闭环，见 §7 2026-12-29 清理条）。外部参考项目调研完成（SonyCompanion / a7c_custom_lut / a7c-lut-studio，评估见 `docs/REFERENCE_PROJECTS.md`，决策 D22） |
 | 当前里程碑 | M1 · 协议核心（**完成**）→ 下一步 M2 · Flutter 外壳与连接体验 |
-| 总体完成度 | 里程碑 1/8（M1 完成）；M0 2/6 任务完成（M0-4、M0-6），M0-3 工具完成待实测 fixture；M1-1～M1-6 全部完成并真机验证（M1-5 真机 97 项属性打印 + 真机 dump fixture）；协议规格 `docs/spec/` 8 篇 + 抓包手册已就绪；Dart 6323 行（lib，测试另 4246）/ Kotlin 63 行；Dart 单测 125（protocol 104 / replay 9 / device 5 / app 5 / plugin 2）+ Python 23；回放 fixture 1（合成）/ 实测 0（另有真机属性 dump golden 1：`a7c_2.03_properties.bin`） |
+| 总体完成度 | 里程碑 1/8（M1 完成）；M0 2/6 任务完成（M0-4、M0-6），M0-3 工具完成待实测 fixture；M1-1～M1-6 全部完成并真机验证（M1-5 真机 97 项属性打印 + 真机 dump fixture）；协议规格 `docs/spec/` 8 篇 + 抓包手册 + 参考项目评估 1 篇 + 外参笔记 1 篇已就绪；Dart 6323 行（lib，测试另 4246）/ Kotlin 63 行；Dart 单测 125（protocol 104 / replay 9 / device 5 / app 5 / plugin 2）+ Python 23；回放 fixture 1（合成）/ 实测 0（另有真机属性 dump golden 1：`a7c_2.03_properties.bin`） |
 | 仓库 | `/media/edo/data/git/50ni-image`（branch `main`，remote `origin` = `git@github.com:edouardlicn123/50ni-image.git`） |
-| 最近一次提交 | 本次 M1 收尾：`0x9209` 数据集 8 字节头修正 + 真机 2.03 dump golden fixture + 文档回填；此前 `89c161e` M1-6、`882a3d0` M1-5、`6933716` M1-3/M1-4、`f5b2aba` M1-2、`d77b384` M1-1 |
+| 最近一次提交 | 本次：外部参考项目调研文档（`docs/REFERENCE_PROJECTS.md`、`devdocs/design/03-external-reference-notes.md`、`docs/spec/04/07` 与 `A7C_CAPABILITY.md` 补待核实项、`PROGRESS.md` D22）；此前 `72d3cbb` 诊断 API 清理补测、`56842a9` M1 收尾、`89c161e` M1-6 |
 
 ---
 
@@ -61,7 +61,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | # | 事项 | 影响 | 状态 |
 |---|---|---|---|
 | B1 | 用户本机 A7C **固件版本**（`docs/A7C_CAPABILITY.md` §1 的 2.02 为第三方参考机版本） | 写入能力评估与诊断基线 | **已回复**：本机固件 **2.03**（2026-12-29 手机直连相机 AP，读 `192.168.122.1:64321/DigitalImagingDesc.xml`）；同次读到 `X_PTP_Versions=3.00`、`X_PTP_PairingNecessity=Unnecessary`（与参考机 2.02 的 `Necessary` 不同，已写入 `docs/A7C_CAPABILITY.md` 与 `docs/spec/01`、`02`） |
-| B2 | 4 项实机验证结论（见 `docs/A7C_CAPABILITY.md` §5） | R1/R2 走向：配对能否第三方完成、智能控制能否枚举卡内、删除是否可用 | **部分完成**：①配对入口已实测（2026-12-29，本机 2.03 + 本项目 App 随机 GUID：直接 `InitCommandAck`，无需官方 App 配对）；②卡内枚举、③删除、④录像键做了 7 轮真机实验但**均未闭环**（`SetContentsTransferMode(2,1,0)` 被接受且 `0xD295=1`，但同会话 `GetStorageIDs`/`GetObjectHandles` 仍 `0x2013`；`DeleteObject(0xFFFFFFFF)` 探测超时 `0x2017`；`MovieRecButton` 请求全 `0x2001` 但 `MovieRecordingState` 恒 0、无事件——疑与相机当前档位/模式有关，需用户看相机屏幕确认）；实验记录见 [HANDOFF.md](HANDOFF.md) §3，实验代码已清理提交并默认关闭 |
+| B2 | 4 项实机验证结论（见 `docs/A7C_CAPABILITY.md` §5） | R1/R2 走向：配对能否第三方完成、智能控制能否枚举卡内、删除是否可用 | **部分完成**：①配对入口已实测（2026-12-29，本机 2.03 + 本项目 App 随机 GUID：直接 `InitCommandAck`，无需官方 App 配对）；②卡内枚举、③删除、④录像键做了 7 轮真机实验但**均未闭环**（`SetContentsTransferMode(2,1,0)` 被接受且 `0xD295=1`，但同会话 `GetStorageIDs`/`GetObjectHandles` 仍 `0x2013`；`DeleteObject(0xFFFFFFFF)` 探测超时 `0x2017`；`MovieRecButton` 请求全 `0x2001` 但 `MovieRecordingState` 恒 0、无事件——疑与相机当前档位/模式有关，需用户看相机屏幕确认）；实验记录见 [HANDOFF.md](HANDOFF.md) §3，实验代码已清理提交并默认关闭。**新增核查方向（参考项目，待用户核实）**：② 先核对 `GetDeviceInfo` 的 31 个操作码是否含 `0x923B`–`0x923E`（RemoteTransfer，不锁相机）；④ 核对 `0x500E` 是否在视频档，A7C 的 `0xD21D` 为 `Range 0..2 / DispOnly`、`0xD21F` 是 FELock（不是新机型的录像状态）——见 §4 D22、`docs/REFERENCE_PROJECTS.md` §4 |
 | B3 | 3 组抓包（需笔记本共享热点 / 中继，约 30 分钟） | 协议细节从「静态推断」升级为「实测」；回放 fixture 的唯一来源 | **等用户执行** |
 | B4 | 构建环境：JDK 17（`~/opt/jdk-17`）、Android SDK（`~/android-sdk`）、Gradle 8.9 缓存、Flutter 3.27（`~/flutter`）都在本机，只是不在 PATH | 不阻碍；设置 `JAVA_HOME`/`ANDROID_HOME`/`PATH` 即可 | 已查清并打通：① 本机 fd 级时间戳调用（`futimes*`/`futimens`）被限制返回 EPERM，Gradle `Files.copy(COPY_ATTRIBUTES)` 会失败 → 用 `LD_PRELOAD` shim 覆盖 `futimes`/`futimesat`/`futimens` 为 no-op；② `/media` 为 FUSE（aapt2 写入受限）→ 在 `/tmp` 的仓库副本构建（`/tmp/50ni-build`，`phonekit` 软链为兄弟目录）；`adb` 在 `~/android-sdk/platform-tools/adb`，手机 GIA-AN00（Android 12 / SDK 31 / arm64）已安装并启动骨架 APK |
 | B5 | 包名 / `applicationId` 未定 | 建工程需先有占位值 | 暂用 **`dev.fiftyni.image`**（D12）；注意原建议 `dev.50ni.image` 不合法（Android `applicationId` 每一段必须以字母开头）。定稿待用户确认 |
@@ -94,6 +94,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | D19 | 2026-12-29 | **GUID 持久化与配对引导（M1-6）**：`GuidStore` 抽象（纯 Dart 包零依赖）+ `MemoryGuidStore` + hex 解析/掩码（日志只打前 4…后 4 位）；`PairingIdentity` 首次 `resolve()` 生成并写入、损坏（非 16B）自动重建、`reset()` 仅用户主动重置；`Pairing` 用持久 GUID 走 `CameraSession`，`InitFail reason=1/2` 有限次重试，`reason=0` 或重试耗尽抛 `PairingRequiredException` + `PairingGuidance`（相机允许确认后用同一 GUID 重试，**不自动换 GUID**）；Android 由 `camera_platform` 插件读写 `SharedPreferences`（prefs `fifty_ni_image` / key `initiator_guid`），App `CameraPlatformGuidStore` 在通道缺失时降级为不持久化；连接页显示掩码 GUID 与配对引导卡片 | `packages/protocol/lib/src/session/{guid_store,pairing}.dart`；真机重启验证 GUID 复用 |
 | D20 | 2026-12-29 | **`0x9209` 数据集实测修正**：DataIn = 8 字节头（`u32 recordCount` + `u32 reserved`，2.03 实测为 0）+ `recordCount` 条记录；`DevicePropertyCodec.decode` 要求长度 ≥ 8 且解析记录数等于 `recordCount`，`encode` 写同样的头（外部报告「无总计数」与实测不符，以实测为准）。`[1]` 增量刷新实测同样带 8 字节头（见 §7 2026-12-29 实验条），按同格式解析。本机 2.03 `[0]` 实测 3626B / 97 条：参考表 139 行命中 81，表外 16 码（`0xD268/0xD269/0xD26B–0xD270/0xD279–0xD280`，暂显示 `Unknown(0x....)`）；`FormFlag` 仅见 0/1/2；能力门控以相机实际上报集合为准 | 真机日志「属性表：97 项（可写 31，DataIn 3626B）」+ golden fixture 单测；`docs/spec/05`、`docs/A7C_CAPABILITY.md`、`tools/synth_capture.py`、`synthetic_handshake.jsonl` 同步 |
 | D21 | 2026-12-29 | **真机诊断 API 收归协议包（默认不启用）**：`OperationCode` 补 `GetStorageIDs/GetObjectHandles/GetObjectInfo/DeleteObject/GetPartialObject`，`SdioOperationCode` 补 `0x9205/0x9207/0x9212`，新增 `ControlCode`/`ControlValue` 与响应码名称；`PtpObjectInfo` 编解码；`CameraSession` 增 `executeRaw/getStorageIds/getObjectHandles/getObjectInfo/deleteObject/controlDevice/setContentsTransferMode`；`CameraDiagnostics` 实验套件（A=`0x9209 [1]`、C=录像键抽样、R=内容传输模式+枚举+仅删实验期间新建对象）默认关闭（`HandshakeProbe.runExperiments=false`，`CameraDiagnostics.runContentsTransfer=false`），App 常规连接路径不触发任何实验或删除 | `packages/protocol` 新 API 单测 + `FakeCamera` 补对象/DataOut 支持；`docs/spec/05` 回填 `[1]` 头 |
+| D22 | 2026-12-29 | **外部参考项目纳入只读参考**：记录 `Zephyr73/SonyCompanion`、`edwardvon/a7c_custom_lut`（含 `phonelink/IMPLEMENTATION.md`）、`chanhf/a7c-lut-studio` 为外部参考（均 GPL-3.0，与本项目 Apache-2.0 不兼容）：**只借协议事实与思路，不拷代码**；**不采用**机身模组/固件补丁/A7C 的 LUT 渲染（超 V1 范围、触及 clean-room 红线）；M2 吸收网络绑定/发现/扫码，M5 备选 DLNA 64321（JPG/视频、RAW 需模组），B2 ② 新增 RemoteTransfer 核查方向、④ 新增模式/属性语义核查方向；引用事实须标来源与核实状态 | `docs/REFERENCE_PROJECTS.md`、`devdocs/design/03-external-reference-notes.md`、`docs/spec/04/07`、`docs/A7C_CAPABILITY.md` |
 
 ---
 
@@ -102,7 +103,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | # | 风险 | 状态 | 说明 |
 |---|---|---|---|
 | R1 | 第三方 App 无法完成 A7C 首次配对 | **已解除（本机 2.03 实测）** | 2026-12-29：随机 GUID 直接 `InitCommandAck`，无屏幕确认、无需官方 App；2.02 参考机为 `Necessary`，客户端保留 `InitFail` 兜底 |
-| R2 | 智能控制模式拿不到卡内枚举 / RAW | **待验证（B2 ②③④ 实验未闭环）** | 2026-12-29 实验：`SDIO_SetContentsTransferMode(2,1,0)` 被接受、`0xD295 ContentsTransferEnableStatus` 0→1 并触发 `0xC203`，但同会话 `GetStorageIDs`/`GetObjectHandles`/`GetNumObjects` 仍 `0x2013 StoreNotAvailable`；`DeleteObject(0xFFFFFFFF)` 探测超时；录像键无效果。退路不变：旧图走 USB MTP，Wi-Fi 只做遥控 + 最新一张 |
+| R2 | 智能控制模式拿不到卡内枚举 / RAW | **待验证（B2 ②③④ 实验未闭环）** | 2026-12-29 实验：`SDIO_SetContentsTransferMode(2,1,0)` 被接受、`0xD295 ContentsTransferEnableStatus` 0→1 并触发 `0xC203`，但同会话 `GetStorageIDs`/`GetObjectHandles`/`GetNumObjects` 仍 `0x2013 StoreNotAvailable`；`DeleteObject(0xFFFFFFFF)` 探测超时；录像键无效果。退路不变：旧图走 USB MTP，Wi-Fi 只做遥控 + 最新一张。**参考项目提示**：若 A7C 支持 RemoteTransfer `0x923B`–`0x923E`（判定：`GetDeviceInfo` 操作码含 4 码；不发 `0x9212`、不锁相机、4MB 分片下载），可能绕开 ContentsTransfer 的锁机与 `0x2013`；A7C 操作码列表待用户核实（D22） |
 | R3 | 双模式互斥造成 UX 复杂 | 已知（确定性风险） | 连接页能力卡片 + 切换向导 |
 | R4 | Wi-Fi ~1 MB/s | 已知（确定性风险） | 缩略图优先、队列+续传+速度显示 |
 | R7 | 协议细节与静态分析有偏差 | **待验证**（B3） | 每个 opcode 先有回放用例再实现 |
@@ -281,6 +282,16 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 - 回归：`protocol_replay` 9、`device` 5、`app` 5（`flutter analyze` 无问题）、`camera_platform` 2（`flutter analyze` 无问题）、Python `tools` 23，全部通过。
 - 文档：`docs/spec/05` 保留 `[1]` 8B 头实测回填；`PROGRESS.md` 增 D21、更新指标与状态；`HANDOFF.md` 标注现场已清理（手机上的旧实验 APK 需重装常规包）。
 - **下一步**：B2 ②③④ 仍未闭环，等用户确认相机档位/模式后按 HANDOFF §4 继续；B3 抓包等用户；离线可开 M2 连接体验。
+
+### 2026-12-29 · 外部参考项目调研：SonyCompanion / a7c_custom_lut / a7c-lut-studio
+- 来源：用户提供三个公开 GitHub 参考项目；只读克隆/下载到 `/tmp/ref-projects/`（不入库），阅读其文档与协议/客户端源码（SC 的 `docs/PROTOCOLS_AND_HARDWARE.md`、`docs/ARCHITECTURE.md`、`core/ptp`/`core/ble`/`app` 关键文件；ACL 的 `phonelink/IMPLEMENTATION.md`、`API.md`、`PATCH_PATH.md`、`BT_TRIGGER_PLAN.md`、根 `README.md`；ALS 的 `README.md`、`AI_DEPLOY.md`、`NOTICE.md`、`dlna.js`、`camera_link.js`、`SonyBleWake.java`）。三者均 GPL-3.0（ALS 的 `NOTICE.md` 另提到 `kalicyh/ImagingEdge-Next` MIT）。
+- 新增 `docs/REFERENCE_PROJECTS.md`：三个项目的内容概要、许可红线（不拷代码、不采用机身模组/固件补丁/LUT 渲染）、可借鉴点与目标阶段、逐项综合评估表、5 条待 A7C 实测核实项。
+- 新增 `devdocs/design/03-external-reference-notes.md`：20 条协议事实的来源（项目+文件）、核实状态（6700 实测 / A7C 实测 / 待 A7C 实测）与对本项目影响（依据留痕，满足 `AGENTS.md`）。
+- 同步协议与能力文档（均标注「依据 + 待 A7C 实测」）：`docs/spec/04-operations.md` 补 `0x923B`–`0x923E`（RemoteTransfer，依据 SonyCompanion 6700 实测）；`docs/spec/07-liveview-and-media.md` 增 §3.1 RemoteTransfer、§3.2 DLNA 64321 只读通道（A7C 2.03 第三方实测）；`docs/A7C_CAPABILITY.md` 补 §1.2 操作码列表待核对、§1.4 待核实项（RemoteTransfer、DLNA 只读、BLE 无 `CC08`）、§2 互斥补充、§5 新增第 5–8 条核实项（含录像键排查方向：`0x500E` 档位、`0xD21D` 为 `Range 0..2 / DispOnly`、`0xD21F` 在 A7C 是 FELock）。
+- 文档索引：`docs/README.md`、`devdocs/README.md`、根 `README.md`、`AGENTS.md` §7.1/§9 同步；`PROGRESS.md` 增 D22、更新 §3 B2、§5 R2、指标与状态。
+- 核心结论：最有价值的一条是 **RemoteTransfer `0x923B`–`0x923E`**（不锁相机、4MB 分片、Thumbnail/大图预览），但 **A7C 是否支持待核实 `GetDeviceInfo` 31 个操作码**；A7C 的 BLE 无 `CC08`，纯客户端无法 BLE 唤起热点；DLNA 64321 只作只读备选（无模组拿不到 RAW）；M2 可吸收网络绑定/发现/扫码，M5 可吸收缓存与流式落盘做法。
+- 验证：仅文档变更，未改代码；本次未跑测试（无代码变更，全仓库测试状态同上条：Dart 125 + Python 23 全绿）；文档相对链接自检通过。
+- **下一步**：B2 ② 先请用户核实 `GetDeviceInfo` 操作码列表（是否含 `0x923B`–`0x923E`）与录像键时的相机档位/`0x500E`；B3 抓包仍等用户；离线可开 M2（网络底座可参考 SC 的 `WifiNetworkSpecifier` + `socketFactory` 绑定与 SSDP 发现）。
 
 ---
 

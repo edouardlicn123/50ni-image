@@ -78,6 +78,25 @@ SDIO_FreeObjectHandle (0x920C)
 - 格式码：`0x3801 JPEG`、`0xB101 RAW (ARW)`、`0xB110 HEIF`、`0xB982 MP4`、`0xB301 3D`、`0x300B MPEG`、`0x3008 WAV`、`0x3001 Association`。
 - 存储 ID：`0x10001 SLOT1`、`0x20001 SLOT2`、`0xF10001 VIRTUAL1`。
 
+### 3.1 备选通道 A：RemoteTransfer（`0x923B`–`0x923E`，A7C 待实测）
+
+> 依据：公开开源项目 SonyCompanion 在 ILCE-6700 的实测记录（见 [REFERENCE_PROJECTS.md](../REFERENCE_PROJECTS.md) §1.2）；**A7C 是否支持待用户核实**。
+
+- 判定：`GetDeviceInfo.operationsSupported` 同时含 `0x923B`/`0x923C`/`0x923D`/`0x923E`。
+- 握手：`SDIO_Connect(1/2)` → `GetExtDeviceInfo` → `SDIO_Connect(3)`，**不发 `0x9212`**，相机保持可拍摄。
+- 浏览：`0x923B [slot]` 取日期列表 → `0x923C [afterLo, afterHi, 100, slot, 0]` 分页取内容列表（文件 `fileId` 等，跳过 XML 边车）→ `0x923E` 取缩略图/大图预览。
+- 下载：`0x923D [contentId, fileParam, offLo, offHi, sizeOrEndBit]`，4 MB 分片；最后一片 `size | (1<<31)`。
+- 与 `0x9212` 的关系：`0x9212` 会切到旧式内容传输模式并锁住相机（屏幕提示导入中、快门不可用）；RemoteTransfer 不锁机，二者互斥选择。
+
+### 3.2 备选通道 B：DLNA 64321 只读浏览（A7C 2.03 第三方实测，需相机处于发送到智能手机/手机浏览模式）
+
+> 依据：公开开源项目 a7c-lut-studio 的 A7C 2.03 实测（见 [REFERENCE_PROJECTS.md](../REFERENCE_PROJECTS.md) §3.2）。
+
+- 流程：`DmsDescPush.xml` → `X_TransferStart` → `X_GetPushRoot` → `ContentDirectory Browse` 递归日期目录（`YYYY-MM-DD`）→ 取图；结束 `X_TransferEnd`。
+- A7C 2.03 的 `XPlsDesc.xml` 只有 `X_TransferStart / X_TransferEnd / X_GetPushRoot`（无 `X_GetContentList`）；`Browse` 的 `SortCriteria` 必须为空，否则读取失败；单页约 50 条，升序结果从尾部倒读。
+- 资源命名：同一 objectId 查询串下 `TN_` 缩略图、`SM_`、`LRG_`、`ORG_` 原图；无模组时 `ORG_<name>.ARW` 返回 404（只能取 JPG/视频）。
+- 限制：需用户在相机上手动进入对应模式，与 PTP/IP 遥控模式互斥；本项目 V1 主线仍为 PTP，此通道仅记录为可选备选。
+
 ## 4. 设置文件（相机 / FTP）
 
 - 句柄：`0xFFFFC004` 相机设置文件、`0xFFFFC005` FTP 设置文件。

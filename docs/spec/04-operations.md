@@ -43,8 +43,13 @@
 | `0x9213` | SDIO_GetDeviceLog | — | 枚举定义 |
 | `0x9215` | SDIO_GetDisplayStringList | `[displayStringListType]` | 读显示字符串表 |
 | `0x9219` | SDIO_GetPartialLargeObjectForShortVideos | `[handle, offLo, offHi, size, isLastSplit]` | 短视频分片下载 |
+| `0x923B` | Sony RemoteTransfer: GetCapturedDateList | `[slot]` | 返回 `i32 count + count × i64 UTC ms` 时间戳列表（双卡 slot 1/2）。依据：公开开源项目 SonyCompanion 在 ILCE-6700 的实测记录；**A7C 待实测** |
+| `0x923C` | Sony RemoteTransfer: GetContentsInfoList | `[afterLo, afterHi, 100, slot, 0]` | 返回 `0x90` 字节头 + `u32 contentCount` + 条目元数据（`fileId`/路径/格式/大小/32B UMID/媒体参数，跳过 `0xBA82` XML 边车）。依据同上；**A7C 待实测** |
+| `0x923D` | Sony RemoteTransfer: GetContentsData | `[contentId, fileParam, offLo, offHi, sizeOrEndBit]` | 4 MB 分片流式取文件；**最后一片**大小与 `1<<31` 相或。依据同上；**A7C 待实测** |
+| `0x923E` | Sony RemoteTransfer: GetContentsCompressedData | `[contentId, (slot<<24)\|fileId, type]` | 压缩预览：`type=1` 缩略图、`type=2` 约 1616×1080 大图。依据同上；**A7C 待实测** |
 
 > 注：`0x920E` 在部分参考机初始化序列中出现（见 `docs/A7C_CAPABILITY.md` §1.2），名称与语义**待实测**。
+> 注：`0x923B`–`0x923E` 为 RemoteTransfer 非阻塞传输路径（不发送 `0x9212`、相机保持可拍摄）；是否可用以 `GetDeviceInfo.operationsSupported` 是否同时含这 4 个操作码为准。A7C 2.03 的 31 个操作码列表尚未核对，评估见 `docs/REFERENCE_PROJECTS.md` §1.2、§4。
 
 ## 3. 对象属性操作（0x9800 段，MTP）
 

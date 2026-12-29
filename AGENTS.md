@@ -109,6 +109,18 @@ captures/            原始抓包（.gitignore，不入库）
 
 UI 基座（可依赖，不是只读参考）：`/media/edo/data/git/phonekit` —— Flutter package v0.1.0（主题 / 通用 widgets / l10n / 权限基座）。
 
+### 7.1 外部开源参考项目（公开 GitHub，只读，不进本仓库）
+
+| 项目 | 许可 | 只取什么 |
+|---|---|---|
+| <https://github.com/Zephyr73/SonyCompanion> | GPL-3.0 | 协议事实与工程思路（RemoteTransfer `0x923B`–`0x923E`、LiveView 兜底解析、发现/网络绑定、媒体缓存等） |
+| <https://github.com/edwardvon/a7c_custom_lut>（`src/mods/phonelink/IMPLEMENTATION.md` 等） | GPL-3.0 | A7C BLE/DLNA 行为与连接互斥的背景认知；**不做机身模组/固件补丁** |
+| <https://github.com/chanhf/a7c-lut-studio> | GPL-3.0 | A7C 2.03 DLNA 64321 流程、NFC/扫码/5GHz 等连接实测 |
+
+- **只借协议事实与思路，不拷贝任何源码/资源/注释文本**（GPL-3.0 与本项目 Apache-2.0 不兼容）。
+- 评估、可借鉴项与待核实清单见 `docs/REFERENCE_PROJECTS.md`；来源与核实状态留痕见 `devdocs/design/03-external-reference-notes.md`。
+- 引用其中任何事实到 `docs/spec/` 必须标注「来源 + 机型 + 核实状态」；非 A7C 实测的一律标「待实测」。
+
 ## 8. 环境现状（2026-12-28 核查）
 
 - 工具链都在本机，只是不在默认 PATH：
@@ -124,7 +136,7 @@ UI 基座（可依赖，不是只读参考）：`/media/edo/data/git/phonekit` �
 
 ## 9. 不要做
 
-- 不要把外部目录的文件整段复制进来，也不要 `git add` 任何 `decompiled*`/`smali*`/`*.apk`/`*.so`/原始 pcap。
+- 不要把外部目录的文件整段复制进来，也不要 `git add` 任何 `decompiled*`/`smali*`/`*.apk`/`*.so`/原始 pcap；不要拷贝 GPL-3.0 参考项目的代码（见 §7.1）。
 - 不要往 `packages/protocol` 加第三方依赖或 Flutter 依赖；不要把协议逻辑写进 `camera_platform`；不要把 50ni-image 业务写进 `phonekit`。
 - 不要编造实测结果、固件版本、错误码含义；不确定就写「待验证」并列入 `PROGRESS.md` §3。
 - 不要同时改多个里程碑的任务（一个提交一个主题）；不要跳过 `PROGRESS.md` 的更新。
