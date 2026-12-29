@@ -49,6 +49,7 @@ C→H  0x920E / 0x9205 …             → 读属性
 → **用户本机 2.03 实测（2026-12-29，本项目 App 探测屏）**：设备描述为 `Unnecessary`；用**随机 GUID** 发 `InitCommandRequest` 直接收到 `InitCommandAck`（相机名 `ILCE-7C`、`connectionNumber` 每次随机），相机屏幕无需任何确认，**首次连接不需要官方 App 配对**。→ R1 在 2.03 上解除；旧固件/参考机 2.02 的 `Necessary` 行为保留在文档中，客户端仍须处理 `InitFail` 并提示配对。
 
 **握手全序列（用户本机 2.03 实测，2026-12-29）**：`InitCommandRequest` → `InitCommandAck` → 事件通道 `InitEventRequest` → `InitEventAck` → `OpenSession(1)` → `SDIO_Connect(1,0,0)` → `SDIO_Connect(2,0,0)` → `SDIO_GetExtDeviceInfo(300)` → `SDIO_Connect(3,0,0)`，每个 SDIO 步骤响应均为 `0x2001 OK` 且带 DataIn（Connect 1/2/3 各 8 字节，`GetExtDeviceInfo` 260 字节）。**若跳过 `GetExtDeviceInfo(300)` 直接发 `SDIO_Connect(3,0,0)`，相机会返回 `0xA101`** —— 该私有码的语义即「连接阶段顺序不满足」。
+- 初始化后 `GetDeviceInfo (0x1001)` 实测 303 字节：`manufacturer=Sony Corporation`、`model=ILCE-7C`、`deviceVersion=2.03`、31 项操作、15 项事件、标准 `devicePropertiesSupported` 为 0（属性全部走 SDIO 扩展 `0x9209`）。
 → **第三方 App 首次如何让 A7C 记住自己的 GUID，是 M0 第一件要验证的事**（见 §5）。
 
 ### 1.3 取景、取图

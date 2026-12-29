@@ -8,7 +8,7 @@
 
 | 码 | 名称 | 参数 / 载荷 | 用途 |
 |---|---|---|---|
-| `0x1001` | GetDeviceInfo | 无 | DataIn 返回 DeviceInfo 数据集（A7C 实测约 303 字节；`operationsSupported` 含 `0x9215` 才启用显示字符串） |
+| `0x1001` | GetDeviceInfo | 无 | DataIn 返回 DeviceInfo 数据集（A7C 2.03 实测 303 字节：`manufacturer=Sony Corporation`、`model=ILCE-7C`、`deviceVersion=2.03`、31 项操作、15 项事件、标准 `devicePropertiesSupported` 为空；`operationsSupported` 含 `0x9215` 才启用显示字符串） |
 | `0x1002` | OpenSession | `[1]` | 标准会话打开（非 MTP 路径） |
 | `0x1003` | CloseSession | 无 | 关闭会话 |
 | `0x1004` | GetStorageIDs | 无 | DataIn：`u32 count + count × u32 StorageID` |

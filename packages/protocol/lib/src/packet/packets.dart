@@ -7,6 +7,7 @@ const int ptpIpProtocolVersion = 0x00010000;
 
 /// PTP/IP standard operation codes used by the handshake.
 abstract final class OperationCode {
+  static const int getDeviceInfo = 0x1001;
   static const int openSession = 0x1002;
   static const int closeSession = 0x1003;
 }
@@ -15,6 +16,7 @@ abstract final class OperationCode {
 abstract final class SdioOperationCode {
   static const int sdioConnect = 0x9201;
   static const int sdioGetExtDeviceInfo = 0x9202;
+  static const int sdioGetAllExtDevicePropInfo = 0x9209;
   static const int sdioOpenSession = 0x9210;
 }
 
@@ -77,6 +79,29 @@ class ByteWriter {
 
   void bytes(List<int> value) => _out.add(value);
 
+  /// PTP string: `u8 unit count` (including a trailing NUL) + UTF-16LE units.
+  /// An empty string encodes as a single `0` count byte.
+  void ptpString(String value) {
+    final units = value.codeUnits;
+    if (units.isEmpty) {
+      u8(0);
+      return;
+    }
+    u8(units.length + 1);
+    for (final unit in units) {
+      u16(unit);
+    }
+    u16(0);
+  }
+
+  /// `u32 count` followed by `count` 16-bit values (PTP `AUInt16`).
+  void u16Array(List<int> values) {
+    u32(values.length);
+    for (final v in values) {
+      u16(v);
+    }
+  }
+
   /// UTF-16LE string; [nulTerminated] appends `0x0000`.
   void utf16le(String value, {bool nulTerminated = true}) {
     for (final unit in value.codeUnits) {
@@ -106,6 +131,13 @@ class ByteReader {
         offset: _offset,
       );
     }
+  }
+
+  int u8([String what = 'u8']) {
+    _need(1, what);
+    final v = _bytes[_offset];
+    _offset += 1;
+    return v;
   }
 
   int u16([String what = 'u16']) {
@@ -147,6 +179,31 @@ class ByteReader {
     return String.fromCharCodes(units);
   }
 
+  /// Reads a PTP string: `u8 unit count` (0 = empty) + UTF-16LE units.
+  String ptpString([String what = 'PTP string']) {
+    final count = u8('$what length');
+    if (count == 0) return '';
+    final units = <int>[];
+    for (var i = 0; i < count; i++) {
+      final unit = u16(what);
+      if (unit == 0) continue;
+      units.add(unit);
+    }
+    return String.fromCharCodes(units);
+  }
+
+  /// Reads `u32 count` followed by `count` u16 values (PTP `AUInt16`).
+  List<int> u16Array([String what = 'u16 array']) {
+    final count = u32('$what count');
+    if (count > remaining ~/ 2) {
+      throw ProtocolFormatException(
+        'truncated $what: declared $count entries, have ${remaining ~/ 2}',
+        offset: _offset,
+      );
+    }
+    return List<int>.generate(count, (_) => u16(what), growable: false);
+  }
+
   /// Reads `u32 count` followed by `count` u32 values.
   List<int> u32Array([String what = 'u32 array']) {
     final count = u32('$what count');
@@ -183,7 +240,8 @@ class InitCommandRequest {
 
   Uint8List encode() {
     if (guid.length != 16) {
-      throw ProtocolFormatException('GUID must be 16 bytes, got ${guid.length}');
+      throw ProtocolFormatException(
+          'GUID must be 16 bytes, got ${guid.length}');
     }
     final w = ByteWriter()
       ..bytes(guid)
@@ -222,7 +280,8 @@ class InitCommandAck {
 
   Uint8List encode() {
     if (guid.length != 16) {
-      throw ProtocolFormatException('GUID must be 16 bytes, got ${guid.length}');
+      throw ProtocolFormatException(
+          'GUID must be 16 bytes, got ${guid.length}');
     }
     final w = ByteWriter()
       ..u32(connectionNumber)
@@ -407,8 +466,10 @@ class DataPacket {
   final int transactionId;
   final Uint8List data;
 
-  Uint8List encode() =>
-      (ByteWriter()..u32(transactionId)..bytes(data)).toBytes();
+  Uint8List encode() => (ByteWriter()
+        ..u32(transactionId)
+        ..bytes(data))
+      .toBytes();
 
   static DataPacket decode(Uint8List payload) {
     final r = ByteReader(payload);
@@ -428,8 +489,10 @@ class StartDataPacket {
   final int transactionId;
   final int totalDataLength;
 
-  Uint8List encode() =>
-      (ByteWriter()..u32(transactionId)..u64(totalDataLength)).toBytes();
+  Uint8List encode() => (ByteWriter()
+        ..u32(transactionId)
+        ..u64(totalDataLength))
+      .toBytes();
 
   static StartDataPacket decode(Uint8List payload) {
     final r = ByteReader(payload);

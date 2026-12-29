@@ -8,8 +8,12 @@
 /// `lib/src/{packet,transaction,sdio,event,session,model}`.
 library;
 
+export 'src/event/event_channel.dart';
+export 'src/packet/device_info.dart';
 export 'src/packet/frame.dart';
 export 'src/packet/packets.dart';
+export 'src/session/camera_session.dart';
+export 'src/session/handshake.dart';
 export 'src/session/probe.dart';
 export 'src/transaction/transaction_engine.dart';
 export 'src/transport/frame_channel.dart';

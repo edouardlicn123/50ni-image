@@ -6,11 +6,11 @@
 | 项 | 值 |
 |---|---|
 | 截至日期 | 2026-12-29 |
-| 当前阶段 | **M1 推进中**：M1-1 编解码、M1-2 事务引擎完成并替换探针临时实现，真机 2.03 以 `TransactionEngine` 复测握手通过；M0 余 B2 三项 + B3 抓包等用户 |
+| 当前阶段 | **M1 推进中**：M1-1 编解码、M1-2 事务引擎、M1-3 握手与事件通道、M1-4 会话状态机完成并在 2.03 真机全流程通过（含事件接收与 `GetDeviceInfo` 解析）；M0 余 B2 三项 + B3 抓包等用户 |
 | 当前里程碑 | M1 · 协议核心（进行中） |
-| 总体完成度 | 里程碑 0/8；M0 2/6 任务完成（M0-4、M0-6），M0-3 工具完成待实测 fixture；M1-1、M1-2 完成；协议规格 `docs/spec/` 8 篇 + 抓包手册已就绪；Dart 2653 行（lib，测试另 1398）/ Kotlin 38 行；Dart 单测 38（protocol 26 / replay 9 / device 1 / app 1 / plugin 1）+ Python 23；fixture 1（合成）/ 实测 0 |
+| 总体完成度 | 里程碑 0/8；M0 2/6 任务完成（M0-4、M0-6），M0-3 工具完成待实测 fixture；M1-1～M1-4 完成；协议规格 `docs/spec/` 8 篇 + 抓包手册已就绪；Dart 3492 行（lib，测试另 2049）/ Kotlin 38 行；Dart 单测 59（protocol 47 / replay 9 / device 1 / app 1 / plugin 1）+ Python 23；fixture 1（合成）/ 实测 0 |
 | 仓库 | `/media/edo/data/git/50ni-image`（branch `main`，remote `origin` = `git@github.com:edouardlicn123/50ni-image.git`） |
-| 最近一次提交 | 本次 M1-2 事务引擎（`TransactionEngine` + `FrameChannel`）+ 探针重构；此前 `d77b384` M1-1 + 探测屏真机握手、`9f66429` docs/spec + B6 |
+| 最近一次提交 | 本次 M1-3 握手/事件通道 + M1-4 会话状态机 + `GetDeviceInfo` 与真机会话验证；此前 `f5b2aba` M1-2、`d77b384` M1-1 |
 
 ---
 
@@ -19,7 +19,7 @@
 | 里程碑 | 内容 | 估算 | 状态 | 完成度 | 验收口径（摘要） | 证据 / 备注 |
 |---|---|---|---|---|---|---|
 | **M0** | 验证与回放底座 | 3 天 | **进行中**（部分阻塞：实机项等用户；离线部分已完成） | 2/6 任务完成（M0-4、M0-6）；M0-3 工具完成、实测 fixture 待 B3 | 4 项实机验证有结论；3 组抓包并转出 fixture；回放引擎重放一次完整握手（`dart test`）；LICENSE 就位 + Flutter 工程骨架 | M0-4 `9fbcf89`；M0-6 `e848d81` + `e098a1b`（debug APK 已装到 GIA-AN00 / Android 12 启动通过）；M0-3 `0ca8de7`；docs/spec + 抓包手册见本次提交；见 §2 |
-| M1 | 协议核心 | 5 天 | **进行中** | M1-1、M1-2 完成（探测屏真机握手通过） | 回放全流程通过；单测 ≥ 40；真机探测屏连上并打印 139 项属性 | `packages/protocol`：`packet/*` 编解码、`SocketTransport`、`FrameChannel`、`TransactionEngine`（三阶段/tid/超时/重试/DataOut）、`HandshakeProbe` 已改用事务引擎；真机以事务引擎复测握手通过（`0x2001` 全程）；见 §7 2026-12-29 条 |
+| M1 | 协议核心 | 5 天 | **进行中** | M1-1～M1-4 完成（真机会话全流程通过）；余 M1-5 属性表、M1-6 GUID 持久化 | 回放全流程通过；单测 ≥ 40；真机探测屏连上并打印 139 项属性 | `packages/protocol`：`packet/*` 编解码、`SocketTransport`、`FrameChannel`、`TransactionEngine`、`EventChannel`/`Handshake`/`CameraSession`（事件泵、SDIO 初始化状态机、`DeviceInfo` 解码）；真机 2.03 全流程通过并收到 `0xC203`；见 §7 2026-12-29 条 |
 | M2 | Flutter 外壳与连接体验 | 4 天 | 未开始 | 0% | 自动发现并连上；断 Wi-Fi 重连成功；权限拒绝有可读提示 | 依赖 M1 |
 | M3 | 取景与状态 | 3 天 | 未开始 | 0% | 取景 ≥ 10fps；相机模式切换 UI 跟随；回前台不黑屏 | 依赖 M2 |
 | M4 | 拍摄与录像 | 5 天 | 未开始 | 0% | 真实拍照成功；录像 10s 起停事件一致；改 3 个参数相机确认 | 依赖 M3 |
@@ -89,6 +89,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | D14 | 2026-12-29 | **回放引擎语义（M0-4）**：`Transport` 接口归 `packages/protocol`（仅 4 方法，真机 `SocketTransport` 与回放 `ReplayTransport` 共用）；`ReplayCamera` 按 fixture 全局 `seq` 严格匹配客户端 `c2s`（类型一致；OperationRequest 校验 phase/op/tid/params；InitEventRequest 校验 connectionNumber；InitCommandRequest 只校验类型），匹配后按序回放后续 `s2c` 突发（跨通道事件按时序落入各通道缓冲）；忽略 `t`、不改写响应；截断包回放报 `ReplayException` 提示 `--max-data-bytes 0` | `devdocs/design/02-replay-engine.md` |
 | D15 | 2026-12-29 | **对外协议规格基线 `docs/spec/` v1**：由外部只读报告脱敏改写为 7 篇协议文档（索引 + 分包/握手/事务与响应码/操作码/属性数据集/事件与控制码/取景与媒体），只保留协议事实、标注「待实测」项，不含任何内部类名/源码位置/私有实现细节 | `docs/spec/README.md` |
 | D16 | 2026-12-29 | **不依赖官方 App 做真机验证**：把 M1-1 编解码 + `SocketTransport` + `HandshakeProbe` 直接落进 `packages/protocol`，并在 App 连接页做探测屏自动对 `192.168.122.1:15740` 发握手 | 2.03 真机实测：随机 GUID 直接通过，无需 IEM；探测屏后续作为 M2 连接流程的调试入口保留 |
+| D17 | 2026-12-29 | **协议层分层落位**：`event/EventChannel`（事件通道连接、`InitEventRequest/Ack`、后台事件泵、Probe 自动应答、`CameraEvent` 编解码）→ `session/Handshake`（命令/事件双通道初始化，产出 `HandshakeResult`）→ `session/CameraSession`（状态机 `connecting/handshaking/initializing/ready/closing/closed/failed`、`SessionMode` 三路径、SDIO 三步 + `GetExtDeviceInfo`、可选非致命 `GetDeviceInfo`、`CloseSession`）；`HandshakeProbe` 仅作探测屏适配层 | `packages/protocol`；App 连接页无需改动即复用新会话层；事件 `0xC203` 在真机初始化期间即被 `EventChannel` 收到 |
 
 ---
 
@@ -212,6 +213,17 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 - 真机复测（GIA-AN00 仍连 `DIRECT-auE1:ILCE-7C`）：重装 debug APK 后探测屏经 `TransactionEngine` 重跑握手，`OpenSession(1)` → `SDIO_Connect(1/2)` → `SDIO_GetExtDeviceInfo(300)`（260B）→ `SDIO_Connect(3)` 全部 `0x2001 OK`，日志与重构前一致。
 - 未完成：B2 ②卡内枚举 / ③删除 / ④录像键、B3 抓包；M1-3 事件通道/Handshake 封装、M1-4 会话状态机、M1-5 属性数据集、M1-6 GUID 持久化。
 - **下一步**：M1-3（`session/Handshake` 复用 `TransactionEngine` + `event/EventChannel` 收 `0xC203` 等事件）或 M1-4 初始化状态机（`SDIO_Connect` 后拉 `GetDeviceInfo`/`SDIO_GetAllExtDevicePropInfo`，探测屏打印设备信息与属性表）。
+
+### 2026-12-29 · M1-3 握手/事件通道 + M1-4 会话状态机，真机会话全流程与 `GetDeviceInfo` 解析通过
+- `event/event_channel.dart`：`EventCode`/`eventCodeName`、`CameraEvent`（`u16 code + u32 tid + u32[0..3] params` 编解码，>3 参数报格式错）、`EventChannel`（`connect(connectionNumber)` 完成 `InitEventRequest/Ack` 后后台泵帧：`Event` 解码进广播流、`ProbeRequest` 自动应答并回调查、连接关闭/异常时结束流并暴露 `closed`）；`FrameChannel.close()` 补唤醒等待者。
+- `session/handshake.dart`：`Handshake`（命令通道 `InitCommandRequest/Ack` + `InitFailException` 分支 + 事件通道初始化，失败统一关闭两条链路，返回 `HandshakeResult`）、`generateGuid()`、`HandshakeException(stage, message)`。
+- `session/camera_session.dart`：`CameraSession` 状态机（`SessionState` 流 + `SessionInfo`/`SessionException(stage, code)`）；`SessionMode.ptp` → `OpenSession(1)`、`remoteControl`/`contentsTransfer` → `SDIO_OpenSession(1,0/1,1)`；固定顺序 `SDIO_Connect 1/2 → SDIO_GetExtDeviceInfo(300) → SDIO_Connect 3`；可选 `GetDeviceInfo(0x1001)`（失败/解析失败非致命）；事件转发 `session.events`；`close()` 先尽力 `CloseSession` 再关事件/命令链路。
+- `packet/device_info.dart`：标准 PTP `DeviceInfo` 数据集编解码；`ByteReader/ByteWriter` 补 `u8`、PTP 字符串（`u8` 单元数 + UTF-16LE）、`u16Array`（`u32` 计数）；`OperationCode` 补 `getDeviceInfo`、`SdioOperationCode` 补 `sdioGetAllExtDevicePropInfo`。
+- `session/probe.dart`：`HandshakeProbe` 改为 `CameraSession` 适配层，返回 `ProbeReport` 增加 `deviceModel`/`deviceVersion`，日志格式与既有字段保持兼容。
+- 测试：`protocol` 47 个全绿（新增 `event_channel_test.dart` 8、`camera_session_test.dart` 9，扩充 `probe_test.dart` 的 `DeviceInfo`/状态机/降级用例，共享 `test/support/fake_camera.dart` 内存相机）；全仓库回归：replay 9、device 1、app 1、plugin 1、Python 23。
+- **真机实测（GIA-AN00 仍连 `DIRECT-auE1:ILCE-7C`，固件 2.03）**：探测屏经 `CameraSession` 跑完整会话——随机 GUID 握手 → 事件通道 `InitEventAck` → `OpenSession` → `SDIO_Connect 1/2` → `GetExtDeviceInfo(300)` 返回 260B → `SDIO_Connect 3` → `GetDeviceInfo` 返回 **303B**，解码 `Sony Corporation ILCE-7C 固件=2.03 操作=31 事件=15 属性=0`；初始化期间事件通道实际收到 `0xC203 SDIE_ObjectPropChanged tid=0xFFFFFFFF params=[0]`。→ 回填 `docs/spec/02/04/06` 与 `docs/A7C_CAPABILITY.md`（标准 `devicePropertiesSupported` 为 0，确认属性全部走 SDIO 扩展 `0x9209`；主动事件 tid 为 `0xFFFFFFFF`）。
+- 未完成：B2 ②卡内枚举 / ③删除 / ④录像键、B3 抓包；M1-5 属性数据集与 139 属性表、M1-6 GUID 持久化；M1 验收口径「真机打印 139 项属性」待 M1-5。
+- **下一步**：M1-5 属性数据集编解码（`SDIO_GetAllExtDevicePropInfo [0]`）+ 139 属性表与能力探测，探测屏接入 `GetAllExtDevicePropInfo` 真机打印。
 
 ---
 

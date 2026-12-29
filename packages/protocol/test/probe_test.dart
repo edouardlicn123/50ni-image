@@ -1,8 +1,9 @@
-import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:protocol/protocol.dart';
 import 'package:test/test.dart';
+
+import 'support/fake_camera.dart';
 
 void main() {
   group('frame codec', () {
@@ -12,7 +13,8 @@ void main() {
     });
 
     test('decoder reassembles a frame split across chunks', () {
-      final frame = encodeFrame(PacketType.operationRequest, <int>[1, 2, 3, 4, 5]);
+      final frame =
+          encodeFrame(PacketType.operationRequest, <int>[1, 2, 3, 4, 5]);
       final decoder = PtpIpFrameDecoder();
       expect(decoder.add(frame.sublist(0, 3)), isEmpty);
       expect(decoder.hasPartialFrame, isTrue);
@@ -74,7 +76,8 @@ void main() {
     test('InitEventRequest / InitFail codecs', () {
       final req = InitEventRequest(connectionNumber: 0x11223344);
       expect(req.encode(), <int>[0x44, 0x33, 0x22, 0x11]);
-      expect(InitEventRequest.decode(req.encode()).connectionNumber, 0x11223344);
+      expect(
+          InitEventRequest.decode(req.encode()).connectionNumber, 0x11223344);
 
       final fail = InitFail(reason: 1);
       expect(InitFail.decode(fail.encode()).reason, 1);
@@ -112,8 +115,10 @@ void main() {
       expect(a.params, <int>[42]);
 
       // Without dataPhaseInfo (short layout used by the reference fixture).
-      final withoutPhase =
-          (ByteWriter()..u16(ResponseCode.ok)..u32(9)).toBytes();
+      final withoutPhase = (ByteWriter()
+            ..u16(ResponseCode.ok)
+            ..u32(9))
+          .toBytes();
       final b = OperationResponse.decode(withoutPhase);
       expect(b.dataPhase, isNull);
       expect(b.responseCode, 0x2001);
@@ -122,9 +127,52 @@ void main() {
     });
   });
 
+  group('DeviceInfo', () {
+    test('roundtrips standard dataset with PTP strings and arrays', () {
+      final info = FakeCamera.syntheticDeviceInfo();
+      final bytes = info.encode();
+      final decoded = DeviceInfo.decode(bytes);
+      expect(decoded.standardVersion, 0x0064);
+      expect(decoded.vendorExtensionId, 0x0000000B);
+      expect(decoded.vendorExtensionDesc, 'Sony PTP Extension');
+      expect(decoded.operationsSupported, info.operationsSupported);
+      expect(decoded.devicePropertiesSupported, info.devicePropertiesSupported);
+      expect(decoded.manufacturer, 'SONY');
+      expect(decoded.model, 'ILCE-7C');
+      expect(decoded.deviceVersion, '2.03');
+      expect(decoded.serialNumber, '0000001');
+    });
+
+    test('decodes empty PTP strings and ignores trailing bytes', () {
+      final bytes = (ByteWriter()
+            ..u16(0x0064)
+            ..u32(0)
+            ..u16(0)
+            ..u8(0) // empty vendorExtensionDesc
+            ..u16(0)
+            ..u32(0) // operations
+            ..u32(0) // events
+            ..u32(0) // properties
+            ..u32(0) // capture formats
+            ..u32(0) // image formats
+            ..u8(0) // manufacturer
+            ..ptpString('Model')
+            ..u8(0)
+            ..u8(0)
+            ..u8(0xEE) // trailing extension byte
+            ..u16(0))
+          .toBytes();
+      final decoded = DeviceInfo.decode(bytes);
+      expect(decoded.vendorExtensionDesc, '');
+      expect(decoded.manufacturer, '');
+      expect(decoded.model, 'Model');
+      expect(decoded.deviceVersion, '');
+    });
+  });
+
   group('HandshakeProbe', () {
     test('completes full handshake with a random GUID', () async {
-      final camera = _FakeCamera();
+      final camera = FakeCamera();
       final probe = HandshakeProbe(
         openCommand: () => camera.newCommandTransport(),
         openEvent: () => camera.newEventTransport(),
@@ -137,16 +185,21 @@ void main() {
       expect(report.ok, isTrue, reason: report.logs.join('\n'));
       expect(report.connectionNumber, 1);
       expect(report.cameraName, 'ILCE-7C');
+      expect(report.deviceModel, 'ILCE-7C');
+      expect(report.deviceVersion, '2.03');
       expect(report.logs.join('\n'), contains('InitCommandAck conn=1'));
       expect(report.logs.join('\n'), contains('OpenSession(1)'));
       expect(report.logs.join('\n'), contains('SDIO_Connect(3,0,0)'));
-      expect(camera.operations, <int>[0x1002, 0x9201, 0x9201, 0x9202, 0x9201]);
+      expect(
+        camera.operations,
+        <int>[0x1002, 0x9201, 0x9201, 0x9202, 0x9201, 0x1001, 0x1003],
+      );
       expect(camera.initNames, <String>['50ni-image']);
       expect(camera.eventConnectionNumber, 1);
     });
 
     test('reports InitFail without opening the event channel', () async {
-      final camera = _FakeCamera(rejectReason: 1);
+      final camera = FakeCamera(rejectInitReason: 1);
       final probe = HandshakeProbe(
         openCommand: () => camera.newCommandTransport(),
         openEvent: () => camera.newEventTransport(),
@@ -162,7 +215,7 @@ void main() {
     });
 
     test('answers ProbeRequest while waiting for a transaction', () async {
-      final camera = _FakeCamera(sendProbeRequestBeforeOpenSessionReply: true);
+      final camera = FakeCamera(sendProbeRequestOnEvent: true);
       final probe = HandshakeProbe(
         openCommand: () => camera.newCommandTransport(),
         openEvent: () => camera.newEventTransport(),
@@ -172,11 +225,12 @@ void main() {
       final report = await probe.run();
 
       expect(report.ok, isTrue, reason: report.logs.join('\n'));
-      expect(camera.probeResponses, greaterThanOrEqualTo(1));
+      expect(camera.commandProbeResponses, greaterThanOrEqualTo(1));
+      expect(camera.eventProbeResponses, greaterThanOrEqualTo(1));
     });
 
     test('handles a command response split across TCP chunks', () async {
-      final camera = _FakeCamera(splitReplies: true);
+      final camera = FakeCamera(splitReplies: true);
       final probe = HandshakeProbe(
         openCommand: () => camera.newCommandTransport(),
         openEvent: () => camera.newEventTransport(),
@@ -189,7 +243,7 @@ void main() {
     });
 
     test('times out clearly when the camera never answers', () async {
-      final camera = _FakeCamera(silent: true);
+      final camera = FakeCamera(silent: true);
       final probe = HandshakeProbe(
         openCommand: () => camera.newCommandTransport(),
         openEvent: () => camera.newEventTransport(),
@@ -202,169 +256,35 @@ void main() {
       expect(report.stage, 'InitCommandRequest');
       expect(report.logs.last, contains('超时'));
     });
-  });
-}
 
-/// Minimal in-memory camera speaking enough PTP/IP for the probe.
-class _FakeCamera {
-  _FakeCamera({
-    this.rejectReason,
-    this.sendProbeRequestBeforeOpenSessionReply = false,
-    this.splitReplies = false,
-    this.silent = false,
-  });
+    test('skips GetDeviceInfo when unsupported but still succeeds', () async {
+      final camera = FakeCamera(supportDeviceInfo: false);
+      final probe = HandshakeProbe(
+        openCommand: () => camera.newCommandTransport(),
+        openEvent: () => camera.newEventTransport(),
+        timeout: const Duration(seconds: 1),
+      );
 
-  final int? rejectReason;
-  final bool sendProbeRequestBeforeOpenSessionReply;
-  final bool splitReplies;
-  final bool silent;
+      final report = await probe.run();
 
-  final List<int> operations = <int>[];
-  final List<String> initNames = <String>[];
-  int eventTransportsOpened = 0;
-  int? eventConnectionNumber;
-  int probeResponses = 0;
-
-  _FakeTransport newCommandTransport() {
-    final transport = _FakeTransport(_onCommandData);
-    _command = transport;
-    return transport;
-  }
-
-  _FakeTransport newEventTransport() {
-    eventTransportsOpened++;
-    final transport = _FakeTransport(_onEventData);
-    _event = transport;
-    return transport;
-  }
-
-  final _commandDecoder = PtpIpFrameDecoder();
-  final _eventDecoder = PtpIpFrameDecoder();
-  _FakeTransport? _command;
-  _FakeTransport? _event;
-
-  void _onCommandData(Uint8List data) {
-    final transport = _command;
-    for (final frame in _commandDecoder.add(data)) {
-      switch (frame.type) {
-        case PacketType.initCommandRequest:
-          if (silent) return;
-          final req = InitCommandRequest.decode(frame.payload);
-          initNames.add(req.friendlyName);
-          if (rejectReason != null) {
-            _pushCommand(PacketType.initFail,
-                InitFail(reason: rejectReason!).encode());
-          } else {
-            final ack = InitCommandAck(
-              connectionNumber: 1,
-              guid: Uint8List.fromList(List<int>.filled(16, 0xAB)),
-              friendlyName: 'ILCE-7C',
-              protocolVersion: 0x00010000,
-            );
-            _pushCommand(PacketType.initCommandAck, ack.encode());
-          }
-        case PacketType.operationRequest:
-          final req = OperationRequest.decode(frame.payload);
-          operations.add(req.opCode);
-          if (sendProbeRequestBeforeOpenSessionReply &&
-              req.opCode == OperationCode.openSession) {
-            transport?.push(encodeFrame(PacketType.probeRequest, const <int>[]));
-          }
-          final code = const <int>{0x1002, 0x9201, 0x9202}.contains(req.opCode)
-              ? 0x2001
-              : 0x2005;
-          if (req.opCode == SdioOperationCode.sdioGetExtDeviceInfo) {
-            _pushCommand(
-              PacketType.startData,
-              StartDataPacket(transactionId: req.transactionId, totalDataLength: 4)
-                  .encode(),
-            );
-            _pushCommand(
-              PacketType.data,
-              DataPacket(
-                transactionId: req.transactionId,
-                data: Uint8List.fromList(<int>[1, 2, 3, 4]),
-              ).encode(),
-            );
-            _pushCommand(
-              PacketType.endData,
-              DataPacket(
-                transactionId: req.transactionId,
-                data: Uint8List(0),
-              ).encode(),
-            );
-          }
-          final response = OperationResponse(
-            responseCode: code,
-            transactionId: req.transactionId,
-            dataPhase: 0,
-          );
-          _pushCommand(PacketType.operationResponse, response.encode());
-        case PacketType.probeResponse:
-          probeResponses++;
-      }
-    }
-  }
-
-  void _onEventData(Uint8List data) {
-    for (final frame in _eventDecoder.add(data)) {
-      if (frame.type == PacketType.initEventRequest) {
-        final req = InitEventRequest.decode(frame.payload);
-        eventConnectionNumber = req.connectionNumber;
-        _pushEvent(PacketType.initEventAck, Uint8List(0));
-      }
-    }
-  }
-
-  Future<void> _splitChain = Future<void>.value();
-
-  void _pushCommand(int type, Uint8List payload) {
-    final bytes = encodeFrame(type, payload);
-    final transport = _command;
-    if (transport == null) return;
-    if (!splitReplies) {
-      transport.push(bytes);
-      return;
-    }
-    // Keep chunk order across queued frames: one frame's tail must not
-    // overtake the next frame's head.
-    _splitChain = _splitChain.then((_) async {
-      transport.push(bytes.sublist(0, 3));
-      await Future<void>.delayed(Duration.zero);
-      transport.push(bytes.sublist(3));
+      expect(report.ok, isTrue, reason: report.logs.join('\n'));
+      expect(report.deviceModel, isNull);
+      expect(report.logs.join('\n'), contains('GetDeviceInfo 失败（已忽略）'));
     });
-  }
 
-  void _pushEvent(int type, Uint8List payload) {
-    _event?.push(encodeFrame(type, payload));
-  }
-}
+    test('reports SessionException stage when SDIO init is rejected', () async {
+      final camera = FakeCamera(failExtDeviceInfo: true);
+      final probe = HandshakeProbe(
+        openCommand: () => camera.newCommandTransport(),
+        openEvent: () => camera.newEventTransport(),
+        timeout: const Duration(seconds: 1),
+      );
 
-class _FakeTransport implements Transport {
-  _FakeTransport(this._onSend);
+      final report = await probe.run();
 
-  final void Function(Uint8List data) _onSend;
-  final StreamController<Uint8List> _incoming = StreamController<Uint8List>();
-  bool closed = false;
-
-  @override
-  Future<void> connect() async {}
-
-  @override
-  Future<void> send(Uint8List data) async {
-    _onSend(data);
-  }
-
-  @override
-  Stream<Uint8List> get incoming => _incoming.stream;
-
-  @override
-  Future<void> close() async {
-    closed = true;
-    if (!_incoming.isClosed) unawaited(_incoming.close());
-  }
-
-  void push(Uint8List data) {
-    if (!_incoming.isClosed) _incoming.add(data);
-  }
+      expect(report.ok, isFalse);
+      expect(report.stage, 'SDIO_GetExtDeviceInfo');
+      expect(report.logs.join('\n'), contains('OperationNotSupported'));
+    });
+  });
 }

@@ -114,6 +114,8 @@ class FrameChannel {
   Future<void> close() async {
     if (!_opened) return;
     _opened = false;
+    _done = true;
+    _wake();
     await _subscription?.cancel();
     await transport.close();
   }

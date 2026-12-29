@@ -23,7 +23,7 @@
 | `0xC20F` | SDIE_DisplayListChangedEvent | 显示字符串表变化 → 调 `SDIO_GetDisplayStringList`（需 `0x9215` 支持） |
 
 - 事件通道同时还会收到/发送 `ProbeRequest` / `ProbeResponse`（保活，见 [02](02-handshake-and-initialization.md)）。
-- 事件不是同步响应：客户端收到事件后通常发起一个普通事务（如 `0x9209 [1]`）完成刷新。
+- 事件不是同步响应：客户端收到事件后通常发起一个普通事务（如 `0x9209 [1]`）完成刷新。A7C 2.03 实测主动事件（如初始化阶段的 `0xC203`）`transactionId` 为 `0xFFFFFFFF`、`params=[0]`。
 
 ## 2. `SDIO_ControlDevice (0x9207)`
 

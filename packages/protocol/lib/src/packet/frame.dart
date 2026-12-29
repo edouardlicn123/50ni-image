@@ -13,7 +13,7 @@ abstract final class PacketType {
   static const int startData = 9;
   static const int data = 10;
   static const int cancel = 11;
-  static const int endData =12;
+  static const int endData = 12;
   static const int probeRequest = 13;
   static const int probeResponse = 14;
 }
