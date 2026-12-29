@@ -8,6 +8,10 @@
 /// `lib/src/{packet,transaction,sdio,event,session,model}`.
 library;
 
+export 'src/packet/frame.dart';
+export 'src/packet/packets.dart';
+export 'src/session/probe.dart';
+export 'src/transport/socket_transport.dart';
 export 'src/transport/transport.dart';
 
 /// Package version, kept in sync with `pubspec.yaml`.

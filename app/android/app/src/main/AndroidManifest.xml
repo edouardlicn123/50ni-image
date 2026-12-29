@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Camera talks PTP/IP over the local Wi-Fi link (TCP 15740). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="50ni-image"
         android:name="${applicationName}"

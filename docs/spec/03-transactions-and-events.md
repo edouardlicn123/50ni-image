@@ -90,7 +90,7 @@ H→C OperationResponse(tid)
 
 | 码 | 名称 / 含义 | 说明 |
 |---|---|---|
-| `0xA101` | Sony 私有响应码 | 语义待实测 |
+| `0xA101` | Sony 私有响应码：SDIO 连接阶段顺序不满足 | 实测（2.03）：未先调 `SDIO_GetExtDeviceInfo(300)` 就发 `SDIO_Connect(3,0,0)` 时返回；按序调用后返回 `0x2001` |
 | `0xA102` | Sony 私有响应码（可重试） | 官方 App 按递增延迟重试（见 [02](02-handshake-and-initialization.md) §5） |
 | `0xA103` | Sony 私有响应码 | 语义待实测 |
 | `0xA803` | InvalidObjectPropValue | 对象属性值无效 |

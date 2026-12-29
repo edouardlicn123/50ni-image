@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:protocol/protocol.dart';
+import 'package:protocol/protocol.dart' show Transport;
 
 import 'errors.dart';
 import 'fixture.dart';

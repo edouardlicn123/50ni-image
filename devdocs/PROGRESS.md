@@ -6,11 +6,11 @@
 | 项 | 值 |
 |---|---|
 | 截至日期 | 2026-12-29 |
-| 当前阶段 | **M0 进行中（离线部分已完成：工具、回放、docs/spec、B6 手册；余实测抓包与实机验证等用户）** |
-| 当前里程碑 | M0 · 验证与回放底座 |
-| 总体完成度 | 里程碑 0/8；M0 2/6 任务完成（M0-4、M0-6），M0-3 工具完成待实测 fixture；协议规格 `docs/spec/` 8 篇 + 抓包手册已就绪；Dart 1016 行 / Kotlin 38 行；Dart 单测 13（packages 11）+ Python 23；fixture 1（合成）/ 实测 0 |
+| 当前阶段 | **M0 收尾 + M1 先行**：本机 2.03 实测固件/设备描述与握手已通过（随机 GUID 免配对，R1 解除）；M0 余 B2 三项 + B3 抓包等用户；M1-1 协议包编解码 + `SocketTransport` + App 内握手探测屏已真机跑通 |
+| 当前里程碑 | M0 · 验证与回放底座（收尾中）→ M1 · 协议核心（已开工） |
+| 总体完成度 | 里程碑 0/8；M0 2/6 任务完成（M0-4、M0-6），M0-3 工具完成待实测 fixture；M1-1 完成（探测屏真机通过）；协议规格 `docs/spec/` 8 篇 + 抓包手册已就绪；Dart 2211 行（lib，测试另 1049）/ Kotlin 38 行；Dart 单测 26（protocol 14 / replay 9 / device 1 / app 1 / plugin 1）+ Python 23；fixture 1（合成）/ 实测 0 |
 | 仓库 | `/media/edo/data/git/50ni-image`（branch `main`，remote `origin` = `git@github.com:edouardlicn123/50ni-image.git`） |
-| 最近一次提交 | 本次 docs/spec 协议规格 + B6 抓包手册；此前 `9fbcf89` M0-4 回放引擎、`0ca8de7` M0-3 工具、`e098a1b` LICENSE/NOTICE |
+| 最近一次提交 | 本次 M1-1 + 握手探测屏 + 2.03 真机握手实测；此前 docs/spec 协议规格 + B6 抓包手册、`9fbcf89` M0-4、`0ca8de7` M0-3 |
 
 ---
 
@@ -19,7 +19,7 @@
 | 里程碑 | 内容 | 估算 | 状态 | 完成度 | 验收口径（摘要） | 证据 / 备注 |
 |---|---|---|---|---|---|---|
 | **M0** | 验证与回放底座 | 3 天 | **进行中**（部分阻塞：实机项等用户；离线部分已完成） | 2/6 任务完成（M0-4、M0-6）；M0-3 工具完成、实测 fixture 待 B3 | 4 项实机验证有结论；3 组抓包并转出 fixture；回放引擎重放一次完整握手（`dart test`）；LICENSE 就位 + Flutter 工程骨架 | M0-4 `9fbcf89`；M0-6 `e848d81` + `e098a1b`（debug APK 已装到 GIA-AN00 / Android 12 启动通过）；M0-3 `0ca8de7`；docs/spec + 抓包手册见本次提交；见 §2 |
-| M1 | 协议核心 | 5 天 | 未开始 | 0% | 回放全流程通过；单测 ≥ 40；真机探测屏连上并打印 139 项属性 | 依赖 M0 |
+| M1 | 协议核心 | 5 天 | **进行中** | M1-1 完成（探测屏真机握手通过） | 回放全流程通过；单测 ≥ 40；真机探测屏连上并打印 139 项属性 | `packages/protocol`：包帧/载荷编解码、`SocketTransport`、`HandshakeProbe`；App 探测屏在 GIA-AN00 真机对相机 2.03 完成握手（随机 GUID 免配对）；见 §7 2026-12-29 条 |
 | M2 | Flutter 外壳与连接体验 | 4 天 | 未开始 | 0% | 自动发现并连上；断 Wi-Fi 重连成功；权限拒绝有可读提示 | 依赖 M1 |
 | M3 | 取景与状态 | 3 天 | 未开始 | 0% | 取景 ≥ 10fps；相机模式切换 UI 跟随；回前台不黑屏 | 依赖 M2 |
 | M4 | 拍摄与录像 | 5 天 | 未开始 | 0% | 真实拍照成功；录像 10s 起停事件一致；改 3 个参数相机确认 | 依赖 M3 |
@@ -60,8 +60,8 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 
 | # | 事项 | 影响 | 状态 |
 |---|---|---|---|
-| B1 | 用户本机 A7C **固件版本**（`docs/A7C_CAPABILITY.md` §1 的 2.02 为第三方参考机版本） | 写入能力评估与诊断基线 | **等用户回复** |
-| B2 | 4 项实机验证结论（见 `docs/A7C_CAPABILITY.md` §5） | R1/R2 走向：配对能否第三方完成、智能控制能否枚举卡内、删除是否可用 | **等用户执行** |
+| B1 | 用户本机 A7C **固件版本**（`docs/A7C_CAPABILITY.md` §1 的 2.02 为第三方参考机版本） | 写入能力评估与诊断基线 | **已回复**：本机固件 **2.03**（2026-12-29 手机直连相机 AP，读 `192.168.122.1:64321/DigitalImagingDesc.xml`）；同次读到 `X_PTP_Versions=3.00`、`X_PTP_PairingNecessity=Unnecessary`（与参考机 2.02 的 `Necessary` 不同，已写入 `docs/A7C_CAPABILITY.md` 与 `docs/spec/01`、`02`） |
+| B2 | 4 项实机验证结论（见 `docs/A7C_CAPABILITY.md` §5） | R1/R2 走向：配对能否第三方完成、智能控制能否枚举卡内、删除是否可用 | **部分完成**：①配对入口已实测（2026-12-29，本机 2.03 + 本项目 App 随机 GUID：直接 `InitCommandAck`，无需官方 App 配对）；②卡内枚举、③删除、④录像键待做 |
 | B3 | 3 组抓包（需笔记本共享热点 / 中继，约 30 分钟） | 协议细节从「静态推断」升级为「实测」；回放 fixture 的唯一来源 | **等用户执行** |
 | B4 | 构建环境：JDK 17（`~/opt/jdk-17`）、Android SDK（`~/android-sdk`）、Gradle 8.9 缓存、Flutter 3.27（`~/flutter`）都在本机，只是不在 PATH | 不阻碍；设置 `JAVA_HOME`/`ANDROID_HOME`/`PATH` 即可 | 已查清并打通：① 本机 fd 级时间戳调用（`futimes*`/`futimens`）被限制返回 EPERM，Gradle `Files.copy(COPY_ATTRIBUTES)` 会失败 → 用 `LD_PRELOAD` shim 覆盖 `futimes`/`futimesat`/`futimens` 为 no-op；② `/media` 为 FUSE（aapt2 写入受限）→ 在 `/tmp` 的仓库副本构建（`/tmp/50ni-build`，`phonekit` 软链为兄弟目录）；`adb` 在 `~/android-sdk/platform-tools/adb`，手机 GIA-AN00（Android 12 / SDK 31 / arm64）已安装并启动骨架 APK |
 | B5 | 包名 / `applicationId` 未定 | 建工程需先有占位值 | 暂用 **`dev.fiftyni.image`**（D12）；注意原建议 `dev.50ni.image` 不合法（Android `applicationId` 每一段必须以字母开头）。定稿待用户确认 |
@@ -88,6 +88,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | D13 | 2026-12-28 | **fixture 格式 v1（JSONL）与脱敏约定**：头记录 + 每包一行（`seq/t/conn/dir/type/len/hex` + 尽力解码字段）；`Data`/`EndData` 默认按 256 字节截断；脱敏一律等长替换，GUID 用 `…0001`/`…0002`、FriendlyName 用 `client/camera`+`x`、序列号与文本隐私用 `x`/`0` 占位；`pcap2fixture.py` 写入前残留校验不过则拒绝 | `devdocs/design/01-fixture-format.md`、`tools/README.md` |
 | D14 | 2026-12-29 | **回放引擎语义（M0-4）**：`Transport` 接口归 `packages/protocol`（仅 4 方法，真机 `SocketTransport` 与回放 `ReplayTransport` 共用）；`ReplayCamera` 按 fixture 全局 `seq` 严格匹配客户端 `c2s`（类型一致；OperationRequest 校验 phase/op/tid/params；InitEventRequest 校验 connectionNumber；InitCommandRequest 只校验类型），匹配后按序回放后续 `s2c` 突发（跨通道事件按时序落入各通道缓冲）；忽略 `t`、不改写响应；截断包回放报 `ReplayException` 提示 `--max-data-bytes 0` | `devdocs/design/02-replay-engine.md` |
 | D15 | 2026-12-29 | **对外协议规格基线 `docs/spec/` v1**：由外部只读报告脱敏改写为 7 篇协议文档（索引 + 分包/握手/事务与响应码/操作码/属性数据集/事件与控制码/取景与媒体），只保留协议事实、标注「待实测」项，不含任何内部类名/源码位置/私有实现细节 | `docs/spec/README.md` |
+| D16 | 2026-12-29 | **不依赖官方 App 做真机验证**：把 M1-1 编解码 + `SocketTransport` + `HandshakeProbe` 直接落进 `packages/protocol`，并在 App 连接页做探测屏自动对 `192.168.122.1:15740` 发握手 | 2.03 真机实测：随机 GUID 直接通过，无需 IEM；探测屏后续作为 M2 连接流程的调试入口保留 |
 
 ---
 
@@ -95,7 +96,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 
 | # | 风险 | 状态 | 说明 |
 |---|---|---|---|
-| R1 | 第三方 App 无法完成 A7C 首次配对 | **待验证**（B2） | 若不可行 → USB 优先，Wi-Fi 仅限已配对设备 |
+| R1 | 第三方 App 无法完成 A7C 首次配对 | **已解除（本机 2.03 实测）** | 2026-12-29：随机 GUID 直接 `InitCommandAck`，无屏幕确认、无需官方 App；2.02 参考机为 `Necessary`，客户端保留 `InitFail` 兜底 |
 | R2 | 智能控制模式拿不到卡内枚举 / RAW | **待验证**（B2） | 退路：旧图走 USB MTP，Wi-Fi 只做遥控 + 最新一张 |
 | R3 | 双模式互斥造成 UX 复杂 | 已知（确定性风险） | 连接页能力卡片 + 切换向导 |
 | R4 | Wi-Fi ~1 MB/s | 已知（确定性风险） | 缩略图优先、队列+续传+速度显示 |
@@ -109,12 +110,12 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 
 | 指标 | 当前 | M1 目标 | M5 目标 |
 |---|---|---|---|
-| 代码行数（Dart + Kotlin，不含生成） | Dart 1016 + Kotlin 38 | — | — |
-| 单测数 | Dart 13（packages 11：protocol 1 / protocol_replay 9 / device 1；app 1；plugin 1）+ Python 23（`tools/`） | ≥ 40（Dart）+ tools 保持全绿 | — |
+| 代码行数（Dart + Kotlin，不含生成） | Dart 2211（lib）+ 1049（test）+ Kotlin 38 | — | — |
+| 单测数 | Dart 26（protocol 14 / protocol_replay 9 / device 1 / app 1 / plugin 1）+ Python 23（`tools/`） | ≥ 40（Dart）+ tools 保持全绿 | — |
 | 回放 fixture 数 | 1（合成 `synthetic_handshake`）/ 实测 0（等 B3） | 3（实测）+ 合成 | — |
 | 回放用例数 | 1 条完整握手回放（`replay_handshake_test.dart`，另含拆帧/乱序/错误 opCode/截断 4 条边界用例） | ≥ 1/opcode（用到的） | — |
 | 版本 tag | 无 | `v0.1.0` | `v0.4.0` |
-| 真机 smoke 通过项 | 0/8（M0 骨架 APK 已安装并启动于 GIA-AN00 / Android 12） | — | — |
+| 真机 smoke 通过项 | 1/8：本项目 App ↔ 相机 2.03 握手全通（随机 GUID，免配对；OpenSession + SDIO_Connect 1/2 + GetExtDeviceInfo 260B + SDIO_Connect 3） | — | — |
 
 ---
 
@@ -187,6 +188,21 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 - 验证：文档相对链接检查无死链；`python3 -m unittest discover -s tools` 23/23 通过（未改代码）。
 - 未完成/等待：B1（固件版本）、B2（4 项实机验证）、B3（3 组实测抓包）等用户按 `devdocs/capture-manual.md` 执行后回填；B5（`applicationId` 最终确认，暂用 `dev.fiftyni.image`）。
 - **下一步**：用户按手册抓包并回填 → `redact`/`pcap2fixture` 产出 3 个实测 fixture → 基于回放开 M1-1（包头与包类型编解码）；期间可继续离线推进 `packages/protocol` 的 M1 基础编解码。
+
+### 2026-12-29 · 手机直连相机实测：B1 固件 2.03 + 设备描述发现
+- 组网：手机（GIA-AN00）连相机自带热点 `DIRECT-auE1:ILCE-7C`，手机 `192.168.0.7/16`，相机 `192.168.122.1`（ARP 可达、ping 通）；手机 curl 访问 `64321/tcp` 返回 `200 OK`，`15740/tcp` TCP 可建立连接。
+- B1 回填：`X_FirmwareVersion=2.03`（`docs/A7C_CAPABILITY.md` §1 已更新）。同次读到 `X_PTP_Versions=3.00`、`X_ServerType=Control with Smartphone`、`X_PTP_PairingNecessity=Unnecessary`（参考机 2.02 为 `Necessary`）；`dd.xml` 含 `X_ScalarWebAPI_LiveView_URL`（本次端口 60152）。→ 已同步修正 `docs/spec/01`、`docs/spec/02` §4 与 `docs/A7C_CAPABILITY.md` §1/§5：注明 2.03 实测 `Unnecessary`，随机 GUID 能否免配对仍待 B2 #1 发包验证。
+- 状态：手机仍开着移动数据，系统「WLAN 无互联网连接」弹窗未确认（需选「保持连接」）；未安装 Imaging Edge Mobile，B2 余下三项待做；B3 抓包未开始（本次为相机自建 AP 直连，无法抓空口）。
+- **下一步**：用户确认「保持连接」、关移动数据并装官方 App 完成 B2 #1 观察；或直接做 M1 探测屏用随机 GUID 实测 15740 握手；B3 仍需按 `devdocs/capture-manual.md` 用笔记本热点抓。
+
+### 2026-12-29 · M1-1 协议包编解码 + 探针屏：本机 2.03 真机握手全通（随机 GUID 免配对）
+- 代码：`packages/protocol` 新增 `packet/frame.dart`（8B 包头、`PtpIpFrameDecoder` 拆包/粘包、边界校验）、`packet/packets.dart`（InitCommandRequest/Ack、InitEventRequest、InitFail、OperationRequest/Response（兼容带/不带 dataPhase 两种布局）、StartData/Data/EndData、Ptp 字符串/数组编解码）、`transport/socket_transport.dart`（`dart:io` TCP 实现 `Transport`）、`session/probe.dart`（`HandshakeProbe`：Init 双通道 → OpenSession(1) → SDIO_Connect 1/2 → SDIO_GetExtDeviceInfo(300) → SDIO_Connect 3；自动应答 ProbeRequest、超时与错误日志）；`protocol.dart` 导出。`protocol` 单测 14 个（帧编解码、各载荷、探针成功/InitFail/ProbeRequest/拆包/超时）。
+- App：`connect_page.dart` 改为探测屏（自动对 `192.168.122.1:15740` 发起握手，展示状态/日志/重新探测，`debugPrint` 加 `[probe]` 前缀便于 `adb logcat`）；`AndroidManifest` 主清单加 `INTERNET` 权限；文案表与组件测试同步（`FiftyNiApp(probeOnStart: false)` 供测试）。
+- **真机实测（GIA-AN00 Android 12，手机连相机热点 `DIRECT-auE1:ILCE-7C`，相机 192.168.122.1，固件 2.03）**：随机 GUID `InitCommandRequest` → 立即 `InitCommandAck`（conn 随机、`ILCE-7C`、ver 0x00010000）→ 事件通道 `InitEventAck` → `OpenSession(1)` `0x2001` → `SDIO_Connect(1)` OK + DataIn 8B → `SDIO_Connect(2)` OK + DataIn 8B → `SDIO_GetExtDeviceInfo(300)` OK + DataIn **260B** → `SDIO_Connect(3)` OK + DataIn 8B，全程约 17ms，无弹窗确认。
+- 新发现：① 本机 2.03 免配对（R1 解除；与参考机 2.02 `Necessary` 不同）；② 跳过 `GetExtDeviceInfo(300)` 直接 `SDIO_Connect(3)` 返回 `0xA101`（顺序不满足），按序调用即 `0x2001`；③ `OperationResponse` 实测为无 dataPhase 的短布局（`u16 code + u32 tid`），与 `docs/spec` 一致。已回填 `docs/A7C_CAPABILITY.md` §1/§5、`docs/spec/01/02/03`。
+- 验证：`dart analyze`/`dart test`（protocol 14）、`flutter analyze`/`flutter test`（app 1）全绿；APK 构建（`/tmp/50ni-build` + `LD_PRELOAD` shim）并 `adb install -r` 成功；logcat 证据见上。手机处于息屏，UI 截图待解锁确认。
+- 未完成：B2 ②卡内枚举 / ③删除 / ④录像键、B3 三组抓包（仍需用户按手册执行）；M1-2 事务引擎、M1-3.. 属性/事件。
+- **下一步**：继续 M1-2 事务层（统一请求/响应/数据三阶段，替换探针里的临时 `_transact`）与 `GetDeviceInfo`/`SDIO_GetAllExtDevicePropInfo` 拉 139 项属性；或用户按手册完成 B3 抓包产出实测 fixture。
 
 ---
 

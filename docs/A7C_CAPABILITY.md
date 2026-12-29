@@ -2,13 +2,13 @@
 
 > 结论先行：A7C 走 **Wi-Fi PTP/IP（TCP 15740）** 这套栈，和本项目主路线一致，能覆盖「遥控拍摄 + 录像 + 取景 + 卡内浏览/下载」的绝大部分。
 > 但有 3 条硬边界：**Wi-Fi 实测约 1 MB/s**、**RAW 只在 PC Remote 模式/ USB 下拿得到**、**「使用智能手机控制」与「PC Remote」两个模式互斥**。
-> 另外 A7C 要求 **PTP/IP 配对（GUID 绑定）**，这是开工第一件要实机验证的事。
+> 另外配对要求随固件/状态而变：参考机 2.02 为 `Necessary`（GUID 绑定），**用户本机 2.03 设备描述为 `Unnecessary`**（2026-12-29 实测）；随机 GUID 能否直接通过握手仍待 B2 #1 发包验证，这是开工第一件要实机确认的事。
 
 ---
 
 ## 1. 实测确认的协议事实
 
-来源：第三方 2026-11 对 A7C（参考机固件 2.02）的 Wi-Fi 抓包（PTP/IP over AP）。用户本机固件版本待回填（见 `devdocs/PROGRESS.md` B1）。
+来源：第三方 2026-11 对 A7C（参考机固件 2.02）的 Wi-Fi 抓包（PTP/IP over AP）；用户本机：ILCE-7C 固件 **2.03**（2026-12-29 手机直连相机 AP 实测，见下）。
 
 ### 1.1 发现（UPnP/SSDP + HTTP **64321**）
 
@@ -25,6 +25,7 @@ GET /DigitalImagingDesc.xml  → <X_ModelName>ILCE-7C</X_ModelName>
                                <X_PTP_PairingNecessity>Necessary</X_PTP_PairingNecessity>
 ```
 
+- 用户本机 2026-12-29 实测（固件 2.03，手机直连相机 AP）：`http://192.168.122.1:64321/DigitalImagingDesc.xml` 返回 `X_FirmwareVersion=2.03`、`X_ServerType=Control with Smartphone`、`X_PTP_Versions=3.00`、`X_PTP_PairingNecessity=Unnecessary`；`15740/tcp` 可建立 TCP 连接；`dd.xml` 含 `X_ScalarWebAPI_LiveView_URL`（本次端口 60152）。
 - 没有 `X_SSH_Support` 字段，全流程 0 个 22 端口连接 → **A7C 不需要 SSH/libssh2**（该特性只属于别的机型）。
 - 端口 64321 与 `DigitalImaging` 服务是该机型的 UPnP 发现入口，`X_PTP_Versions` 非空即走 PTP/IP 遥控路径。
 
@@ -44,8 +45,10 @@ C→H  0x9209 SetDevicePropValueEx   → 3,206 字节 blob
 C→H  0x920E / 0x9205 …             → 读属性
 ```
 
-**配对（GUID 绑定）**：`X_PTP_PairingNecessity=Necessary`。实测随机 GUID 会被拒（`Init_Fail type=5 reason=1`，连试 6 次全拒），换用相机已记住的 GUID 立刻 ACK。
-→ 相机按 GUID 记忆配对方，不认识的 GUID 会被拒绝。
+**配对（GUID 绑定）**：参考机 2.02 为 `X_PTP_PairingNecessity=Necessary`，实测随机 GUID 会被拒（`Init_Fail type=5 reason=1`，连试 6 次全拒），换用相机已记住的 GUID 立刻 ACK。→ 相机按 GUID 记忆配对方，不认识的 GUID 会被拒绝。
+→ **用户本机 2.03 实测（2026-12-29，本项目 App 探测屏）**：设备描述为 `Unnecessary`；用**随机 GUID** 发 `InitCommandRequest` 直接收到 `InitCommandAck`（相机名 `ILCE-7C`、`connectionNumber` 每次随机），相机屏幕无需任何确认，**首次连接不需要官方 App 配对**。→ R1 在 2.03 上解除；旧固件/参考机 2.02 的 `Necessary` 行为保留在文档中，客户端仍须处理 `InitFail` 并提示配对。
+
+**握手全序列（用户本机 2.03 实测，2026-12-29）**：`InitCommandRequest` → `InitCommandAck` → 事件通道 `InitEventRequest` → `InitEventAck` → `OpenSession(1)` → `SDIO_Connect(1,0,0)` → `SDIO_Connect(2,0,0)` → `SDIO_GetExtDeviceInfo(300)` → `SDIO_Connect(3,0,0)`，每个 SDIO 步骤响应均为 `0x2001 OK` 且带 DataIn（Connect 1/2/3 各 8 字节，`GetExtDeviceInfo` 260 字节）。**若跳过 `GetExtDeviceInfo(300)` 直接发 `SDIO_Connect(3,0,0)`，相机会返回 `0xA101`** —— 该私有码的语义即「连接阶段顺序不满足」。
 → **第三方 App 首次如何让 A7C 记住自己的 GUID，是 M0 第一件要验证的事**（见 §5）。
 
 ### 1.3 取景、取图
@@ -121,6 +124,7 @@ A7C 的 Wi-Fi 控制分两个互斥模式，加上 USB：
 
 1. **配对入口**：相机「使用智能手机控制 → 连接」后，一台**没配对过**的设备（随机 GUID）发 `Init_Command_Request`，相机是直接 ACK，还是拒（`Init_Fail`）？相机屏幕上有没有「允许/确认」的弹窗？
    → 决定「首次配对」是做得成（App 内引导用户点相机确认）还是必须在已配对设备之后再复用其 GUID（不能合法复用）。
+   → 已实测（2026-12-29，本机 2.03，本项目 App 探测屏）：随机 GUID 直接 `InitCommandAck`，相机无弹窗、无需官方 App 配对；设备描述 `X_PTP_PairingNecessity=Unnecessary`（参考机 2.02 为 `Necessary`）。
 2. **卡内容器枚举**：智能控制模式 + `SetContentsTransferMode(ON)` 后，`GetContainer`/`GetContent` 能否列出卡内对象？`GetObjectInfo` 对 ARW 返回什么？
    → 决定「浏览旧照片」是否成立，以及能否下 RAW。
 3. **删除**：PTP 标准 `DeleteObject(0x100B)` 在 A7C 上是否被接受（`0x2001 OK`）？

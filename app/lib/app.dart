@@ -5,7 +5,9 @@ import 'features/connect/connect_page.dart';
 
 /// Root widget: wires phonekit's theme and locale controllers into MaterialApp.
 class FiftyNiApp extends StatelessWidget {
-  const FiftyNiApp({super.key});
+  const FiftyNiApp({super.key, this.probeOnStart = true});
+
+  final bool probeOnStart;
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +24,7 @@ class FiftyNiApp extends StatelessWidget {
               locale: locale,
               supportedLocales: L10n.supportedLocales,
               localizationsDelegates: L10n.delegates,
-              home: const ConnectPage(),
+              home: ConnectPage(probeOnStart: probeOnStart),
             );
           },
         );

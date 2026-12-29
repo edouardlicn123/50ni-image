@@ -38,7 +38,7 @@ GET /DigitalImagingDesc.xml → <X_ModelName>ILCE-7C</X_ModelName>
 ```
 
 - `X_PTP_Versions` 非空 → 该机支持 PTP/IP 遥控路径。
-- `X_PTP_PairingNecessity`：`Unknown / Necessary / Unnecessary`；A7C 为 `Necessary`（需要 GUID 配对，见 [02](02-handshake-and-initialization.md) §4）。
+- `X_PTP_PairingNecessity`：`Unknown / Necessary / Unnecessary`；参考机 2.02 为 `Necessary`（需要 GUID 配对，见 [02](02-handshake-and-initialization.md) §4），**用户本机 2.03 实测为 `Unnecessary`**（2026-12-29，手机直连相机 AP 访问 `http://192.168.122.1:64321/DigitalImagingDesc.xml`；同次读到 `X_PTP_Versions=3.00`、`X_ServerType=Control with Smartphone`）。该字段随固件/状态变化，客户端应以设备描述实际值为准并做兜底。
 - A7C 没有 `X_SSH_Support` 字段，全流程无 22 端口连接 → **不需要 SSH**（该特性只属于其它机型）。
 - 设备描述里的 `X_MacAddress`、`friendlyName` 等属于隐私字段，抓包入库前须脱敏（见 `tools/README.md`）。
 

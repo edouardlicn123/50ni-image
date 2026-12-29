@@ -7,7 +7,14 @@ const Map<String, Map<String, String>> kTranslationTables = {
   'en': {
     '连接相机': 'Connect camera',
     '尚未连接': 'Not connected',
-    'M0 工程骨架：连接、取景与浏览功能将在后续里程碑接入。':
-        'M0 skeleton: connect, live view and gallery arrive in later milestones.',
+    '正在探测相机…': 'Probing camera…',
+    '尚未探测': 'Not probed yet',
+    '握手成功': 'Handshake succeeded',
+    '握手失败': 'Handshake failed',
+    '重新探测': 'Probe again',
+    '探测日志': 'Probe log',
+    '等待相机响应…': 'Waiting for the camera…',
+    '暂无日志': 'No log yet',
+    'PTP/IP，相机热点模式': 'PTP/IP, camera hotspot mode',
   },
 };

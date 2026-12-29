@@ -67,7 +67,8 @@
 | 1 | FailBusy | 相机忙 / 当前不可接受 |
 | 2 | FailUnspecified | 未指定 |
 
-> A7C 实测（参考机 2.02）：未配对客户端用随机 GUID 发 `InitCommandRequest` 会被拒，返回 `InitFail` 且 `reason=1`（连续 6 次全拒）；换用相机已记住的 GUID 立刻 `InitCommandAck`。**待实测**：本机固件、以及在相机菜单等待连接时是否会在屏幕上弹出确认提示。
+> A7C 实测（参考机 2.02）：未配对客户端用随机 GUID 发 `InitCommandRequest` 会被拒，返回 `InitFail` 且 `reason=1`（连续 6 次全拒）；换用相机已记住的 GUID 立刻 `InitCommandAck`。
+> **用户本机 2.03 实测（2026-12-29）**：随机 GUID 直接 `InitCommandAck`（`connectionNumber` 随机、相机名 `ILCE-7C`），相机无确认弹窗 → 2.03 上首次连接不需要预配对。旧固件（2.02 参考机）仍需配对，客户端须保留 `InitFail` 兜底。
 
 ## 3. 会话初始化
 
@@ -89,8 +90,8 @@
 | 2.5 | `SDIO_GetExtDeviceInfo (0x9202)` | `[300]` | DataIn 返回支持的属性码与控制码清单（两个数组） |
 | 3 | `SDIO_Connect (0x9201)` | `[3, 0, 0]` | 阶段 3，之后初始化完成 |
 
-- `SDIO_GetExtDeviceInfo` 的 DataIn 载荷为「支持的 `DevicePropCode` 列表 + 支持的 `ControlCode` 列表」（具体计数/编码以实测 fixture 为准，**待实测**）。
-- A7C 参考机 2.02 抓包中的顺序与参数量存在差异（`OpenSession` 后先连 `SDIO_Connect 1/2`，其间有 `GetDeviceInfo 0x1001` 与两次 `GetExtDeviceInfo`，随后 `SDIO_Connect 3`、`GetDeviceInfo`/`GetAllExtDevicePropInfo`），实现时须以本项目实测抓包对时序与长度做校验。
+- `SDIO_GetExtDeviceInfo` 的 DataIn 载荷为「支持的 `DevicePropCode` 列表 + 支持的 `ControlCode` 列表」（具体计数/编码以实测 fixture 为准，**待实测**）。用户本机 2.03 实测该步 DataIn 为 **260 字节**；`SDIO_Connect` 1/2/3 的 DataIn 各 8 字节。
+- **用户本机 2.03 实测（2026-12-29）确认顺序**：`OpenSession(1)` → `SDIO_Connect 1` → `SDIO_Connect 2` → `SDIO_GetExtDeviceInfo(300)` → `SDIO_Connect 3`，各步响应 `0x2001 OK`。若跳过 `SDIO_GetExtDeviceInfo(300)` 直接发 `SDIO_Connect 3`，返回私有码 **`0xA101`**（顺序不满足）；须按序调用。参考机 2.02 抓包中的顺序与参数差异仍以实现时实测为准。
 - 初始化完成后可调用 `SDIO_GetAllExtDevicePropInfo [0]` 拉取全部属性初值（见 [05](05-device-properties.md)）。
 
 ### 3.3 会话结束
@@ -100,11 +101,12 @@
 
 ## 4. 配对（GUID 绑定）
 
-- A7C 设备描述声明 `X_PTP_PairingNecessity=Necessary`：相机按 **GUID** 记住已配对客户端，不认识或已从相机删除的 GUID 会收到 `InitFail`。
+- 参考机 2.02 的设备描述声明 `X_PTP_PairingNecessity=Necessary`：相机按 **GUID** 记住已配对客户端，不认识或已从相机删除的 GUID 会收到 `InitFail`。
+- **用户本机 2.03 实测（2026-12-29）**：设备描述返回 `X_PTP_PairingNecessity=Unnecessary`，且随机 GUID 直接 `InitCommandAck`，无需配对/确认。参考机 2.02 的 `Necessary` 行为仍可能存在（旧固件），客户端应按实际返回的字段决定是否进入配对引导，并保留「被拒（`InitFail`）→ 提示用户走配对」的兜底路径。
 - 这决定产品上的两条路：
   1. 若能通过相机菜单/屏幕确认把新 GUID 加入白名单 → App 内引导首次配对（首选，开源 App 独立可用）；
   2. 若只能由官方 App 完成配对（例如相机只在官方 App 连接时弹出确认）→ 第三方只能复用已配对 GUID（**不可行/不合规**，不得读取或导入官方 App 数据），须改为 USB 优先或用其它合法路径。
-- **待实测（B2 #1）**：全新手机 + 随机 GUID 在相机「使用智能手机控制 → 连接」状态下能否配对、相机是否弹出允许确认。结论回填 `docs/A7C_CAPABILITY.md` §5。
+- **实测（2026-12-29，本机 2.03）**：全新随机 GUID 在相机「使用智能手机控制」状态下直接通过握手（无弹窗、无确认码）→ 2.03 上 B2 #1 已有结论；2.02 参考机行为不同，结论回填 `docs/A7C_CAPABILITY.md` §5。
 
 ## 5. 错误与重连策略
 
