@@ -445,6 +445,73 @@ class CameraSession {
     );
   }
 
+  /// `GetPartialObject (0x101B)`: reads [size] bytes at [offset] from
+  /// [handle] (used for PostView `0xFFFFC001` previews and media download).
+  ///
+  /// Returns the raw response so callers can inspect non-OK codes.
+  Future<TransactionResult> getPartialObject(
+    int handle,
+    int offset,
+    int size,
+  ) {
+    return executeRaw(
+      opCode: OperationCode.getPartialObject,
+      params: <int>[handle, offset, size],
+      idempotent: true,
+      label: 'GetPartialObject(0x101B,0x${handle.toRadixString(16)},'
+          '$offset,$size)',
+    );
+  }
+
+  /// `SDIO_SetExtDevicePropValue (0x9205)`: writes [value] to extended device
+  /// property [code].
+  ///
+  /// Validates the cached record's capability (`GetSet` + enable state, plus
+  /// Range / Enumeration constraints) and encodes the DataOut value with the
+  /// record's declared data type. Returns the raw response; control writes are
+  /// never retried (see `docs/spec/04-operations.md` §4).
+  Future<TransactionResult> setProperty(int code, Object value) async {
+    if (_state != SessionState.ready) {
+      throw SessionException(
+        'SDIO_SetExtDevicePropValue',
+        '会话尚未就绪（${_state.name}）',
+      );
+    }
+    final record = _properties[code];
+    if (record == null) {
+      throw SessionException(
+        'SDIO_SetExtDevicePropValue',
+        '相机未上报属性 0x${code.toRadixString(16)}，无法写入',
+      );
+    }
+    final reason = record.validateWrite(value);
+    if (reason != null) {
+      throw SessionException(
+        'SDIO_SetExtDevicePropValue',
+        '0x${code.toRadixString(16).padLeft(4, '0')}（${record.name}）：'
+            '$reason',
+      );
+    }
+    final Uint8List data;
+    try {
+      data = DevicePropertyCodec.encodeSingleValue(record.dataType, value);
+    } on ProtocolFormatException catch (e) {
+      throw SessionException(
+        'SDIO_SetExtDevicePropValue',
+        '编码 ${record.name} 失败：${e.message}',
+        cause: e,
+      );
+    }
+    return executeRaw(
+      opCode: SdioOperationCode.sdioSetExtDevicePropValue,
+      params: <int>[code],
+      dataOut: data,
+      idempotent: false,
+      label: 'SDIO_SetExtDevicePropValue('
+          '0x${code.toRadixString(16).padLeft(4, '0')}=$value)',
+    );
+  }
+
   /// `SDIO_SetContentsTransferMode (0x9212)`: switches the MTP content
   /// transfer mode on (`mode=1`) or off (`mode=0`).
   Future<TransactionResult> setContentsTransferMode({

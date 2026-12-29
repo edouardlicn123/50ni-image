@@ -9,7 +9,9 @@
 - **原未提交实验代码已清理提交**：B2 ②卡内枚举 / ③删除 / ④录像键 与 `0x9209 [1]` 增量布局所用的会话 API、`PtpObjectInfo`、`CameraDiagnostics` 已补单测、同步 `FakeCamera` 并提交；`connect_page.dart` 已去掉临时的 `runExperiments: true`（默认 false，常规连接不触发实验/删除）；全仓库回归通过（Dart 125 + Python 23）。**实验结论本身仍未闭环**（见下条与 §3）。
 - **M2 真机验收 1/3 通过（2026-12-29 下午）**：启动闪退已修复并提交 `b6d8ba8`；App 显示「握手成功 · 当前阶段：connected」，探测日志完整走通握手；手机连原厂热点 `DIRECT-auE1:ILCE-7C` 实测 **5GHz / 5825MHz**，属性表本次 **96 项（可写 30，3105B）**（M1 收尾那次为 97 项/3626B，属性集随相机状态浮动，客户端以 8B 头 `recordCount` 为准）。验收 ②（断 Wi‑Fi 重连）、③（权限拒绝降级）仍待用户；本机 Android 12/SDK 31，`NEARBY_WIFI_DEVICES` 权限项不适用。
 - **参考项目代码地图**：只读检查四个浅克隆项目（633 文件），产出 `devdocs/design/04-reference-code-map.md`（逐文件行号级定位与上游矛盾登记）。
-- **M3 真机已见取景画面（2026-12-29 16:00，相机已没电）**：重连相机后「进入取景」能显示实时画面；此前「一直等待取景帧」为轮询失败被 UI 吞掉，已由 `5be2ec7` 补错误上浮与诊断日志（首错未留存）。帧率 ≥10fps、切模式 UI 跟随、回前台不黑屏三项待充电后逐项验收。\n- **M3 取景与状态实现完成（离线全绿，2026-12-29 晚）**：协议层新增 `GetObject(0x1009)` + `0xFFFFC002` 三档 JPEG 解析（零拷贝）+ `LiveViewPoller`（33ms、队列长度 1、错误预算、可取消定时器）+ `CameraStatus`；App 新增 `LiveViewController`/`LiveViewPage`（黑底取景 + 8 项状态栏 + 生命周期暂停恢复 + 重新连接）与连接页「进入取景」入口；protocol 117、app 22 全绿；真机三项验收（≥10fps / 模式切换跟随 / 回前台不黑屏）待用户，未实测。
+- **M3 真机已见取景画面（2026-12-29 16:00，相机已没电）**：重连相机后「进入取景」能显示实时画面；此前「一直等待取景帧」为轮询失败被 UI 吞掉，已由 `5be2ec7` 补错误上浮与诊断日志（首错未留存）。帧率 ≥10fps、切模式 UI 跟随、回前台不黑屏三项待充电后逐项验收。
+- **M3 取景与状态实现完成（离线全绿，2026-12-29 晚）**：协议层新增 `GetObject(0x1009)` + `0xFFFFC002` 三档 JPEG 解析（零拷贝）+ `LiveViewPoller`（33ms、队列长度 1、错误预算、可取消定时器）+ `CameraStatus`；App 新增 `LiveViewController`/`LiveViewPage`（黑底取景 + 8 项状态栏 + 生命周期暂停恢复 + 重新连接）与连接页「进入取景」入口；protocol 117、app 22 全绿；真机三项验收（≥10fps / 模式切换跟随 / 回前台不黑屏）待用户，未实测。
+- **M4 协议层实现完成（2026-12-29 晚，离线全绿，App 层未做）**：`packages/protocol/lib/src/capture/` 新增快门/录像/参数面板/PostView 四个控制器与属性写校验；`CameraSession.setProperty(0x9205)`/`getPartialObject(0x101B)`；protocol 测试 133（+16），全仓库离线回归全绿；真机未验。
 - **真机结论（实验性质，待复核）**：`0x9209 [1]` 确认带同样的 8 字节头；`SDIO_SetContentsTransferMode(2,1,0)` 被接受且 `0xD295` 变 1、触发 `0xC203`；但同一会话里 `GetStorageIDs`/`GetObjectHandles`/`GetNumObjects` 仍返回 `0x2013 StoreNotAvailable`，`DeleteObject(0xFFFFFFFF)` 探测超时 `0x2017`，`MovieRecButton` 按下/抬起均 `0x2001 OK` 但 `MovieRecordingState` 保持 0、无新事件。B2 ②③④ 尚未拿到可用结论。
 
 ## 1. 已提交成果（可放心依赖）
@@ -87,6 +89,19 @@
 - 真机验收做法：构建安装 debug APK（见 §5）→ 手机连相机热点 → 连接页握手成功 → 点「进入取景」→ 观察：① 画面连续刷新（期望 ≥10fps）；② 在相机上切曝光模式/转光圈/改快门，底部状态栏跟随；③ 切到后台再回前台不黑屏、画面恢复。注意取景页会重新走一次握手开会话（连接页探测会话已关闭），真机若出现会话/重连问题先看 `[probe]` 与控制器日志。
 - 已知取舍：PTP 单会话下取景页不能与其它会话并存；实时解码首版未下放 isolate，如卡顿先把 `Image.memory` 换 `ImmutableBuffer`/`compute`。
 
+## 3.7 M4 拍摄与录像协议层实现（2026-12-29 晚，离线全绿，App 待做）
+
+- 已按 `IMPLEMENTATION_PLAN.md` M4-1～M4-4 完成**协议层**（决策 D27，见 `PROGRESS.md` §7）：
+  - `capture/shooting_controller.dart`：`captureStill` 顺序 `S1↓ 160ms → S2↓ 80ms → S2↑ → 40ms → S1↑ → 60ms`（参照 SonyCompanion `triggerShutter`），失败也尽力释放；`halfPress`/`releaseHalfPress`/`requestOneShooting`；可选 PostView 拉取，预览失败不否定快门。
+  - `capture/recording_controller.dart`：`MovieRecButton(0xD2C8)` 80ms 点按 + `0xD21D` 状态确认（事件唤醒 + 200ms 轮询），返回是否经事件确认；已处于目标状态不发按键。
+  - `capture/property_controls.dart`：`PropertyControl.describe`（枚举/Range 可选值）、`PropertyEditor.validate/write`（能力探测 + 校验 + `0x9205` 写后确认）、`formatPropertyValue`。
+  - `capture/post_view.dart`：`ShootingFileInfo(0xD215)` + `GetObjectInfo(0xFFFFC001)` + `GetPartialObject(0x101B)` 512KiB 分片、4MiB 上限。
+  - `capture/property_watcher.dart`（事件 `0xC203/0x4006/0x400D` 唤醒 + 轮询兜底）、`capture/capture_exception.dart`（阶段/码/中文提示）。
+  - 基础层：`DevicePropertyRecord.writeBlockReason/selectableValues/validateWrite`；`CameraSession.setProperty/getPartialObject`；`FakeCamera` 支持拒绝注入与调用记录。
+- **离线验证**：protocol 133（`capture_test.dart` 16 个）、replay 9、device 5、app 22 全绿，analyze 无问题。**未做真机验收**（AI 不声称真机通过）。
+- **未做**：M4 App 层——取景页加快门/录像按钮、参数面板页、PostView 预览弹层；`RequestOneShooting` 发送值 `Down(2)`、AF 模式/区域枚举的 A7C 实值待真机确认。
+- 下一步：把 M3 `LiveViewController` 的 `LiveSession` 暴露 `CameraSession`（或新写 `CaptureController` 复用会话）接上四个控制器；相机充电后先补 M3 三项验收，再做 M4 真机验收（真实拍一张；录像 10s 起停；改 3 个参数相机确认）。
+
 ## 4. 下一步建议（按优先级）
 
 1. ~~**先清理未提交代码并落一个可回退的提交**~~（已完成，见 PROGRESS §7）：
@@ -103,7 +118,8 @@
    - 若真机方向卡住，别阻塞：把实验结论以「待验证/未知」记入 `docs/A7C_CAPABILITY.md` §5 与 `PROGRESS.md` R2，转去 M2。
 3. **B3 三段抓包**（等用户按 `devdocs/capture-manual.md` 执行；笔记本热点中继），产出实测 fixture 入库。
 4. **M2 三项真机验收（① 已通过，②③ 待用户执行，回填 `PROGRESS.md` M2 行）**：安装新 debug APK（`/tmp/50ni-build/app/build/app/outputs/flutter-apk/app-debug.apk`），手机连相机热点 `DIRECT-xx:ILCE-7C`：① ✅ 打开 App 自动发现 `192.168.122.1:15740` 并握手成功（App 显示「握手成功 · 当前阶段：connected」，属性表 96 项/可写 30）；② 断开 Wi-Fi 再连回，观察是否自动重连成功；③ 拒绝 `NEARBY_WIFI_DEVICES` 权限，确认有可读降级提示且手动 IP 仍可用（本机 Android 12/SDK 31 无此权限项，可跳过或换机验证）。若发现列表未出现，可直接用「手动连接」填 `192.168.122.1`；若 SSDP 无响应，直连探测仍应工作。
-5. **M3 取景与状态**（✅ 实现完成，离线全绿；真机已确认能显示取景画面，**帧率/模式跟随/回前台待相机充电后验收**，见 §3.6）：LiveView `GetObject 0xFFFFC002` 轮询（33ms 节流、帧队列长度 1、JPEG 经 `Image.memory` 显示）、状态栏 8 项、生命周期暂停恢复；验收口径：取景 ≥10fps、相机模式切换 UI 跟随、回前台不黑屏。验收通过后进入 M4（拍摄与录像：`SDIO_ControlDevice` 按键 + 事件/属性状态同步）。
+5. **M3 取景与状态**（✅ 实现完成，离线全绿；真机已确认能显示取景画面，**帧率/模式跟随/回前台待相机充电后验收**，见 §3.6）：LiveView `GetObject 0xFFFFC002` 轮询（33ms 节流、帧队列长度 1、JPEG 经 `Image.memory` 显示）、状态栏 8 项、生命周期暂停恢复；验收口径：取景 ≥10fps、相机模式切换 UI 跟随、回前台不黑屏。验收通过后进入 M4 真机验收。
+6. **M4 App 层接入**（协议层已完成，见 §3.7）：取景页加快门/录像按钮、参数面板（`PropertyEditor` 列出可选值并发 `0x9205`）、PostView 预览弹层；复用 M3 的 `CameraStatus` 与 `LiveSession`；离线可测。
 
 ## 5. 环境与常用命令
 

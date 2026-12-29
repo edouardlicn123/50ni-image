@@ -194,6 +194,8 @@ Idle → Discovering → Handshaking(InitCommandRequest/Ack)
 
 ### M4 · 拍摄与录像（约 5 天）
 
+> 状态（2026-12-29）：**协议层 M4-1～M4-4 已实现**（`packages/protocol/lib/src/capture/`，离线全绿，决策 D27）；App 参数面板/快门/录像 UI 与真机验收待做。
+
 | # | 任务 |
 |---|---|
 | M4-1 | 快门：S1(0xD2C1) Down/Up、S2(0xD2C2) 全按、`RequestOneShooting`；按下/释放时序与失败提示 |

@@ -8,6 +8,12 @@
 /// `lib/src/{packet,transaction,sdio,event,session,model}`.
 library;
 
+export 'src/capture/capture_exception.dart';
+export 'src/capture/post_view.dart';
+export 'src/capture/property_controls.dart';
+export 'src/capture/property_watcher.dart';
+export 'src/capture/recording_controller.dart';
+export 'src/capture/shooting_controller.dart';
 export 'src/event/event_channel.dart';
 export 'src/liveview/camera_status.dart';
 export 'src/liveview/live_view.dart';

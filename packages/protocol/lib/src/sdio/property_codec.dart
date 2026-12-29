@@ -236,9 +236,136 @@ class DevicePropertyRecord {
   String get name => devicePropertyName(code);
 
   /// Writable only when the camera grants GetSet and currently enables it.
+  ///
+  /// This mirrors the capability probe used by the UI: `DisplayOnly` records
+  /// (for example the A7C `0x500E Exposure Program Mode` in the 2.03 golden
+  /// dump) stay read-only because the camera reports them as display-only.
   bool get isWritable =>
       getSet == PropertyGetSet.readWrite &&
       isEnable == PropertyEnableStatus.enabled;
+
+  /// Human-readable reason why writes are disallowed right now, or `null`
+  /// when the record is writable.
+  String? get writeBlockReason {
+    if (getSet != PropertyGetSet.readWrite) {
+      return '属性为只读（GetSet=${getSet.label}）';
+    }
+    switch (isEnable) {
+      case PropertyEnableStatus.enabled:
+        return null;
+      case PropertyEnableStatus.disabled:
+        return '相机当前禁用该属性（False）';
+      case PropertyEnableStatus.displayOnly:
+        return '相机当前仅显示该属性（DispOnly），不可修改';
+      case PropertyEnableStatus.undefined:
+        return '相机上报的属性可用状态未知（Undefined）';
+    }
+  }
+
+  /// Values a UI may offer for writing, derived from the form (Range expanded
+  /// with a 256-value guard, Enumeration set list). Empty when no form is
+  /// reported.
+  List<Object> get selectableValues {
+    final valueForm = form;
+    if (valueForm is PropertyEnumeration) {
+      final source =
+          valueForm.setValues.isNotEmpty ? valueForm.setValues : valueForm.getSetValues;
+      final seen = <String>{};
+      final out = <Object>[];
+      for (final value in source) {
+        if (seen.add('${value.runtimeType}:$value')) out.add(value);
+      }
+      return out;
+    }
+    if (valueForm is PropertyRange) {
+      final BigInt min;
+      final BigInt max;
+      final BigInt step;
+      try {
+        min = _asBigInt(valueForm.min, 'range min');
+        max = _asBigInt(valueForm.max, 'range max');
+        step = _asBigInt(valueForm.step, 'range step');
+      } on ProtocolFormatException {
+        return const <Object>[];
+      }
+      if (step <= BigInt.zero || max < min) return const <Object>[];
+      final emitBigInt = valueForm.min is BigInt || valueForm.max is BigInt;
+      final out = <Object>[];
+      var v = min;
+      var guard = 0;
+      while (v <= max && guard < 256) {
+        out.add(emitBigInt ? v : v.toInt());
+        v += step;
+        guard++;
+      }
+      return out;
+    }
+    return const <Object>[];
+  }
+
+  /// Validates [value] against the write capability, data type and Range /
+  /// Enumeration form. Returns a human-readable reason, or `null` when the
+  /// value can be sent to `SDIO_SetExtDevicePropValue (0x9205)`.
+  String? validateWrite(Object value) {
+    final blocked = writeBlockReason;
+    if (blocked != null) return blocked;
+    if (dataType.isString) {
+      if (value is! String) return '值类型应为字符串（${dataType.label}）';
+      if (value.codeUnits.length > 254) return '字符串超过 254 个 UTF-16 单元';
+      return null;
+    }
+    if (dataType.isArray) {
+      if (value is! Iterable) return '值类型应为数组（${dataType.label}）';
+      try {
+        encodePropertyValue(ByteWriter(), dataType, value);
+      } on ProtocolFormatException catch (e) {
+        return e.message;
+      }
+      return null;
+    }
+    final int? intValue = value is int ? value : null;
+    final BigInt? numeric = intValue != null
+        ? BigInt.from(intValue)
+        : (value is BigInt ? value : null);
+    if (numeric == null) return '值类型应为整数（${dataType.label}）';
+    final valueForm = form;
+    if (valueForm is PropertyRange) {
+      final BigInt min;
+      final BigInt max;
+      final BigInt step;
+      try {
+        min = _asBigInt(valueForm.min, 'range min');
+        max = _asBigInt(valueForm.max, 'range max');
+        step = _asBigInt(valueForm.step, 'range step');
+      } on ProtocolFormatException catch (e) {
+        return '属性范围无效：${e.message}';
+      }
+      if (numeric < min || numeric > max) {
+        return '值超出范围（$min..$max）';
+      }
+      if (step > BigInt.zero && (numeric - min) % step != BigInt.zero) {
+        return '值不符合步进（步长 $step）';
+      }
+    } else if (valueForm is PropertyEnumeration) {
+      final allowed =
+          valueForm.setValues.isNotEmpty ? valueForm.setValues : valueForm.getSetValues;
+      if (allowed.isNotEmpty) {
+        final matched = allowed.any((candidate) {
+          if (candidate is int && intValue != null) return candidate == intValue;
+          if (candidate is BigInt) return candidate == numeric;
+          if (candidate is int) return BigInt.from(candidate) == numeric;
+          return false;
+        });
+        if (!matched) return '值不在相机上报的可选值内';
+      }
+    }
+    try {
+      encodePropertyValue(ByteWriter(), dataType, value);
+    } on ProtocolFormatException catch (e) {
+      return e.message;
+    }
+    return null;
+  }
 
   /// Current value as `int` when it is a plain integer value.
   int? get currentInt => currentValue is int ? currentValue as int : null;

@@ -22,6 +22,10 @@ class FakeCamera {
     this.failProperties = false,
     this.busyRejections = 0,
     this.acceptedGuids,
+    Map<int, int> controlRejections = const <int, int>{},
+    Map<int, int> propertyWriteRejections = const <int, int>{},
+    this.onControl,
+    this.onPropertyWrite,
     List<int> storageIds = const <int>[],
     Map<int, List<int>> objectHandlesByStorage = const <int, List<int>>{},
     Map<int, Uint8List> objectInfos = const <int, Uint8List>{},
@@ -32,7 +36,9 @@ class FakeCamera {
             entry.key: List<int>.of(entry.value),
         },
         objectInfos = Map<int, Uint8List>.of(objectInfos),
-        objectPayloads = Map<int, Uint8List>.of(objectPayloads);
+        objectPayloads = Map<int, Uint8List>.of(objectPayloads),
+        controlRejections = Map<int, int>.of(controlRejections),
+        propertyWriteRejections = Map<int, int>.of(propertyWriteRejections);
 
   final int? rejectInitReason;
   final bool silent;
@@ -57,14 +63,27 @@ class FakeCamera {
   final int connectionNumber;
 
   /// Overrides full / incremental `SDIO_GetAllExtDevicePropInfo` DataIn bytes.
-  final Uint8List? propertyDatasetBytes;
-  final Uint8List? incrementalPropertyDatasetBytes;
+  /// Mutable so tests can simulate property changes after a write/control.
+  Uint8List? propertyDatasetBytes;
+  Uint8List? incrementalPropertyDatasetBytes;
 
   /// Makes `SDIO_GetAllExtDevicePropInfo` fail with OperationNotSupported.
   final bool failProperties;
 
   /// Rejects the first N `InitCommandRequest`s with `InitFail reason=1` (busy).
   final int busyRejections;
+
+  /// Per-control-code forced response codes for `SDIO_ControlDevice`.
+  final Map<int, int> controlRejections;
+
+  /// Per-property-code forced response codes for `SDIO_SetExtDevicePropValue`.
+  final Map<int, int> propertyWriteRejections;
+
+  /// Called after an accepted `SDIO_ControlDevice` with the decoded u16 value.
+  final void Function(int controlCode, int value)? onControl;
+
+  /// Called after an accepted `SDIO_SetExtDevicePropValue` with raw DataOut.
+  final void Function(int code, Uint8List data)? onPropertyWrite;
 
   /// When set, only GUIDs in this set receive `InitCommandAck`; others get
   /// `InitFail reason=0` (rejected initiator, mirrors firmware 2.02 pairing).
@@ -167,8 +186,17 @@ class FakeCamera {
   /// DataOut payloads received per transaction id (e.g. `SDIO_ControlDevice`).
   final Map<int, Uint8List> dataOutByTid = <int, Uint8List>{};
 
-  /// Decoded `SDIO_ControlDevice` calls in arrival order.
+  /// Decoded `SDIO_ControlDevice` calls in arrival order (accepted only).
   final List<ControlCall> controlCalls = <ControlCall>[];
+
+  /// All `SDIO_ControlDevice` attempts, including rejected ones.
+  final List<ControlCall> controlAttempts = <ControlCall>[];
+
+  /// Accepted `SDIO_SetExtDevicePropValue` writes in arrival order.
+  final List<PropertyWriteCall> propertyWrites = <PropertyWriteCall>[];
+
+  /// `GetPartialObject` requests in arrival order.
+  final List<PartialObjectCall> partialObjectCalls = <PartialObjectCall>[];
 
   /// `SDIO_SetContentsTransferMode` parameter triples in arrival order.
   final List<List<int>> contentsTransferModes = <List<int>>[];
@@ -319,6 +347,32 @@ class FakeCamera {
         op == SdioOperationCode.sdioControlDevice ||
         op == SdioOperationCode.sdioSetContentsTransferMode) {
       code = ResponseCode.ok;
+    } else if (op == SdioOperationCode.sdioSetExtDevicePropValue) {
+      final propCode = req.params.isEmpty ? 0 : req.params[0];
+      code = propertyWriteRejections[propCode] ?? ResponseCode.ok;
+      if (code == ResponseCode.ok) {
+        final payload = dataOutByTid[req.transactionId] ?? Uint8List(0);
+        propertyWrites.add(PropertyWriteCall(code: propCode, data: payload));
+        onPropertyWrite?.call(propCode, payload);
+      }
+    } else if (op == OperationCode.getPartialObject) {
+      final handle = req.params.isEmpty ? 0 : req.params[0];
+      final payload = objectPayloads[handle];
+      if (payload == null) {
+        code = 0x2009;
+      } else {
+        final offset = req.params.length > 1 ? req.params[1] : 0;
+        final size = req.params.length > 2 ? req.params[2] : 0;
+        partialObjectCalls.add(
+          PartialObjectCall(handle: handle, offset: offset, size: size),
+        );
+        code = ResponseCode.ok;
+        final end = (offset + size).clamp(0, payload.length);
+        final slice = offset >= payload.length
+            ? Uint8List(0)
+            : Uint8List.fromList(payload.sublist(offset, end));
+        _sendDataIn(req.transactionId, slice);
+      }
     } else if (op == OperationCode.getObjectInfo) {
       final handle = req.params.isEmpty ? 0 : req.params[0];
       code = objectInfos.containsKey(handle) ? ResponseCode.ok : 0x2009;
@@ -386,11 +440,18 @@ class FakeCamera {
         handles.remove(handle);
       }
     }
-    if (op == SdioOperationCode.sdioControlDevice && code == ResponseCode.ok) {
-      controlCalls.add(ControlCall(
-        controlCode: req.params.isEmpty ? 0 : req.params[0],
-        data: dataOutByTid[req.transactionId] ?? Uint8List(0),
-      ));
+    if (op == SdioOperationCode.sdioControlDevice) {
+      final controlCode = req.params.isEmpty ? 0 : req.params[0];
+      final payload = dataOutByTid[req.transactionId] ?? Uint8List(0);
+      final call = ControlCall(controlCode: controlCode, data: payload);
+      controlAttempts.add(call);
+      if (controlRejections.containsKey(controlCode)) {
+        code = controlRejections[controlCode]!;
+      }
+      if (code == ResponseCode.ok) {
+        controlCalls.add(call);
+        onControl?.call(controlCode, call.value ?? 0);
+      }
     }
     if (op == SdioOperationCode.sdioSetContentsTransferMode &&
         code == ResponseCode.ok) {
@@ -479,6 +540,25 @@ class FakeCamera {
 }
 
 /// One `SDIO_ControlDevice (0x9207)` request captured by [FakeCamera].
+class PropertyWriteCall {
+  const PropertyWriteCall({required this.code, required this.data});
+
+  final int code;
+  final Uint8List data;
+}
+
+class PartialObjectCall {
+  const PartialObjectCall({
+    required this.handle,
+    required this.offset,
+    required this.size,
+  });
+
+  final int handle;
+  final int offset;
+  final int size;
+}
+
 class ControlCall {
   const ControlCall({required this.controlCode, required this.data});
 

@@ -53,8 +53,8 @@
 ### 2.2 按下 / 释放模式
 
 - 快门：半按 `S1Button (0xD2C1)` 发 `Down (+2)`；释放发 `Up (+1)`。
-- 全按拍摄：`S2Button (0xD2C2)` 发 `Down (+2)` 后立即发 `Up (+1)`，随后释放 `S1`。
-- 录像：`MovieRecButton (0xD2C8)` 用 Down/Up 切换；录制状态以 `0xD21D Movie Recording State` 与事件为准（**待实测** B2 #4）。
+- 全按拍摄：`S2Button (0xD2C2)` 发 `Down (+2)` 后立即发 `Up (+1)`，随后释放 `S1`。参考实现（SonyCompanion `triggerShutter`）的间隔为 S1↓ → 160ms → S2↓ → 80ms → S2↑ → 40ms → S1↑ → 60ms；`RequestOneShooting (0xD2C7)` 的发送值与 A7C 是否可用**待实测**。
+- 录像：`MovieRecButton (0xD2C8)` 用 Down/Up 切换（参考实现 80ms 按/80ms 停）；录制状态以 `0xD21D Movie Recording State`（`Range 0..2`，0=未录制，非 0 暂按录制中）与事件为准（**待实测** B2 #4）；`0xD261 Recording Time` 为录制秒数。
 - 变焦：`ZoomOperation (0xD2DD)` 发方向值，停止发 `Stop (0)`；或 `NearFar (0xD2D1)`。
 - 对焦步进：`FocusStepNear (0xD2D7)` / `FocusStepFar (0xD2D8)`。
 
