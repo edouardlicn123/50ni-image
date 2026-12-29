@@ -31,19 +31,19 @@
 
 ---
 
-## 2. 当前焦点：M0
+## 2. 当前焦点：M0 余项（等用户）/ M3 真机验收 / M4 App 层
 
-M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / pcap 回放）推进。
+M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / pcap 回放）推进。当前离线焦点为 M4 App 层接入（协议层已完成）；真机焦点为 M3 三项验收（相机充电后）与 M0 余项 B2/B3（等用户）。
 
 ### 2.1 M0 任务清单
 
 | # | 任务 | 负责 | 状态 | 产出 / 证据 |
 |---|---|---|---|---|
-| M0-1 | 4 项实机验证（配对入口 / 卡内枚举 / `DeleteObject` / 录像键事件） | 用户 | 未开始 | 结论回填 `docs/A7C_CAPABILITY.md` §5 |
+| M0-1 | 4 项实机验证（配对入口 / 卡内枚举 / `DeleteObject` / 录像键事件） | 用户 | **部分完成**（① 配对入口已实测；②③④ 7 轮真机实验未闭环，待用户看相机状态/抓包） | 结论回填 `docs/A7C_CAPABILITY.md` §5；见 §3 B2 |
 | M0-2 | 抓 3 组包（握手全序列 / 拍+录 / 下载） | 用户 | 未开始 | 原始 pcap 放 `captures/`（gitignore），脱敏后入库 |
 | M0-3 | `tools/pcap2fixture.py` + `tools/redact.py` | AI | **进行中**（工具完成；实测 fixture 等 B3） | `tools/`：`redact.py`/`pcap2fixture.py`/`pcapio.py`/`ptpip.py`/`synth_capture.py`/`test_tools.py`，23 个单测通过；合成 fixture `packages/protocol_replay/test/fixtures/synthetic_handshake.jsonl`（33 包）已入库；3 个实测 fixture 待抓包（B3） |
 | M0-4 | `packages/protocol_replay` 回放引擎 | AI | **完成** | `packages/protocol` 补 `Transport` 接口；`protocol_replay` 实现 `Fixture` JSONL v1 解析 + `ReplayCamera`/`ReplayTransport`（全局顺序匹配、s2c 突发回放、跨通道事件、语义校验、截断清晰报错）；`dart test` 9/9 通过，含 `synthetic_handshake.jsonl` 33 包完整握手回放（Init 双连接 → Probe → SDIO 三步 → GetExtDeviceInfo → GetDeviceInfo 137B 分段重组 → GetStorageIDs → `0xC203` 事件 → 属性刷新）；设计见 `devdocs/design/02-replay-engine.md`（D14） |
-| M0-5 | 冻结计划 + 记录 A7C 固件版本 | 双方 | 未开始 | 固件版本写入本文 §3；计划签核 |
+| M0-5 | 冻结计划 + 记录 A7C 固件版本 | 双方 | **完成** | 计划已定稿（`IMPLEMENTATION_PLAN.md`）；本机固件 2.03 已写入 §3 B1 |
 | M0-6 | 仓库就绪：`LICENSE`(Apache-2.0) + `NOTICE`、`.gitignore`、Flutter 工程骨架（`app/` + `packages/*` + `camera_platform`）、接入 `phonekit` | AI | **完成** | `LICENSE`/`NOTICE` 已入库；工程骨架与会话基线见 `e848d81`（`dart test`×3、`flutter analyze`/`flutter test`、`flutter build apk --debug` 均通过）；debug APK 已 `adb install` 到实测机 GIA-AN00（Android 12 / SDK 31 / arm64），启动后进程与前台 Activity 正常、无崩溃（锁屏时截图为黑屏，UI 目视待解锁确认） |
 
 ### 2.2 可立即推进（不依赖相机与用户）

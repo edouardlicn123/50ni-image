@@ -5,7 +5,7 @@
 > 外部只读参考 `/home/edo/imedecode/docs/PTP_IP_PROTOCOL.md`（协议规格）、`/home/edo/imedecode/docs/CODE_DESIGN.md`（设计参考）、
 > `/home/edo/imedecode/ptpip_enums.json`（枚举数值）。**这些外部报告不进本仓库**（clean-room 红线，见根目录 `AGENTS.md`）。
 > 本文是**可执行计划**：范围、架构、里程碑、验收标准、风险、排期。
-> 状态：M0 进行中（部分阻塞：实机项等用户）；进度实时状态见 `PROGRESS.md`。
+> 状态（2026-12-29 更新）：M0 余项等用户（B2 ②③④、B3 抓包）；M1 完成；M2/M3 实现完成（真机部分验收）；M4 协议层完成、App 层待做。进度实时状态见 `PROGRESS.md`。
 
 ---
 
@@ -183,6 +183,8 @@ Idle → Discovering → Handshaking(InitCommandRequest/Ack)
 **验收**：连 A7C 自动发现并连上；断 Wi-Fi → 重连成功；飞行模式/拒绝权限有可读提示。
 
 ### M3 · 取景与状态（约 3 天）
+
+> 状态（2026-12-29）：**M3-1～M3-3 已实现**（离线全绿；真机已确认能显示取景画面，帧率 ≥10fps / 模式切换跟随 / 回前台不黑屏待相机充电后验收，决策 D26）。
 
 | # | 任务 |
 |---|---|

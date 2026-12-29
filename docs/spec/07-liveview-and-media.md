@@ -31,10 +31,10 @@
 
 ### 1.2 PTP/IP 命令通道单帧（`GetObject 0xFFFFC002`）
 
-- 请求：`GetObject (0x1009)`，参数 `[0xFFFFC002]`，DataIn 返回与 §1.1 相同的「16B 帧头 + JPEG + focalFrameInfo」结构。
+- 请求：`GetObject (0x1009)`，参数 `[0xFFFFC002]`，DataIn 返回与 §1.1 相同的「16B 帧头 + JPEG + focalFrameInfo」结构（**A7C 2.03 真机确认**：2026-12-29 取景页经该路径连续取帧并显示；解析端兼容 offset 0 原始 SOI、8B/16B 偏移量头、SOI-EOI 扫描三档，实际帧头长度待抓包记录）。
 - 常见轮询间隔约 33ms（≈30fps）节流；A7C 实测一次会话 1617 次轮询；带宽有限时按实际响应速度自适应。
 - 需要 `LiveViewStatus == LiveViewSupportAndEnable`（`0xD221`）。
-- 适用于单帧取景/能力探测；连续预览优先用 §1.1（若有 URL）。
+- 本项目 V1 取景直接采用本路径轮询（不依赖 §1.1 的 HTTP URL）；真机已确认可连续出帧。
 
 ### 1.3 focalFrameInfo 结构（摘要）
 

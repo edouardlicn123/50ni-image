@@ -1,11 +1,11 @@
-# HANDOFF —— 交接文档（2026-12-29 中午）
+# HANDOFF —— 交接文档（2026-12-29 晚）
 
 > 面向下一位接手者（人或 AI）。先读 `AGENTS.md` 与 `devdocs/PROGRESS.md`，再读本文。
-> 本文描述**截至 2026-12-29 12:35 的现场**；其中未提交实验代码已于当日下午清理、补测并提交（见 `PROGRESS.md` §7「清理真机诊断实验代码」条）。进度真相源仍是 `devdocs/PROGRESS.md`。
+> 本文描述**截至 2026-12-29 16:15 的现场**（含 M2/M3 真机进展与 M4 协议层实现；早期实验代码清理记录保留在 §2）；进度真相源仍是 `devdocs/PROGRESS.md`。
 
 ## 0. 一句话现状
 
-- **已提交并验证**：M1（协议核心 M1-1～M1-6）全部完成，在真机 A7C（固件 2.03）上跑通「持久 GUID 握手 → `GetDeviceInfo` → `0x9209 [0]` 属性表 97 项 → `0xC203` 事件」，最新提交 `56842a9`（main，未 push）；协议包 87 个单测、全仓库 Dart 108 + Python 23 当时全绿。
+- **已提交并验证**：M1（协议核心 M1-1～M1-6）全部完成，在真机 A7C（固件 2.03）上跑通「持久 GUID 握手 → `GetDeviceInfo` → `0x9209 [0]` 属性表 97 项 → `0xC203` 事件」（M1 收尾时为 `56842a9`，协议包当时 87 单测；当前最新 `e50dbca`，protocol 133 / 全仓库 Dart 175 + Python 23 全绿）。
 - **原未提交实验代码已清理提交**：B2 ②卡内枚举 / ③删除 / ④录像键 与 `0x9209 [1]` 增量布局所用的会话 API、`PtpObjectInfo`、`CameraDiagnostics` 已补单测、同步 `FakeCamera` 并提交；`connect_page.dart` 已去掉临时的 `runExperiments: true`（默认 false，常规连接不触发实验/删除）；全仓库回归通过（Dart 125 + Python 23）。**实验结论本身仍未闭环**（见下条与 §3）。
 - **M2 真机验收 1/3 通过（2026-12-29 下午）**：启动闪退已修复并提交 `b6d8ba8`；App 显示「握手成功 · 当前阶段：connected」，探测日志完整走通握手；手机连原厂热点 `DIRECT-auE1:ILCE-7C` 实测 **5GHz / 5825MHz**，属性表本次 **96 项（可写 30，3105B）**（M1 收尾那次为 97 项/3626B，属性集随相机状态浮动，客户端以 8B 头 `recordCount` 为准）。验收 ②（断 Wi‑Fi 重连）、③（权限拒绝降级）仍待用户；本机 Android 12/SDK 31，`NEARBY_WIFI_DEVICES` 权限项不适用。
 - **参考项目代码地图**：只读检查四个浅克隆项目（633 文件），产出 `devdocs/design/04-reference-code-map.md`（逐文件行号级定位与上游矛盾登记）。
@@ -24,7 +24,7 @@
 | M1-6 | `GuidStore`（Android 走 `camera_platform` 的 SharedPreferences `fifty_ni_image` / `initiator_guid`）、`Pairing`/`PairingGuidance`、连接页掩码 GUID 与配对引导 | 真机重启复用同一 GUID `9394…e776` 直接完成握手 |
 | 关键实测事实 | 本机 2.03 **免配对**（随机/持久 GUID 直接 `InitCommandAck`）；`0x9209` 数据带 8B 头（`u32 recordCount + u32 reserved`）；`GetDeviceInfo.devicePropertiesSupported=0`，属性全走 SDIO 扩展；主动事件 tid=`0xFFFFFFFF` | `docs/spec/01/02/04/05/06`、`docs/A7C_CAPABILITY.md`、`PROGRESS.md` D16–D20 |
 
-里程碑状态：**M1 完成**；M0 进行中（2/6 任务完成：M0-4、M0-6；M0-3 工具完成待实测 fixture；B2/B3 余项未闭环）；M2～M7 未开始。M2 设计上不依赖余下实机验证，可离线开工。
+里程碑状态：**M1 完成**；M0 进行中（M0-1 ① 通过、②③④ 未闭环，M0-3 工具完成待实测 fixture，B2/B3 余项等用户）；**M2 实现完成**（真机验收 1/3）；**M3 实现完成**（真机已见取景画面，帧率/模式跟随/回前台待验）；**M4 协议层完成**（App 层未做）；M5～M7 未开始。
 
 ## 2. 原未提交改动（已清理并按下列方式处理，历史记录）
 
@@ -69,16 +69,16 @@
 
 注意：diag3/4 曾向相机发过录像键 Down 并可能停留在按下/录像态；diag5/6/7 开始时 `MovieRecordingState=0` 且结束时未在录像，但**请用户检查相机屏幕**确认没有残留录像或模式异常（如异常可重启相机）。
 
-## 3.5 M2 连接体验实现（2026-12-29 下午，离线全绿，真机待验收）
+## 3.5 M2 连接体验实现（2026-12-29 下午，离线全绿，真机验收 1/3 通过）
 
 - 已按 `IMPLEMENTATION_PLAN.md` M2 与外参思路实现 M2-1～M2-5（决策 D24，见 `PROGRESS.md` §7）：
   - `camera_platform`：`bindCurrentWifiNetwork`/`requestCameraNetwork`（`WifiNetworkSpecifier` + 去 INTERNET capability）/MulticastLock/`NetworkCallback` 事件流 + Android 13+ `NEARBY_WIFI_DEVICES` 权限流。Dart `dart:io` Socket 走相机网络靠进程级 `bindProcessToNetwork`。
   - `app/lib/services/camera_discovery.dart`：直连 `192.168.122.1` 优先 + SSDP M-SEARCH。
   - `app/lib/data/{network_bridge,connection_controller}.dart`：权限→绑定→发现→握手→断线/回前台指数退避重连。
   - `app/lib/features/connect/connect_page.dart`：发现列表 / 手动 IP / 指定 SSID / 配对引导 / 探测日志折叠（M1 探测屏能力保留）。
-- **离线验证**：Dart 145 + Python 23 全绿，debug APK 构建通过（Kotlin 编译验证）。**未做真机验收**（AI 不声称真机通过）。
+- **离线验证**：Dart 145（当时）+ Python 23 全绿，debug APK 构建通过（Kotlin 编译验证）；后续真机验收 ① 通过（见 §0），②③ 待用户（AI 不声称真机通过）。
 
-## 3.6 M3 取景与状态实现（2026-12-29 晚，离线全绿，真机待验收）
+## 3.6 M3 取景与状态实现（2026-12-29，离线全绿；16:00 真机已见取景画面，余项待验）
 
 - 已按 `IMPLEMENTATION_PLAN.md` M3 实现 M3-1～M3-3（决策 D26，见 `PROGRESS.md` §7）：
   - `packages/protocol/lib/src/liveview/`：`live_view.dart`（`0xFFFFC002`、三档 JPEG 解析 + `sublistView` 零拷贝）、`live_view_poller.dart`（33ms 最小间隔、队列长度 1 合并、连续错误预算、可取消 `Timer`、stop→start 不并发）、`camera_status.dart`（8 项状态标签与曝光/快门格式化）；`CameraSession.getObject(0x1009)`；`FakeCamera.objectPayloads`。

@@ -150,7 +150,7 @@
 | `WifiNetworkSpecifier` + `Network.socketFactory` 绑定 | SonyCompanion、a7c-lut-studio | M2 | 必做：否则流量走蜂窝 | 设计参考 |
 | SSDP 发现 / 固定网关 / `/24` 扫描 / 接口优先级 | SonyCompanion | M2 | 与 64321 `DigitalImagingDesc.xml` 能力探测互补 | 设计参考 |
 | 扫码 `W01:`/`WIFI:`/宽松格式、NFC WSC | 两者 | M2 | 可选增强；注意 A7C 无 BLE 唤起 | 设计参考 |
-| LiveView `0xFFFFC002` 宽松解析（offset 0 / 偏移量头 / SOI-EOI 扫描）、`0xD221` 写 1 | SonyCompanion | M3 | 需先看 A7C 实际帧格式再定兜底顺序 | 待实测 |
+| LiveView `0xFFFFC002` 宽松解析（offset 0 / 偏移量头 / SOI-EOI 扫描）、`0xD221` 写 1 | SonyCompanion | M3 | 三档解析已实现；真机已确认该路径可连续出帧并显示，帧头具体长度未记录 | 已实现/真机部分确认 |
 | `0x9209` 二级枚举列表（mode 3） | SonyCompanion | 多机型兼容 | 后续解析器容错项，A7C 当前未触发 | 低优先级 |
 | 属性写入延迟重读、模式判定 `0x500E` | SonyCompanion | M4 | 写后重读校验；模式值按 A7C 实测修正 | 设计参考 |
 | DLNA 64321 只读浏览/下载（JPG/视频；RAW 需模组） | a7c-lut-studio（A7C 2.03 实测） | M5 备选 | 仅作备选；与 PTP 遥控互斥、需相机手动进入，RAW 不可得 | 记录，不排期 |
@@ -164,7 +164,7 @@
 
 1. A7C 2.03 `GetDeviceInfo`（303 B）的 31 个操作码完整列表，是否包含 `0x923B`/`0x923C`/`0x923D`/`0x923E`。→ 决定 B2 ② 是否可改走 RemoteTransfer（不锁相机）。
 2. 录像键：相机 `0x500E` 当前值/模式档位；在明确切到视频档后重试 `0xD2C8`；观察 `0xD21D` 是否出现 1/2；对照 `0xD21F`（A7C 为 FELock 指示）。
-3. A7C `GetObject 0xFFFFC002` 实际帧格式（是否 16 字节头、有无偏移量头），决定 M3 的解析兜底。
+3. ~~A7C `GetObject 0xFFFFC002` 是否可用于取景~~ → **真机已确认**：2026-12-29 取景页经该路径连续取到帧并显示（三档宽松解析兜底）；帧头具体长度（8/16 字节）未记录，后续抓包可补。
 4. ~~A7C 是否支持 5GHz 相机热点~~ → **已实测闭环**：原厂 P2P 热点 `DIRECT-auE1:ILCE-7C` 为 5GHz / 5825MHz（见 `A7C_CAPABILITY.md` §4）；**剩余待实测**：5GHz 热点下的实际吞吐上限，以及 sevensee 所述「相机作 STA 接外部 5GHz AP」场景。
 5. A7C 上 DLNA 64321 的 `XPlsDesc.xml` 能力与 `ORG_` 行为（若走备选路线）。
 

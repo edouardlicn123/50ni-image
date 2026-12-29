@@ -7,7 +7,7 @@ App for some of the sony camera's photos transfer.
 V1 唯一目标机型：**ILCE-7C（A7C）**；后续机型靠能力探测与 `DeviceProfile` 扩展。
 
 - 许可证：[Apache-2.0](LICENSE)（见 [NOTICE](NOTICE)，声明与 Sony 无关）
-- 状态：**M0 进行中（部分阻塞：实机项等用户）**；Flutter 工程骨架（`app/`、`packages/*`、`camera_platform/`）、抓包工具链（`tools/`）、回放引擎（`packages/protocol_replay`，合成 fixture 握手回放已通过）与对外协议规格（`docs/spec/`）已落地 → 见 [devdocs/PROGRESS.md](devdocs/PROGRESS.md)
+- 状态：**M1 协议核心完成（真机 2.03 验证）**；M2 连接体验已实现（真机验收 1/3）；M3 取景与状态已实现（真机已确认能显示取景画面，帧率/模式跟随/回前台待验）；M4 拍摄与录像协议层已实现（App 控件待做）；M0 余 B2 ②③④ / B3 抓包等用户配合 → 详见 [devdocs/PROGRESS.md](devdocs/PROGRESS.md)
 - 技术栈：Flutter 3.x（Dart 3.6）· 纯 Dart 协议层（零第三方依赖）· `camera_platform` 薄 Kotlin 插件（系统胶水）· UI 基座复用 `phonekit`
 - 上游分析参考（只读外部目录，不进本仓库）：`/home/edo/imedecode/`（IEM 7.8.6 逆向分析）
 - 外部参考项目（只读；SonyCompanion / a7c_custom_lut / a7c-lut-studio 为 GPL-3.0 开源，仅借协议事实/思路；sevensee 仅公开文档）：[docs/REFERENCE_PROJECTS.md](docs/REFERENCE_PROJECTS.md)

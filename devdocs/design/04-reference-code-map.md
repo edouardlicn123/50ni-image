@@ -184,7 +184,7 @@ build-logic/convention（6 个 Gradle 约定插件）
 | 方向 | 来源定位 | 50ni-image 落点 | 状态 |
 |---|---|---|---|
 | RemoteTransfer `0x923B–0x923E` 精确布局与能力判定 | SC `PtpConstants.kt:56-66`、`SonyRemoteTransferParser.kt:23-193`、`PtpObjectParser.kt:23-27`、`MediaDownloadRunner.kt:10,53-90` | `docs/spec/04`、`docs/spec/07` §3.1；M5 主路径候选 | **A7C 待核实**（需 dump `GetDeviceInfo` 31 操作码） |
-| LiveView 三档解析 + 3500 ms 空闲同步 | SC `SonyLiveViewParser.kt:56-140`、`SonyRemoteSession.kt:608-618` | `docs/spec/07` §1.2；M3 | A7C 帧格式待实测 |
+| LiveView 三档解析 + 3500 ms 空闲同步 | SC `SonyLiveViewParser.kt:56-140`、`SonyRemoteSession.kt:608-618` | `docs/spec/07` §1.2；M3 | 真机已可连续出帧并显示（M3 三档兜底）；帧头长度待抓包记录 |
 | `0x9209` mode 3 次级枚举 | SC `SonyExtPropParser.kt:46-130` | `docs/spec/05`；多机型容错 | A7C 未触发（FormFlag 仅 0/1/2） |
 | 单会话 actor 三级优先级 + 让出槽位 | SC `MediaSessionActor.kt:78-267`、`docs/ARCHITECTURE.md:56-78` | M2/M5 并发模型（本项目已有 `TransactionEngine` 串行队列） | 设计参考 |
 | `WifiNetworkSpecifier` + `socketFactory` 绑定 / 5GHz API | SC `CameraConnectionController.kt:553-619`；ALS `MainActivity.java:368-509` | M2（`camera_platform` 已实现进程级 `bindProcessToNetwork`） | 设计参考；**5GHz 热点本机已实测** |
