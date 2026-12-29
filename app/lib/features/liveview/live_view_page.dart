@@ -82,56 +82,85 @@ class _LiveViewPageState extends State<LiveViewPage>
           ),
         ],
       ),
-      body: Column(
-        children: <Widget>[
-          Expanded(
-            child: Container(
-              width: double.infinity,
-              color: Colors.black,
-              alignment: Alignment.center,
-              child: StreamBuilder<LiveViewFrame>(
-                stream: _controller.frames,
-                builder: (context, snapshot) {
-                  if (snapshot.hasData) {
-                    return RepaintBoundary(
-                      child: Image.memory(
-                        snapshot.data!.jpeg,
-                        gaplessPlayback: true,
-                        fit: BoxFit.contain,
-                      ),
-                    );
-                  }
-                  if (error != null) {
-                    return Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        '${tr('取景失败')}：$error',
-                        style: theme.textTheme.bodyMedium
-                            ?.copyWith(color: Colors.white),
-                        textAlign: TextAlign.center,
-                      ),
-                    );
-                  }
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      const CircularProgressIndicator(),
-                      const SizedBox(height: 12),
-                      Text(
-                        _controller.isStarting
-                            ? tr('正在连接相机…')
-                            : tr('等待取景帧…'),
-                        style: theme.textTheme.bodyMedium
-                            ?.copyWith(color: Colors.white70),
-                      ),
-                    ],
-                  );
-                },
+      body: StreamBuilder<LiveViewFrame>(
+        stream: _controller.frames,
+        builder: (context, snapshot) {
+          final frame = snapshot.data;
+          final logs = _controller.logs;
+          return Column(
+            children: <Widget>[
+              Expanded(
+                child: Container(
+                  width: double.infinity,
+                  color: Colors.black,
+                  alignment: Alignment.center,
+                  child: frame != null
+                      ? RepaintBoundary(
+                          child: Image.memory(
+                            frame.jpeg,
+                            gaplessPlayback: true,
+                            fit: BoxFit.contain,
+                          ),
+                        )
+                      : error != null
+                          ? Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text(
+                                '${tr('取景失败')}：$error',
+                                style: theme.textTheme.bodyMedium
+                                    ?.copyWith(color: Colors.white),
+                                textAlign: TextAlign.center,
+                              ),
+                            )
+                          : Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                const CircularProgressIndicator(),
+                                const SizedBox(height: 12),
+                                Text(
+                                  _controller.isStarting
+                                      ? tr('正在连接相机…')
+                                      : tr('等待取景帧…'),
+                                  style: theme.textTheme.bodyMedium
+                                      ?.copyWith(color: Colors.white70),
+                                ),
+                                if (!_controller.isStarting && logs.isNotEmpty) ...[
+                                  const SizedBox(height: 12),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 24),
+                                    child: Text(
+                                      logs.last,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(color: Colors.white38),
+                                      textAlign: TextAlign.center,
+                                      maxLines: 3,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                ),
               ),
-            ),
-          ),
-          _StatusStrip(status: status),
-        ],
+              if (error != null && frame != null)
+                Container(
+                  width: double.infinity,
+                  color: theme.colorScheme.errorContainer,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  child: Text(
+                    error,
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: theme.colorScheme.onErrorContainer),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              _StatusStrip(status: status),
+            ],
+          );
+        },
       ),
     );
   }

@@ -147,6 +147,7 @@ class LiveViewController extends ChangeNotifier {
   Future<void> resume() async {
     if (_session == null) return;
     _poller ??= _createPoller(_session!);
+    _error = null;
     _poller!.start();
     _notify();
   }
@@ -167,6 +168,10 @@ class LiveViewController extends ChangeNotifier {
       interval: frameInterval,
       maxConsecutiveErrors: maxConsecutiveErrors,
       onLog: _log,
+      onFatal: (e) {
+        _error = '取景轮询已停止：$e';
+        _notify();
+      },
     );
   }
 
@@ -218,7 +223,13 @@ class LiveViewController extends ChangeNotifier {
     }
   }
 
-  void _log(String line) => _logs.add(line);
+  void _log(String line) {
+    _logs.add(line);
+    if (_logs.length > 400) _logs.removeRange(0, _logs.length - 400);
+    // Keep on-device diagnostics visible in `adb logcat` for the high-level
+    // lines only; per-frame transaction logs would flood the log buffer.
+    if (line.startsWith('取景')) debugPrint('[live] $line');
+  }
 
   void _notify() {
     if (!hasListeners) return;

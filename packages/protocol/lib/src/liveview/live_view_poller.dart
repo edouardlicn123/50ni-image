@@ -19,6 +19,7 @@ class LiveViewPoller {
     this.maxConsecutiveErrors = 15,
     DateTime Function()? clock,
     this.onLog,
+    this.onFatal,
   })  : clock = clock ?? DateTime.now,
         _controller = StreamController<LiveViewFrame>.broadcast(sync: true);
 
@@ -27,6 +28,9 @@ class LiveViewPoller {
   final int maxConsecutiveErrors;
   final DateTime Function() clock;
   final void Function(String line)? onLog;
+
+  /// Called once when the poller stops after exhausting its error budget.
+  final void Function(Object error)? onFatal;
 
   final StreamController<LiveViewFrame> _controller;
   LiveViewFrame? _pending;
@@ -92,9 +96,12 @@ class LiveViewPoller {
         } catch (e) {
           _consecutiveErrors++;
           _lastError = e;
+          if (!_running) break;
           _log('取景帧失败（$_consecutiveErrors/$maxConsecutiveErrors）：$e');
           if (_consecutiveErrors >= maxConsecutiveErrors) {
             _running = false;
+            _log('取景轮询停止：连续 $maxConsecutiveErrors 次失败');
+            onFatal?.call(e);
             break;
           }
         }

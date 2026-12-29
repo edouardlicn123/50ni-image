@@ -251,6 +251,8 @@ void main() {
       await _settle(60);
       expect(session.getObjectCalls, greaterThanOrEqualTo(2));
       expect(controller.isLive, isFalse);
+      expect(controller.error, contains('取景轮询已停止'));
+      expect(controller.error, contains('0x2009'));
     });
   });
 
