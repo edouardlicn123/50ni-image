@@ -26,6 +26,8 @@ class ProbeReport {
     this.connectionNumber,
     this.deviceModel,
     this.deviceVersion,
+    this.propertyCount,
+    this.writablePropertyCount,
   });
 
   /// True when the whole sequence (Init → event → session open → SDIO init)
@@ -44,6 +46,10 @@ class ProbeReport {
   /// From `GetDeviceInfo` when available.
   final String? deviceModel;
   final String? deviceVersion;
+
+  /// From `SDIO_GetAllExtDevicePropInfo [0]` when available.
+  final int? propertyCount;
+  final int? writablePropertyCount;
 }
 
 /// Minimal live handshake probe (M1 milestone "探测屏"): runs [CameraSession]
@@ -57,6 +63,7 @@ class HandshakeProbe {
     this.friendlyName = '50ni-image',
     this.timeout = const Duration(seconds: 5),
     this.fetchDeviceInfo = true,
+    this.fetchProperties = true,
   });
 
   final TransportFactory openCommand;
@@ -65,6 +72,7 @@ class HandshakeProbe {
   final String friendlyName;
   final Duration timeout;
   final bool fetchDeviceInfo;
+  final bool fetchProperties;
 
   final List<String> _logs = <String>[];
 
@@ -81,9 +89,13 @@ class HandshakeProbe {
         friendlyName: friendlyName,
         timeout: timeout,
         fetchDeviceInfo: fetchDeviceInfo,
+        fetchProperties: fetchProperties,
         onLog: _log,
       );
       final info = await session.connect();
+      for (final property in info.properties.records) {
+        _log('  ${property.describe()}');
+      }
       _log('握手完成：Init 双通道 + OpenSession + SDIO_Connect 1/2 + '
           'GetExtDeviceInfo + SDIO_Connect 3 全部成功');
       return ProbeReport(
@@ -95,6 +107,8 @@ class HandshakeProbe {
         connectionNumber: info.connectionNumber,
         deviceModel: info.deviceInfo?.model,
         deviceVersion: info.deviceInfo?.deviceVersion,
+        propertyCount: info.properties.length,
+        writablePropertyCount: info.properties.writableCount,
       );
     } on InitFailException {
       return ProbeReport(

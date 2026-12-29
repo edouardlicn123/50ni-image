@@ -23,9 +23,10 @@
                        + u16 getSetCount + getSetCount × value（可取值）
 ```
 
-- 解析时按 `EnumDataType` 决定每个值的字节宽度；`0xFFFF`（STR）读 PTPString。
-- 客户端缓存为 `属性码 → 属性记录` 映射；收到事件后只刷新映射中变化的条目。
-- 不同固件/机型可能返回额外字段，未知尾部字节应跳过而不是报错（以实测 fixture 为准）。
+- 解析时按 `EnumDataType` 决定每个值的字节宽度；`0xFFFF`（STR）读 PTPString；数组类型为 `u32` 元素个数 + 逐个元素值。
+- 当前实现按上述布局解析 FormFlag：`None` 无附加数据；`Range` 读 3 个同类型值（Min/Max/Step）；`Enumeration` 读两组 `u16` 计数 + 同类型值（可设值 / 可取值）。`DateTime`、`FixedLengthArray`、`RegularExpression`、`ByteArray`、`Undefined`、`LongString` 目前按「仅 FormFlag 字节、无附加载荷」保留，实际布局**待实测**确认。
+- 未知 `EnumFormFlag`、截断记录或非法枚举值按协议格式错误处理（**待实测**：若真机返回额外尾部字段，再按 fixture 补宽容解析）。
+- 客户端缓存为 `属性码 → 属性记录` 映射（`DevicePropertySet`）；收到事件后只刷新映射中变化的条目。
 
 ## 2. 写入：`SDIO_SetExtDevicePropValue (0x9205)`
 
@@ -72,7 +73,7 @@
 
 ## 4. 关键属性码（A7C 实测共 139 项）
 
-完整 139 项数值表见 `packages/protocol` 枚举表（M1 落地）。V1 高频使用项：
+完整 139 项数值表见 `packages/protocol` 的 `devicePropertyTable`（含 `0x0000 Undefined` 占位，共 138 个具体属性；由 `DevicePropCode` 提供同码常量）。V1 高频使用项：
 
 ### 4.1 拍摄与曝光
 
@@ -105,5 +106,6 @@
 ## 5. 辅助：类型宽度解析
 
 - `0x9209` 记录与 `0x9205` 写入共用同一 `EnumDataType` 宽度表；字符串按 PTPString 读写。
-- 字节序小端；多字节数值直接按类型宽度 `u8/u16/u32/u64` 符号扩展读取。
+- 字节序小端；多字节数值直接按类型宽度读取并做符号扩展（`INT8..INT32`/`UINT8..UINT32` 对应 1/2/4 字节；`INT64`/`UINT64` 8 字节；`INT128`/`UINT128` 16 字节；数组元素同其标量类型）。
+- `Enumeration` 的取值列表与 `Range` 的 Min/Max/Step 均使用该记录的 `EnumDataType` 编码，而不是固定 32 位。
 - 处理大端/对齐时不要按结构体 padding 假设——数据集是紧邻拼接的字节流。

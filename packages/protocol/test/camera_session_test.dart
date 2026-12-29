@@ -44,8 +44,14 @@ void main() {
       expect(info.deviceInfo?.serialNumber, '0000001');
       expect(
         camera.operations,
-        <int>[0x1002, 0x9201, 0x9201, 0x9202, 0x9201, 0x1001],
+        <int>[0x1002, 0x9201, 0x9201, 0x9202, 0x9201, 0x1001, 0x9209],
       );
+      expect(info.properties.length, 4);
+      expect(info.properties.intValue(0xD21E), 200);
+      expect(info.properties.intValue(0xD221), 1);
+      expect(info.properties.writableCount, 3);
+      expect(info.properties[0xD21E]?.form, isA<PropertyEnumeration>());
+      expect(info.properties.stringValue(0xD278), contains('liveviewstream'));
       expect(
         camera.requests.map((r) => r.params).toList()[1],
         <int>[1, 0, 0],
@@ -57,6 +63,8 @@ void main() {
       final logText = logs.join('\n');
       expect(logText, contains('SDIO_GetExtDeviceInfo 返回 16B'));
       expect(logText, contains('设备信息：SONY ILCE-7C 固件=2.03'));
+      expect(logText, contains('属性表：4 项（可写 3，DataIn'));
+      expect(session.properties, same(info.properties));
 
       // Live events after ready are forwarded to session.events.
       final event = CameraEvent(
@@ -150,6 +158,7 @@ void main() {
         timeout: const Duration(seconds: 1),
         mode: SessionMode.remoteControl,
         fetchDeviceInfo: false,
+        fetchProperties: false,
       );
 
       final info = await session.connect();
@@ -207,6 +216,116 @@ void main() {
       await session.connect();
       await expectLater(session.connect(), throwsStateError);
       await session.close();
+    });
+
+    test('loads properties during init and merges incremental refreshes',
+        () async {
+      final updated = DevicePropertyRecord(
+        code: DevicePropCode.isoSensitivity,
+        dataType: PropertyDataType.uint16,
+        getSet: PropertyGetSet.readWrite,
+        isEnable: PropertyEnableStatus.enabled,
+        defaultValue: 100,
+        currentValue: 400,
+        formFlag: PropertyFormFlag.enumeration,
+        form: PropertyEnumeration(
+          setValues: const <Object>[100, 200, 400, 800],
+          getSetValues: const <Object>[100, 200, 400, 800],
+        ),
+      );
+      const battery = DevicePropertyRecord(
+        code: DevicePropCode.batteryLevelIndicator,
+        dataType: PropertyDataType.uint8,
+        getSet: PropertyGetSet.read,
+        isEnable: PropertyEnableStatus.enabled,
+        defaultValue: 0,
+        currentValue: 87,
+      );
+      final camera = FakeCamera(
+        incrementalPropertyDatasetBytes: DevicePropertyCodec.encode(
+          <DevicePropertyRecord>[updated, battery],
+        ),
+      );
+      final logs = <String>[];
+      final session = CameraSession(
+        openCommand: () => camera.newCommandTransport(),
+        openEvent: () => camera.newEventTransport(),
+        timeout: const Duration(seconds: 1),
+        onLog: logs.add,
+      );
+      await session.connect();
+      expect(session.properties.length, 4);
+
+      final merged = await session.refreshProperties();
+      expect(merged, 2);
+      expect(session.properties.length, 5);
+      expect(session.properties.intValue(DevicePropCode.isoSensitivity), 400);
+      expect(
+        session.properties.intValue(DevicePropCode.batteryLevelIndicator),
+        87,
+      );
+      expect(camera.requests.last.opCode, 0x9209);
+      expect(camera.requests.last.params, <int>[1]);
+      expect(logs.join('\n'), contains('属性刷新：收到 2 条，累计 5 项'));
+
+      final full = await session.refreshProperties(changesOnly: false);
+      expect(full, 4);
+      expect(camera.requests.last.params, <int>[0]);
+      expect(session.properties.intValue(DevicePropCode.isoSensitivity), 200);
+      expect(session.properties.length, 5);
+      await session.close();
+    });
+
+    test('property fetch failure is non-fatal and logged', () async {
+      final camera = FakeCamera(failProperties: true);
+      final logs = <String>[];
+      final session = CameraSession(
+        openCommand: () => camera.newCommandTransport(),
+        openEvent: () => camera.newEventTransport(),
+        timeout: const Duration(seconds: 1),
+        onLog: logs.add,
+      );
+      final info = await session.connect();
+      expect(session.state, SessionState.ready);
+      expect(info.properties.isEmpty, isTrue);
+      expect(logs.join('\n'), contains('SDIO_GetAllExtDevicePropInfo 失败（已忽略）'));
+      await session.close();
+    });
+
+    test('malformed property dataset is non-fatal and logged', () async {
+      final camera = FakeCamera(
+        propertyDatasetBytes: Uint8List.fromList(<int>[1, 2, 3]),
+      );
+      final logs = <String>[];
+      final session = CameraSession(
+        openCommand: () => camera.newCommandTransport(),
+        openEvent: () => camera.newEventTransport(),
+        timeout: const Duration(seconds: 1),
+        onLog: logs.add,
+      );
+      final info = await session.connect();
+      expect(session.state, SessionState.ready);
+      expect(info.properties.isEmpty, isTrue);
+      expect(
+        logs.join('\n'),
+        contains('SDIO_GetAllExtDevicePropInfo 解析失败（已忽略）'),
+      );
+      await session.close();
+    });
+
+    test('refreshProperties before ready throws SessionException', () async {
+      final session = CameraSession(
+        openCommand: () => throw StateError('not opened'),
+        openEvent: () => throw StateError('not opened'),
+      );
+      await expectLater(
+        session.refreshProperties(),
+        throwsA(
+          isA<SessionException>()
+              .having((e) => e.stage, 'stage', 'SDIO_GetAllExtDevicePropInfo')
+              .having((e) => e.message, 'message', contains('尚未就绪')),
+        ),
+      );
     });
 
     test('event-channel init timeout maps to SessionException stage', () async {

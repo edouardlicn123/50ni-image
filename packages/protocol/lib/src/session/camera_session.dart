@@ -5,6 +5,7 @@ import '../event/event_channel.dart';
 import '../packet/device_info.dart';
 import '../packet/frame.dart';
 import '../packet/packets.dart';
+import '../sdio/property_codec.dart';
 import '../transaction/transaction_engine.dart';
 import 'handshake.dart';
 
@@ -55,6 +56,7 @@ class SessionInfo {
     required this.extDeviceInfo,
     required this.mode,
     this.deviceInfo,
+    required this.properties,
   });
 
   final InitCommandAck ack;
@@ -66,6 +68,11 @@ class SessionInfo {
 
   /// Parsed `GetDeviceInfo` dataset when that optional step succeeded.
   final DeviceInfo? deviceInfo;
+
+  /// Current device property table (empty when fetching failed or was
+  /// disabled). Shared with [CameraSession.properties] and updated by
+  /// [CameraSession.refreshProperties].
+  final DevicePropertySet properties;
 
   String get cameraName => ack.friendlyName;
   int get connectionNumber => ack.connectionNumber;
@@ -92,6 +99,7 @@ class CameraSession {
     this.timeout = const Duration(seconds: 5),
     this.mode = SessionMode.ptp,
     this.fetchDeviceInfo = true,
+    this.fetchProperties = true,
     this.onLog,
   }) : guid = guid ?? generateGuid();
 
@@ -105,6 +113,9 @@ class CameraSession {
   /// Whether `connect` also runs `GetDeviceInfo` after SDIO init.
   final bool fetchDeviceInfo;
 
+  /// Whether `connect` also runs `SDIO_GetAllExtDevicePropInfo [0]`.
+  final bool fetchProperties;
+
   final void Function(String line)? onLog;
 
   final StreamController<SessionState> _stateController =
@@ -114,6 +125,7 @@ class CameraSession {
 
   SessionState _state = SessionState.disconnected;
   SessionInfo? _info;
+  DevicePropertySet _properties = DevicePropertySet();
   TransactionEngine? _command;
   EventChannel? _events;
   StreamSubscription<CameraEvent>? _eventSub;
@@ -132,6 +144,9 @@ class CameraSession {
 
   /// Ready-session details, `null` until [connect] succeeds.
   SessionInfo? get info => _info;
+
+  /// Device properties loaded during init / [refreshProperties].
+  DevicePropertySet get properties => _properties;
 
   String get cameraName => _info?.cameraName ?? '';
 
@@ -261,12 +276,67 @@ class CameraSession {
       }
     }
 
+    if (fetchProperties) {
+      await _loadProperties();
+    }
+
     return SessionInfo(
       ack: ack,
       extDeviceInfo: ext.data,
       mode: mode,
       deviceInfo: deviceInfo,
+      properties: _properties,
     );
+  }
+
+  Future<void> _loadProperties() async {
+    try {
+      final result = await _tx(
+        stage: 'SDIO_GetAllExtDevicePropInfo',
+        label: 'SDIO_GetAllExtDevicePropInfo(0)',
+        opCode: SdioOperationCode.sdioGetAllExtDevicePropInfo,
+        params: const <int>[0],
+        idempotent: true,
+      );
+      _properties = DevicePropertySet(DevicePropertyCodec.decode(result.data));
+      _log('属性表：${_properties.length} 项'
+          '（可写 ${_properties.writableCount}，DataIn ${result.data.length}B）');
+    } on SessionException catch (e) {
+      _log('SDIO_GetAllExtDevicePropInfo 失败（已忽略）：${e.message}');
+    } on ProtocolFormatException catch (e) {
+      _log('SDIO_GetAllExtDevicePropInfo 解析失败（已忽略）：${e.message}');
+    }
+  }
+
+  /// Re-reads properties: incremental (`[1]`, default, after `0xC203`) or full
+  /// (`[0]`). Returns how many records were received and merged; the merged
+  /// table is available on [properties]. Throws [SessionException] when the
+  /// camera rejects the request or the payload is malformed.
+  Future<int> refreshProperties({bool changesOnly = true}) async {
+    if (_state != SessionState.ready) {
+      throw SessionException('SDIO_GetAllExtDevicePropInfo', '会话尚未就绪');
+    }
+    final index = changesOnly ? 1 : 0;
+    final result = await _tx(
+      stage: 'SDIO_GetAllExtDevicePropInfo',
+      label: 'SDIO_GetAllExtDevicePropInfo($index)',
+      opCode: SdioOperationCode.sdioGetAllExtDevicePropInfo,
+      params: <int>[index],
+      idempotent: true,
+    );
+    final List<DevicePropertyRecord> updated;
+    try {
+      updated = DevicePropertyCodec.decode(result.data);
+    } on ProtocolFormatException catch (e) {
+      throw SessionException(
+        'SDIO_GetAllExtDevicePropInfo',
+        '属性数据集解析失败：${e.message}',
+        cause: e,
+      );
+    }
+    final count = _properties.merge(updated);
+    _log('属性刷新：收到 $count 条，累计 ${_properties.length} 项');
+    return count;
   }
 
   Future<TransactionResult> _tx({
@@ -339,6 +409,7 @@ class CameraSession {
     await events?.close();
     _command = null;
     await engine?.close();
+    _properties = DevicePropertySet();
     if (!_eventController.isClosed) await _eventController.close();
   }
 

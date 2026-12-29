@@ -187,12 +187,22 @@ void main() {
       expect(report.cameraName, 'ILCE-7C');
       expect(report.deviceModel, 'ILCE-7C');
       expect(report.deviceVersion, '2.03');
+      expect(report.propertyCount, 4);
+      expect(report.writablePropertyCount, 3);
       expect(report.logs.join('\n'), contains('InitCommandAck conn=1'));
       expect(report.logs.join('\n'), contains('OpenSession(1)'));
       expect(report.logs.join('\n'), contains('SDIO_Connect(3,0,0)'));
+      final logText = report.logs.join('\n');
+      expect(logText, contains('属性表：4 项（可写 3'));
+      expect(
+        logText,
+        contains(
+            '0xD21E ISO Sensitivity = 200 [UINT16, GetSet, True, enum 4/5]'),
+      );
+      expect(logText, contains('0xD221 LiveView Status = 1'));
       expect(
         camera.operations,
-        <int>[0x1002, 0x9201, 0x9201, 0x9202, 0x9201, 0x1001, 0x1003],
+        <int>[0x1002, 0x9201, 0x9201, 0x9202, 0x9201, 0x1001, 0x9209, 0x1003],
       );
       expect(camera.initNames, <String>['50ni-image']);
       expect(camera.eventConnectionNumber, 1);

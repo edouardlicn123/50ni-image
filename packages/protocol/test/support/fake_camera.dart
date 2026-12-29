@@ -17,6 +17,9 @@ class FakeCamera {
     this.rejections = const <int, int>{},
     this.connectPhase3Code,
     this.connectionNumber = 1,
+    this.propertyDatasetBytes,
+    this.incrementalPropertyDatasetBytes,
+    this.failProperties = false,
   });
 
   final int? rejectInitReason;
@@ -41,8 +44,61 @@ class FakeCamera {
   final int? connectPhase3Code;
   final int connectionNumber;
 
+  /// Overrides full / incremental `SDIO_GetAllExtDevicePropInfo` DataIn bytes.
+  final Uint8List? propertyDatasetBytes;
+  final Uint8List? incrementalPropertyDatasetBytes;
+
+  /// Makes `SDIO_GetAllExtDevicePropInfo` fail with OperationNotSupported.
+  final bool failProperties;
+
   static final Uint8List syntheticExtDeviceInfo =
       Uint8List.fromList(List<int>.generate(16, (i) => i + 1));
+
+  static List<DevicePropertyRecord> syntheticProperties() =>
+      <DevicePropertyRecord>[
+        DevicePropertyRecord(
+          code: DevicePropCode.isoSensitivity,
+          dataType: PropertyDataType.uint16,
+          getSet: PropertyGetSet.readWrite,
+          isEnable: PropertyEnableStatus.enabled,
+          defaultValue: 100,
+          currentValue: 200,
+          formFlag: PropertyFormFlag.enumeration,
+          form: PropertyEnumeration(
+            setValues: const <Object>[100, 200, 400, 800],
+            getSetValues: const <Object>[100, 200, 400, 800, 1600],
+          ),
+        ),
+        const DevicePropertyRecord(
+          code: DevicePropCode.liveViewStatus,
+          dataType: PropertyDataType.uint16,
+          getSet: PropertyGetSet.readWrite,
+          isEnable: PropertyEnableStatus.enabled,
+          defaultValue: 0,
+          currentValue: 1,
+        ),
+        const DevicePropertyRecord(
+          code: DevicePropCode.liveViewUrl,
+          dataType: PropertyDataType.string,
+          getSet: PropertyGetSet.read,
+          isEnable: PropertyEnableStatus.enabled,
+          defaultValue: 'http://192.168.122.1:60152/liveviewstream',
+          currentValue: 'http://192.168.122.1:60152/liveviewstream',
+        ),
+        const DevicePropertyRecord(
+          code: DevicePropCode.exposureBiasCompensation,
+          dataType: PropertyDataType.int32,
+          getSet: PropertyGetSet.readWrite,
+          isEnable: PropertyEnableStatus.enabled,
+          defaultValue: 0,
+          currentValue: 0,
+          formFlag: PropertyFormFlag.range,
+          form: PropertyRange(min: -300, max: 300, step: 10),
+        ),
+      ];
+
+  static Uint8List syntheticPropertyDataset() =>
+      DevicePropertyCodec.encode(syntheticProperties());
 
   static DeviceInfo syntheticDeviceInfo() => const DeviceInfo(
         standardVersion: 0x0064,
@@ -172,7 +228,8 @@ class FakeCamera {
     } else if (op == OperationCode.openSession ||
         op == SdioOperationCode.sdioOpenSession ||
         op == SdioOperationCode.sdioConnect ||
-        op == SdioOperationCode.sdioGetExtDeviceInfo) {
+        op == SdioOperationCode.sdioGetExtDeviceInfo ||
+        op == SdioOperationCode.sdioGetAllExtDevicePropInfo) {
       code = ResponseCode.ok;
     } else {
       code = 0x2005;
@@ -190,6 +247,16 @@ class FakeCamera {
       }
     }
 
+    if (op == SdioOperationCode.sdioGetAllExtDevicePropInfo) {
+      if (failProperties) code = 0x2005;
+      if (code == ResponseCode.ok) {
+        final incremental = req.params.isNotEmpty && req.params[0] == 1;
+        final bytes = incremental
+            ? (incrementalPropertyDatasetBytes ?? syntheticPropertyDataset())
+            : (propertyDatasetBytes ?? syntheticPropertyDataset());
+        _sendDataIn(req.transactionId, bytes);
+      }
+    }
     if (op == SdioOperationCode.sdioGetExtDeviceInfo) {
       extDeviceInfoRequested = true;
       if (failExtDeviceInfo) code = 0x2005;
