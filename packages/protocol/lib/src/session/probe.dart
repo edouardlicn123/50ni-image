@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../packet/packets.dart';
 import '../session/camera_session.dart';
+import '../session/diagnostics.dart';
 import '../session/guid_store.dart';
 import '../session/handshake.dart';
 import '../session/pairing.dart';
@@ -87,6 +88,7 @@ class HandshakeProbe {
     this.fetchProperties = true,
     this.busyRetries = 1,
     this.retryDelay = const Duration(milliseconds: 200),
+    this.runExperiments = false,
   });
 
   final TransportFactory openCommand;
@@ -111,6 +113,10 @@ class HandshakeProbe {
   final bool fetchProperties;
   final int busyRetries;
   final Duration retryDelay;
+
+  /// When true, runs [CameraDiagnostics.runAll] on the ready session after
+  /// the normal handshake/properties (real-device B2 experiments).
+  final bool runExperiments;
 
   final List<String> _logs = <String>[];
 
@@ -146,6 +152,10 @@ class HandshakeProbe {
       }
       _log('握手完成：Init 双通道 + OpenSession + SDIO_Connect 1/2 + '
           'GetExtDeviceInfo + SDIO_Connect 3 全部成功');
+      if (runExperiments) {
+        final diagnostics = CameraDiagnostics(connection.session, onLog: _log);
+        await diagnostics.runAll();
+      }
       return ProbeReport(
         ok: true,
         logs: List<String>.unmodifiable(_logs),

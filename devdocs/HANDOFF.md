@@ -1,0 +1,101 @@
+# HANDOFF —— 交接文档（2026-12-29 中午）
+
+> 面向下一位接手者（人或 AI）。先读 `AGENTS.md` 与 `devdocs/PROGRESS.md`，再读本文。
+> 本文描述**截至 2026-12-29 12:35 的现场**；其中未提交实验代码已于当日下午清理、补测并提交（见 `PROGRESS.md` §7「清理真机诊断实验代码」条）。进度真相源仍是 `devdocs/PROGRESS.md`。
+
+## 0. 一句话现状
+
+- **已提交并验证**：M1（协议核心 M1-1～M1-6）全部完成，在真机 A7C（固件 2.03）上跑通「持久 GUID 握手 → `GetDeviceInfo` → `0x9209 [0]` 属性表 97 项 → `0xC203` 事件」，最新提交 `56842a9`（main，未 push）；协议包 87 个单测、全仓库 Dart 108 + Python 23 当时全绿。
+- **原未提交实验代码已清理提交**：B2 ②卡内枚举 / ③删除 / ④录像键 与 `0x9209 [1]` 增量布局所用的会话 API、`PtpObjectInfo`、`CameraDiagnostics` 已补单测、同步 `FakeCamera` 并提交；`connect_page.dart` 已去掉临时的 `runExperiments: true`（默认 false，常规连接不触发实验/删除）；全仓库回归通过（Dart 125 + Python 23）。**实验结论本身仍未闭环**（见下条与 §3）。
+- **真机结论（实验性质，待复核）**：`0x9209 [1]` 确认带同样的 8 字节头；`SDIO_SetContentsTransferMode(2,1,0)` 被接受且 `0xD295` 变 1、触发 `0xC203`；但同一会话里 `GetStorageIDs`/`GetObjectHandles`/`GetNumObjects` 仍返回 `0x2013 StoreNotAvailable`，`DeleteObject(0xFFFFFFFF)` 探测超时 `0x2017`，`MovieRecButton` 按下/抬起均 `0x2001 OK` 但 `MovieRecordingState` 保持 0、无新事件。B2 ②③④ 尚未拿到可用结论。
+
+## 1. 已提交成果（可放心依赖）
+
+| 范围 | 内容 | 证据 |
+|---|---|---|
+| M0 底座 | `LICENSE`/`NOTICE`、Flutter 工程骨架（`app/` + `packages/protocol`、`protocol_replay`、`device`、`camera_platform`）、`docs/spec/` 8 篇、`tools/`（`pcap2fixture.py`/`redact.py`/`synth_capture.py` 等 23 单测）、回放引擎 `protocol_replay`（9 单测） | 提交 `0ca8de7`、`9fbcf89`、`e848d81`、`e098a1b` 等 |
+| M1-1～M1-4 | 帧/包编解码、`SocketTransport`、`FrameChannel`、`TransactionEngine`（串行、DataIn/Out、幂等重试、tid 校验）、`EventChannel`、`Handshake`、`CameraSession` 状态机（`ptp`/`remoteControl`/`contentsTransfer` 三路径）、`DeviceInfo` 303B 解码 | `protocol` 87 单测；真机日志见 `PROGRESS.md` §7 |
+| M1-5 | `DevicePropCode` 139 行属性表、`property_codec.dart`（`0x9209` 数据集 + `0x9205` 值）、`DevicePropertySet`、`A7cProfile`/`CameraCapabilities` | 真机 `0x9209 [0]` 3626B / 97 项（参考表命中 81 + 表外 16；`GetSet=1` 48、启用可写 31）；golden `packages/protocol/test/fixtures/a7c_2.03_properties.bin`（LiveView URL 查询串脱敏） |
+| M1-6 | `GuidStore`（Android 走 `camera_platform` 的 SharedPreferences `fifty_ni_image` / `initiator_guid`）、`Pairing`/`PairingGuidance`、连接页掩码 GUID 与配对引导 | 真机重启复用同一 GUID `9394…e776` 直接完成握手 |
+| 关键实测事实 | 本机 2.03 **免配对**（随机/持久 GUID 直接 `InitCommandAck`）；`0x9209` 数据带 8B 头（`u32 recordCount + u32 reserved`）；`GetDeviceInfo.devicePropertiesSupported=0`，属性全走 SDIO 扩展；主动事件 tid=`0xFFFFFFFF` | `docs/spec/01/02/04/05/06`、`docs/A7C_CAPABILITY.md`、`PROGRESS.md` D16–D20 |
+
+里程碑状态：**M1 完成**；M0 进行中（2/6 任务完成：M0-4、M0-6；M0-3 工具完成待实测 fixture；B2/B3 余项未闭环）；M2～M7 未开始。M2 设计上不依赖余下实机验证，可离线开工。
+
+## 2. 原未提交改动（已清理并按下列方式处理，历史记录）
+
+`git status --short`（基线 `56842a9`）：
+
+```
+ M app/lib/features/connect/connect_page.dart
+ M packages/protocol/lib/protocol.dart
+ M packages/protocol/lib/src/packet/packets.dart
+ M packages/protocol/lib/src/session/camera_session.dart
+ M packages/protocol/lib/src/session/probe.dart
+?? packages/protocol/lib/src/packet/object_info.dart
+?? packages/protocol/lib/src/session/diagnostics.dart
+```
+
+| 文件 | 改了什么 | 状态 / 风险 |
+|---|---|---|
+| `packet/packets.dart` | `OperationCode` 补 `getStorageIds(0x1004)/getObjectHandles(0x1007)/getObjectInfo(0x1008)/deleteObject(0x100B)/getPartialObject(0x101B)`；`SdioOperationCode` 补 `sdioSetExtDevicePropValue(0x9205)/sdioControlDevice(0x9207)/sdioSetContentsTransferMode(0x9212)`；新增 `ControlCode`（`s1Button/s2Button/requestOneShooting/movieRecButton=0xD2C8`）与 `ControlValue`（`buttonUp=1/buttonDown=2`）；`responseCodeName` 补 `0x2008/0x2009/0x200A/0x2013/0x2017/0x201D/0xA803` | 纯常量，低风险，无新测试 |
+| `packet/object_info.dart`（新） | `PtpObjectInfo` 编解码（`encode()`/`decode()`/`objectFormatName`，支持 0x3001/0x3801/0x3804/0x380B/0xB982 等） | **无单测** |
+| `session/camera_session.dart` | 新增 `executeRaw`、`getStorageIds`、`getObjectHandles`、`getObjectInfo`、`deleteObject`、`controlDevice`（LE DataOut，width 1/2/4）、`setContentsTransferMode({mode=1, selectType=1, additionalInfo=0})` | **无单测**；`FakeCamera` 未补这些操作分支 |
+| `session/diagnostics.dart`（新） | `CameraDiagnostics`：`runAll()` = 先 `MovieRecButton Up` 释放 → 实验 A（`0x9209 [1]` 初始）→ 实验 C（录像键 Down/Up + 属性/事件采样）；`_contentsTransferBody()`（实验 R：设内容传输模式 → 等 `0xD295=1` → 枚举/删除）目前**未被 `runAll` 调用**，标了 `// ignore: unused_element` | 实验性代码，含删除逻辑（仅删实验开始后 15 分钟内新建对象） |
+| `session/probe.dart` | `HandshakeProbe` 增 `runExperiments=false`，握手完成且就绪后如为 true 则 `await CameraDiagnostics(...).runAll()` | 默认关闭，测试不受影响 |
+| `protocol.dart` | 导出 `object_info.dart`、`diagnostics.dart` | — |
+| `app/lib/features/connect/connect_page.dart` | 探测屏构造 `HandshakeProbe` 时临时写死 `runExperiments: true` | ✅ 已移除（恢复默认 false）；手机上仍是旧实验 APK，需重新构建安装常规包 |
+
+**验证现状（已更新）**：上述未提交代码已清理提交——新增 `object_info_test.dart`（3）、`diagnostics_test.dart`（8）、`camera_session_test.dart` 增 6 个；`protocol` 104 全绿，`protocol_replay` 9、`device` 5、`app` 5、`camera_platform` 2、Python 23 全绿，各包 `analyze` 无问题。证据见 `PROGRESS.md` §7 最新条。
+
+**当前手机上的 APK**：仍可能是带 `runExperiments: true` 的 debug 包（12:32 左右安装，GIA-AN00 / `<phone-serial>`），启动探测屏且能连到相机时会自动执行实验。代码已清理，请重新构建安装覆盖。
+
+## 3. 真机实验记录（2026-12-29 上午，未写入正式结论）
+
+环境：手机 GIA-AN00（Android 12）连相机热点 `DIRECT-auE1:ILCE-7C`，相机 `192.168.122.1`，固件 2.03；日志保存在 `/tmp/diag1.log` … `/tmp/diag7.log`（**/tmp，可能被清，关键结论已摘录在本文**）。
+
+| 实验 | 做法 | 观察 | 判断 |
+|---|---|---|---|
+| `0x9209 [1]` 初始（diag5/6/7） | 握手完成后直接 `SDIO_GetAllExtDevicePropInfo [1]` | `0x2001 OK`，DataIn **2805B** = 8B 头（`recordCount=89, reserved=0`）+ 89 条记录，解析耗尽；之后再调（无变化时）返回 **8B**（`recordCount=0, reserved=0`） | ✅ **`[1]` 与 `[0]` 同样带 8 字节头**，只返回变化的属性（无变化 0 条）。已回填 `docs/spec/05` |
+| `SDIO_SetContentsTransferMode(2,1,0)`（diag5/6） | remoteControl 会话就绪后发送（`selectType=2 REMOTE_DEVICE, mode=1 ON, additionalInfo=0`） | `0x2001 OK`；稍后收到 `0xC203 SDIE_ObjectPropChanged tid=0xFFFFFFFF params=[0]`；`0x9209 [1]` 返回 1 条，`0xD295 ContentsTransferEnableStatus` 从 0 → **1**；结束时 `(2,0,0)` 关闭也是 `0x2001 OK` | ✅ 该模式切换被相机接受并生效（注意：diag1 用 `(1,1,0)` 返回 `0x2013`；要用 `selectType=2`） |
+| 卡内枚举（diag4/6） | 内容传输模式开启后调 `GetStorageIDs(0x1004)`、`GetObjectHandles(0x1007)`（storage 试 `0`、`0x80000001`、`0x00010001`）、`GetNumObjects(0x1006)` | 全部 `0x2013 StoreNotAvailable`，DataIn 0B；diag4 另试 `(2,1,0)` 前枚举同样失败；diag6 还看到属性刷新后累计 96 项（原 97 项中少 1 项） | ❓ **未闭环**：模式已开仍拿不到存储。可能原因：会话角色/时序（需在 `contentsTransfer` 会话或模式切换后新开会话？）、相机当前拍摄模式（见录像键实验）或需要 `0xC20C/0xC20D` 等事件/其他准备步骤；待对照参考实现 `ContentsTransferModeSetter`/`EnumResponseCode` 与 B3 抓包 |
+| 删除（diag6） | `DeleteObject(0x100B, params=[0xFFFFFFFF])` 纯能力探测 | 等待 5s 超时 `0x2017`（TransactionException timeout），无响应 | ❓ 未得出「是否支持删除」结论；探测句柄 `0xFFFFFFFF` 可能让相机不应答，应用真实对象句柄测（且先能枚举） |
+| 录像键（diag1–7） | `SDIO_ControlDevice(0x9207) params=[0xD2C8]` + DataOut `u16 LE` 值 `1=Up/2=Down`；多种序列：简单 Down+Up、Down 多次、Down 按住 4s 采样、Up 预释放 → Down → 采样 → Up 停止（diag7 每个序列 3 轮） | 所有请求均 `0x2001 OK`；采样 `MovieRecordingState(0xD21D)` 始终 0，`0x9209 [1]` 始终 0 条，除初始化期的 `0xC203` 外无新事件；diag2 曾见初始 `MovieRecordingState=3`（原因未明，之后均 0） | ❓ **未闭环**：请求被接受但无实际动作。高度怀疑相机当前不处于可录像状态/档位（属性显示 `Still Capture Mode=1`、`Exposure Program Mode` 等），或按键控制需要先切模式/特定会话或先 `SDIO_Connect` 后别的准备。**需用户看相机屏幕确认当前模式与是否有录像进行中** |
+| `0x9209 [0]` 全量对照 | diag5/6 握手时 | 97 项；进入内容传输模式后 [1] 增量刷新显示 96 项（少 1 项） | 供后续分析 |
+
+注意：diag3/4 曾向相机发过录像键 Down 并可能停留在按下/录像态；diag5/6/7 开始时 `MovieRecordingState=0` 且结束时未在录像，但**请用户检查相机屏幕**确认没有残留录像或模式异常（如异常可重启相机）。
+
+## 4. 下一步建议（按优先级）
+
+1. ~~**先清理未提交代码并落一个可回退的提交**~~（已完成，见 PROGRESS §7）：
+   - `connect_page.dart` 的 `runExperiments: true` 改回 `false` 或改成仅 debug 菜单触发（不要把自动实验留在正常连接路径）。
+   - `diagnostics.dart`：把 `_contentsTransferBody` 接回 `runAll`（受 `deleteTestObject` 控制）或整体移到 `tool/`/独立调试入口；去掉 `ignore: unused_element`。
+   - 给新 API 补单测：`PtpObjectInfo` encode/decode 往返与格式名、`CameraSession.executeRaw/getStorageIds/getObjectHandles/getObjectInfo/deleteObject/controlDevice/setContentsTransferMode`（`FakeCamera` 需补对应操作响应分支，支持 DataIn u32 列表与 DataOut 校验）、`CameraDiagnostics` 至少覆盖 `refreshIncremental` 头解析与 `[1]` 空结果 0 条。
+   - 全仓库回归（`protocol`/`protocol_replay`/`device`/`app`/`camera_platform` + `python3 -m unittest discover -s tools`），更新 `PROGRESS.md` 指标与流水后提交。
+2. **闭环 B2 ②③④（需要用户配合看相机 + 手机连相机热点）**：
+   - 让用户确认相机当前拍摄模式（建议手动切到 **视频/电影模式** 或正常拍摄档位，检查 `MENU → 网络 → 使用智能手机控制` 设置与屏幕是否有录像进行提示），再重跑录像键实验；若仍无效，试 `ControlCode.s1Button(0xD2C1)`/`s2Button(0xD2C2)` 对比按键控制是否整体失效，或试 `SDIO_ControlDevice` 值 `1`/`2` 语义是否反了（参考 `SDIO_ControlDevice.java`、`MovieRecMode.java`）。
+   - 卡内枚举：核对 `SDIO_SetContentsTransferMode` 的参数顺序/会话模式是否真为 `selectType=2` 且应使用 `contentsTransfer` 专用会话（`SessionMode.contentsTransfer`：`SDIO_OpenSession(1,0/1,1)`）；模式开启后尝试重开命令会话再 `GetStorageIDs`；必要时等 B3 抓官方 App 的「浏览卡内」流程对照 `ContentsTransferModeSetter.java`。
+   - 删除：拿到真实 object handle 后测 `DeleteObject`；不要再用 `0xFFFFFFFF` 探测。
+   - 若真机方向卡住，别阻塞：把实验结论以「待验证/未知」记入 `docs/A7C_CAPABILITY.md` §5 与 `PROGRESS.md` R2，转去 M2。
+3. **B3 三段抓包**（等用户按 `devdocs/capture-manual.md` 执行；笔记本热点中继），产出实测 fixture 入库。
+4. **M2 连接体验**（可完全离线开工）：网络底座（`requestNetwork`/`bindProcessToNetwork`）、权限流（Android 12+ `NEARBY_WIFI_DEVICES`/位置）、连接页发现/手动 IP/配对引导/重连，把 `Pairing` 接入正式流程。设计参考 `devdocs/IMPLEMENTATION_PLAN.md` M2 条目与 `app/lib/features/connect/connect_page.dart`。
+
+## 5. 环境与常用命令
+
+```bash
+export JAVA_HOME=$HOME/opt/jdk-17 ANDROID_HOME=$HOME/android-sdk ANDROID_SDK_ROOT=$HOME/android-sdk
+export PATH=$HOME/flutter/bin:$HOME/flutter/bin/cache/dart-sdk/bin:$JAVA_HOME/bin:$HOME/android-sdk/platform-tools:$PATH
+export NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1
+# 若需 Gradle 代理（本机环境变量里有代理端口）：GRADLE_OPTS="-Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=<port> -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=<port>"
+```
+
+- **Dart/Flutter 测试**：`cd packages/protocol && dart analyze && dart test`；`cd app && flutter analyze && flutter test`；Python：`python3 -m unittest discover -s tools`。
+- **APK 构建（本机 FUSE 限制，必须走 /tmp 副本）**：`rsync` 仓库到 `/tmp/50ni-build`（排除 `build/ .dart_tool/ .git/ .gradle`）→ `ln -s /media/edo/data/git/phonekit /tmp/phonekit` → 编译 `/tmp/nofutimes.so`（覆盖 `futimes/futimesat/futimens` 为 no-op）→ 在 `/tmp/50ni-build/app` 执行 `LD_PRELOAD=/tmp/nofutimes.so flutter build apk --debug` → `adb install -r build/app/outputs/flutter-apk/app-debug.apk`。**当前 `/tmp/50ni-build` 存在（约 1.1 GB），收尾可删**。
+- **真机日志**：`adb shell am force-stop dev.fiftyni.image; adb logcat -c; adb shell monkey -p dev.fiftyni.image -c android.intent.category.LAUNCHER 1; sleep 20; adb logcat -d -s flutter:I | grep "\[probe\]" > /tmp/diagN.log`。手机序列号已脱敏（当前 adb 在线）；连相机时手机 `192.168.0.7` → 相机 `192.168.122.1`。
+- 设备描述：`curl http://192.168.122.1:64321/DigitalImagingDesc.xml`（需手机在相机热点下，本机不可直达）。
+
+## 6. 参考与红线
+
+- 协议事实只读参考：`/home/edo/imedecode/decompiled/sources/com/sony/playmemories/mobile/ptpip/`（`base/packet/EnumOperationCode.java`、`EnumResponseCode.java`、`EnumEventCode.java`、`base/transaction/SDIO_ControlDevice.java`、`SDIO_SetContentsTransferMode.java`、`mtp/ContentsTransferModeSetter.java`、`ptpipremotecontrol/controller/shoot/mode/MovieRecMode.java` 等）与 `/home/edo/imedecode/docs/PTP_IP_PROTOCOL.md`。
+- **clean-room 红线**：反编译产物/源码片段不得进仓库或提交；只把「协议事实」写进 `docs/spec/`、`docs/A7C_CAPABILITY.md`。
+- 进度只写 `devdocs/PROGRESS.md`；文档维护约定见 `AGENTS.md`。
+- 不要提交 `captures/` 原始抓包、真实 GUID/序列号/LiveView URL 查询串（脱敏见 `tools/redact.py`）。

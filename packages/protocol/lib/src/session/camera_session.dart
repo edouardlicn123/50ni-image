@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import '../event/event_channel.dart';
 import '../packet/device_info.dart';
 import '../packet/frame.dart';
+import '../packet/object_info.dart';
 import '../packet/packets.dart';
 import '../sdio/property_codec.dart';
 import '../transaction/transaction_engine.dart';
@@ -305,6 +306,163 @@ class CameraSession {
       _log('SDIO_GetAllExtDevicePropInfo 失败（已忽略）：${e.message}');
     } on ProtocolFormatException catch (e) {
       _log('SDIO_GetAllExtDevicePropInfo 解析失败（已忽略）：${e.message}');
+    }
+  }
+
+  /// Sends one raw transaction on the command channel and returns the camera
+  /// response as-is, including non-OK response codes. Used for diagnostics,
+  /// capability probing and features not yet wrapped by typed helpers.
+  Future<TransactionResult> executeRaw({
+    required int opCode,
+    List<int> params = const <int>[],
+    Uint8List? dataOut,
+    bool idempotent = false,
+    String? label,
+    Duration? timeout,
+    void Function(int received, int? total)? onDataProgress,
+  }) {
+    if (_state != SessionState.ready) {
+      throw SessionException(
+        label ?? 'op=0x${opCode.toRadixString(16)}',
+        '会话尚未就绪（${_state.name}）',
+      );
+    }
+    final engine = _command;
+    if (engine == null) {
+      throw SessionException(
+        label ?? 'op=0x${opCode.toRadixString(16)}',
+        '会话未连接',
+      );
+    }
+    return engine.execute(
+      opCode: opCode,
+      params: params,
+      dataOut: dataOut,
+      idempotent: idempotent,
+      label: label,
+      timeout: timeout,
+      onDataProgress: onDataProgress,
+    );
+  }
+
+  /// `GetStorageIDs (0x1004)`: storage ids reported by the camera.
+  Future<List<int>> getStorageIds() async {
+    final result = await executeRaw(
+      opCode: OperationCode.getStorageIds,
+      idempotent: true,
+      label: 'GetStorageIDs(0x1004)',
+    );
+    _expectOk('GetStorageIDs', result);
+    return _decodeIdList(result.data, 'storage ids');
+  }
+
+  /// `GetObjectHandles (0x1007)`: object handles in [storageId].
+  ///
+  /// [format] 0 = all formats; [association] 0 = all objects.
+  Future<List<int>> getObjectHandles(
+    int storageId, {
+    int format = 0,
+    int association = 0,
+  }) async {
+    final result = await executeRaw(
+      opCode: OperationCode.getObjectHandles,
+      params: <int>[storageId, format, association],
+      idempotent: true,
+      label: 'GetObjectHandles(0x1007,$storageId,$format,$association)',
+    );
+    _expectOk('GetObjectHandles', result);
+    return _decodeIdList(result.data, 'object handles');
+  }
+
+  /// `GetObjectInfo (0x1008)`: metadata for one object handle.
+  Future<PtpObjectInfo> getObjectInfo(int handle) async {
+    final result = await executeRaw(
+      opCode: OperationCode.getObjectInfo,
+      params: <int>[handle],
+      idempotent: true,
+      label: 'GetObjectInfo(0x1008,$handle)',
+    );
+    _expectOk('GetObjectInfo', result);
+    try {
+      return PtpObjectInfo.decode(result.data);
+    } on ProtocolFormatException catch (e) {
+      throw SessionException('GetObjectInfo', '解析失败：${e.message}', cause: e);
+    }
+  }
+
+  /// `DeleteObject (0x100B)`: asks the camera to delete [handle].
+  ///
+  /// Returns the raw response so callers can distinguish `OK` from
+  /// `OperationNotSupported (0x2005)` / `InvalidObjectHandle (0x2009)` etc.
+  Future<TransactionResult> deleteObject(int handle) {
+    return executeRaw(
+      opCode: OperationCode.deleteObject,
+      params: <int>[handle],
+      label: 'DeleteObject(0x100B,$handle)',
+    );
+  }
+
+  /// `SDIO_ControlDevice (0x9207)`: presses/releases virtual camera buttons
+  /// (`ControlCode` + `ControlValue`, sent as a little-endian DataOut value).
+  Future<TransactionResult> controlDevice(
+    int controlCode,
+    int value, {
+    int width = 2,
+    String? label,
+  }) {
+    final Uint8List data;
+    if (width == 1) {
+      data = Uint8List.fromList(<int>[value & 0xFF]);
+    } else if (width == 2) {
+      data = (ByteData(2)..setUint16(0, value, Endian.little))
+          .buffer
+          .asUint8List();
+    } else if (width == 4) {
+      data = (ByteData(4)..setUint32(0, value, Endian.little))
+          .buffer
+          .asUint8List();
+    } else {
+      throw ArgumentError.value(width, 'width', 'must be 1, 2 or 4');
+    }
+    return executeRaw(
+      opCode: SdioOperationCode.sdioControlDevice,
+      params: <int>[controlCode],
+      dataOut: data,
+      label: label ??
+          'SDIO_ControlDevice(0x${controlCode.toRadixString(16)},$value)',
+    );
+  }
+
+  /// `SDIO_SetContentsTransferMode (0x9212)`: switches the MTP content
+  /// transfer mode on (`mode=1`) or off (`mode=0`).
+  Future<TransactionResult> setContentsTransferMode({
+    int mode = 1,
+    int selectType = 1,
+    int additionalInfo = 0,
+  }) {
+    return executeRaw(
+      opCode: SdioOperationCode.sdioSetContentsTransferMode,
+      params: <int>[selectType, mode, additionalInfo],
+      label: 'SDIO_SetContentsTransferMode($selectType,$mode,$additionalInfo)',
+    );
+  }
+
+  void _expectOk(String stage, TransactionResult result) {
+    if (!result.isOk) {
+      throw SessionException(
+        stage,
+        '${result.responseName}（0x${result.responseCode.toRadixString(16)}）',
+        code: result.responseCode,
+      );
+    }
+  }
+
+  List<int> _decodeIdList(Uint8List data, String what) {
+    if (data.isEmpty) return const <int>[];
+    try {
+      return ByteReader(data).u32Array(what);
+    } on ProtocolFormatException catch (e) {
+      throw SessionException(what, '解析失败：${e.message}', cause: e);
     }
   }
 

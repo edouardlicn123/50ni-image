@@ -10,14 +10,37 @@ abstract final class OperationCode {
   static const int getDeviceInfo = 0x1001;
   static const int openSession = 0x1002;
   static const int closeSession = 0x1003;
+  static const int getStorageIds = 0x1004;
+  static const int getObjectHandles = 0x1007;
+  static const int getObjectInfo = 0x1008;
+  static const int deleteObject = 0x100B;
+  static const int getPartialObject = 0x101B;
 }
 
-/// Sony SDIO operation codes used by the handshake.
+/// Sony SDIO operation codes used by the handshake and diagnostics.
 abstract final class SdioOperationCode {
   static const int sdioConnect = 0x9201;
   static const int sdioGetExtDeviceInfo = 0x9202;
+  static const int sdioSetExtDevicePropValue = 0x9205;
+  static const int sdioControlDevice = 0x9207;
   static const int sdioGetAllExtDevicePropInfo = 0x9209;
   static const int sdioOpenSession = 0x9210;
+  static const int sdioSetContentsTransferMode = 0x9212;
+}
+
+/// Slots under `SDIO_ControlDevice (0x9207)` (`EnumControlCode`).
+abstract final class ControlCode {
+  static const int s1Button = 0xD2C1;
+  static const int s2Button = 0xD2C2;
+  static const int requestOneShooting = 0xD2C7;
+  static const int movieRecButton = 0xD2C8;
+}
+
+/// Values sent in the DataOut payload of `SDIO_ControlDevice` (u16 LE for
+/// buttons): press = [buttonDown], release = [buttonUp].
+abstract final class ControlValue {
+  static const int buttonUp = 1;
+  static const int buttonDown = 2;
 }
 
 /// PTP/IP data phase info value carried by OperationRequest.
@@ -40,9 +63,16 @@ String responseCodeName(int code) => switch (code) {
       0x2005 => 'OperationNotSupported',
       0x2006 => 'ParameterNotSupported',
       0x2007 => 'IncompleteTransfer',
+      0x2008 => 'InvalidStorageID',
+      0x2009 => 'InvalidObjectHandle',
+      0x200A => 'DevicePropNotSupported',
       0x200F => 'AccessDenied',
+      0x2013 => 'StoreNotAvailable',
+      0x2017 => 'DeviceBusy(0x2017)',
       0x2019 => 'DeviceBusy',
+      0x201D => 'InvalidParameter',
       0x201F => 'TransactionCanceled',
+      0xA803 => 'Sony(A803, InvalidObjectPropValue)',
       0xA101 => 'Sony(A101)',
       0xA102 => 'Sony(A102, retryable)',
       0xA103 => 'Sony(A103)',

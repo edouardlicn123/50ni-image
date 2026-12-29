@@ -12,6 +12,7 @@
 | [design/01-fixture-format.md](design/01-fixture-format.md) | 回放 fixture 的 JSONL v1 格式（头记录/包记录/字段表/截断）与脱敏占位约定（D13） | 格式破坏性变更须升 `version` 并记决策 |
 | [design/02-replay-engine.md](design/02-replay-engine.md) | 回放引擎（`protocol_replay`）语义、`Transport` 接口、匹配规则、截断策略与用法（D14） | 回放语义变更须记决策 |
 | [capture-manual.md](capture-manual.md) | 抓包与实机验证操作手册（B6）：组网、三段抓包、脱敏转 fixture、4 项实机验证记录与回填 | 流程或工具变化时改 |
+| [HANDOFF.md](HANDOFF.md) | 交接文档：当前现场、真机实验记录、下一步建议、环境命令、红线 | 每次交接/会话收尾时重写 |
 | `design/` | 按里程碑沉淀的设计笔记（接口草案、状态机细节、实测记录） | 按需新建 |
 
 ## 规则

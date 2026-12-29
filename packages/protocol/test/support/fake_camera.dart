@@ -22,7 +22,15 @@ class FakeCamera {
     this.failProperties = false,
     this.busyRejections = 0,
     this.acceptedGuids,
-  });
+    List<int> storageIds = const <int>[],
+    Map<int, List<int>> objectHandlesByStorage = const <int, List<int>>{},
+    Map<int, Uint8List> objectInfos = const <int, Uint8List>{},
+  })  : storageIds = List<int>.of(storageIds),
+        objectHandlesByStorage = <int, List<int>>{
+          for (final entry in objectHandlesByStorage.entries)
+            entry.key: List<int>.of(entry.value),
+        },
+        objectInfos = Map<int, Uint8List>.of(objectInfos);
 
   final int? rejectInitReason;
   final bool silent;
@@ -59,6 +67,16 @@ class FakeCamera {
   /// When set, only GUIDs in this set receive `InitCommandAck`; others get
   /// `InitFail reason=0` (rejected initiator, mirrors firmware 2.02 pairing).
   final Set<String>? acceptedGuids;
+
+  /// Storage ids returned by `GetStorageIDs`.
+  final List<int> storageIds;
+
+  /// Object handles returned by `GetObjectHandles` keyed by storage id.
+  final Map<int, List<int>> objectHandlesByStorage;
+
+  /// Encoded `PtpObjectInfo` datasets returned by `GetObjectInfo` keyed by
+  /// object handle; unknown handles yield `InvalidObjectHandle (0x2009)`.
+  final Map<int, Uint8List> objectInfos;
 
   static final Uint8List syntheticExtDeviceInfo =
       Uint8List.fromList(List<int>.generate(16, (i) => i + 1));
@@ -139,6 +157,23 @@ class FakeCamera {
   int? _busyRemaining;
   final List<OperationRequest> requests = <OperationRequest>[];
   final List<String> initNames = <String>[];
+
+  /// DataOut payloads received per transaction id (e.g. `SDIO_ControlDevice`).
+  final Map<int, Uint8List> dataOutByTid = <int, Uint8List>{};
+
+  /// Decoded `SDIO_ControlDevice` calls in arrival order.
+  final List<ControlCall> controlCalls = <ControlCall>[];
+
+  /// `SDIO_SetContentsTransferMode` parameter triples in arrival order.
+  final List<List<int>> contentsTransferModes = <List<int>>[];
+
+  /// Object handles successfully deleted via `DeleteObject`.
+  final List<int> deletedHandles = <int>[];
+
+  final Map<int, BytesBuilder> _pendingDataOut = <int, BytesBuilder>{};
+  final Map<int, OperationRequest> _deferredDataOutRequests =
+      <int, OperationRequest>{};
+
   int eventTransportsOpened = 0;
   int? eventConnectionNumber;
   int commandProbeResponses = 0;
@@ -224,7 +259,24 @@ class FakeCamera {
           final req = OperationRequest.decode(frame.payload);
           operations.add(req.opCode);
           requests.add(req);
-          _respondToCommand(req);
+          if (req.dataPhase == DataPhase.dataOut) {
+            _deferredDataOutRequests[req.transactionId] = req;
+          } else {
+            _respondToCommand(req);
+          }
+        case PacketType.startData:
+          final start = StartDataPacket.decode(frame.payload);
+          _pendingDataOut[start.transactionId] = BytesBuilder(copy: false);
+        case PacketType.data:
+          final data = DataPacket.decode(frame.payload);
+          _pendingDataOut[data.transactionId]?.add(data.data);
+        case PacketType.endData:
+          final end = DataPacket.decode(frame.payload);
+          final buffer = _pendingDataOut.remove(end.transactionId);
+          buffer?.add(end.data);
+          dataOutByTid[end.transactionId] = buffer?.toBytes() ?? end.data;
+          final pending = _deferredDataOutRequests.remove(end.transactionId);
+          if (pending != null) _respondToCommand(pending);
         case PacketType.probeResponse:
           commandProbeResponses++;
       }
@@ -255,8 +307,21 @@ class FakeCamera {
         op == SdioOperationCode.sdioOpenSession ||
         op == SdioOperationCode.sdioConnect ||
         op == SdioOperationCode.sdioGetExtDeviceInfo ||
-        op == SdioOperationCode.sdioGetAllExtDevicePropInfo) {
+        op == SdioOperationCode.sdioGetAllExtDevicePropInfo ||
+        op == OperationCode.getStorageIds ||
+        op == OperationCode.getObjectHandles ||
+        op == SdioOperationCode.sdioControlDevice ||
+        op == SdioOperationCode.sdioSetContentsTransferMode) {
       code = ResponseCode.ok;
+    } else if (op == OperationCode.getObjectInfo) {
+      final handle = req.params.isEmpty ? 0 : req.params[0];
+      code = objectInfos.containsKey(handle) ? ResponseCode.ok : 0x2009;
+    } else if (op == OperationCode.deleteObject) {
+      final handle = req.params.isEmpty ? 0 : req.params[0];
+      final known = objectInfos.containsKey(handle) ||
+          objectHandlesByStorage.values
+              .any((handles) => handles.contains(handle));
+      code = known ? ResponseCode.ok : 0x2009;
     } else {
       code = 0x2005;
     }
@@ -290,6 +355,35 @@ class FakeCamera {
         _sendDataIn(req.transactionId, syntheticExtDeviceInfo);
       }
     }
+    if (op == OperationCode.getStorageIds && code == ResponseCode.ok) {
+      _sendDataIn(req.transactionId, _encodeU32List(storageIds));
+    }
+    if (op == OperationCode.getObjectHandles && code == ResponseCode.ok) {
+      final storageId = req.params.isEmpty ? 0 : req.params[0];
+      final handles = objectHandlesByStorage[storageId] ?? const <int>[];
+      _sendDataIn(req.transactionId, _encodeU32List(handles));
+    }
+    if (op == OperationCode.getObjectInfo && code == ResponseCode.ok) {
+      _sendDataIn(req.transactionId, objectInfos[req.params[0]]!);
+    }
+    if (op == OperationCode.deleteObject && code == ResponseCode.ok) {
+      final handle = req.params[0];
+      deletedHandles.add(handle);
+      objectInfos.remove(handle);
+      for (final handles in objectHandlesByStorage.values) {
+        handles.remove(handle);
+      }
+    }
+    if (op == SdioOperationCode.sdioControlDevice && code == ResponseCode.ok) {
+      controlCalls.add(ControlCall(
+        controlCode: req.params.isEmpty ? 0 : req.params[0],
+        data: dataOutByTid[req.transactionId] ?? Uint8List(0),
+      ));
+    }
+    if (op == SdioOperationCode.sdioSetContentsTransferMode &&
+        code == ResponseCode.ok) {
+      contentsTransferModes.add(List<int>.of(req.params));
+    }
     if (op == OperationCode.getDeviceInfo && code == ResponseCode.ok) {
       final bytes = deviceInfoBytes ?? syntheticDeviceInfo().encode();
       _sendDataIn(req.transactionId, bytes);
@@ -301,6 +395,14 @@ class FakeCamera {
       _sendDataIn(req.transactionId, Uint8List(8));
     }
     _pushResponse(req, code);
+  }
+
+  Uint8List _encodeU32List(List<int> values) {
+    final w = ByteWriter()..u32(values.length);
+    for (final value in values) {
+      w.u32(value);
+    }
+    return w.toBytes();
   }
 
   void _sendDataIn(int tid, Uint8List data) {
@@ -361,6 +463,21 @@ class FakeCamera {
 
   void _pushEvent(int type, Uint8List payload) {
     _event?.push(encodeFrame(type, payload));
+  }
+}
+
+/// One `SDIO_ControlDevice (0x9207)` request captured by [FakeCamera].
+class ControlCall {
+  const ControlCall({required this.controlCode, required this.data});
+
+  final int controlCode;
+  final Uint8List data;
+
+  /// Little-endian u16 DataOut value (button Up=1 / Down=2), when present.
+  int? get value {
+    if (data.isEmpty) return null;
+    if (data.length >= 2) return data[0] | (data[1] << 8);
+    return data[0];
   }
 }
 
