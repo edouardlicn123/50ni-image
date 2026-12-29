@@ -2,16 +2,16 @@
 
 > 状态：调研记录（2026-12-29）
 > 用途：满足 `AGENTS.md`「新增任何协议知识，必须能说出依据」的留痕。对外评估见 [`docs/REFERENCE_PROJECTS.md`](../../docs/REFERENCE_PROJECTS.md)；此处只记「哪条事实来自哪里、核实到什么程度、对本项目什么影响」。
-> 来源为公开 GitHub 仓库（SC/ACL/ALS 为 GPL-3.0；SSE 无源码、无许可证，仅公开文档），**只取协议事实、产品自述与思路，不拷代码/截图**；本地只读副本在 `/tmp/ref-projects/`（临时目录，不入库）。
+> 来源为公开 GitHub 仓库（SC/ACL/ALS 为 GPL-3.0；SSE 无源码、无许可证，仅公开文档），**只取协议事实、产品自述与思路，不拷代码/截图**；本地只读副本：`/media/edo/data/git/{SonyCompanion,a7c_custom_lut,a7c-lut-studio,sevensee}/`（`git clone --depth 1` 浅克隆，参考用，不入本仓库）；调研期间的临时副本仍在 `/tmp/ref-projects/`。
 
 ## 来源清单
 
-| 代号 | 仓库 | 本地副本（临时） | 主要文件 |
+| 代号 | 仓库 | 本地副本（浅克隆，参考） | 主要文件 |
 |---|---|---|---|
-| SC | Zephyr73/SonyCompanion | `/tmp/ref-projects/SonyCompanion/` | `docs/PROTOCOLS_AND_HARDWARE.md`、`docs/ARCHITECTURE.md`、`core/ptp/.../{PtpConstants,SonyRemoteTransferParser,PtpIpSession,PtpIpDiscovery,SonyLiveViewParser,SonyExtPropParser,MediaSessionActor,MediaDownloadRunner,MediaThumbnailCache,MediaStoreSaver}.kt`、`core/ble/.../SonyBleConstants.kt`、`app/.../SonyQrParser.kt`、`app/.../CameraConnectionController.kt`、`app/.../LiveViewController.kt` |
-| ACL | edwardvon/a7c_custom_lut | `/tmp/ref-projects/a7c_phonelink_{API,README}.md`、`a7c_PATCH_PATH.md`、`a7c_BT_TRIGGER_PLAN.md`、`a7c_README.md` | `src/mods/phonelink/IMPLEMENTATION.md`（经 WebFetch 全文）、`API.md`、`PATCH_PATH.md` 等 |
-| ALS | chanhf/a7c-lut-studio | `/tmp/ref-projects/a7c-lut-studio/` | `README.md`、`AI_DEPLOY.md`、`NOTICE.md`、`android-app/app/src/main/assets/www/dlna.js`、`camera_link.js`、`SonyBleWake.java` |
-| SSE | ProductivityToys/sevensee（SevenSee） | `/tmp/ref-projects/sevensee/` | `README.md`、`docs/INSTALL_GUIDE.md`（仓库仅此二文档 + 截图，无源码/无 LICENSE） |
+| SC | Zephyr73/SonyCompanion | `/media/edo/data/git/SonyCompanion/` | `docs/PROTOCOLS_AND_HARDWARE.md`、`docs/ARCHITECTURE.md`、`core/ptp/.../{PtpConstants,SonyRemoteTransferParser,PtpIpSession,PtpIpDiscovery,SonyLiveViewParser,SonyExtPropParser,MediaSessionActor,MediaDownloadRunner,MediaThumbnailCache,MediaStoreSaver}.kt`、`core/ble/.../SonyBleConstants.kt`、`app/.../SonyQrParser.kt`、`app/.../CameraConnectionController.kt`、`app/.../LiveViewController.kt` |
+| ACL | edwardvon/a7c_custom_lut | `/media/edo/data/git/a7c_custom_lut/`（重点 `src/mods/phonelink/`） | `src/mods/phonelink/IMPLEMENTATION.md`（经 WebFetch 全文）、`API.md`、`PATCH_PATH.md` 等 |
+| ALS | chanhf/a7c-lut-studio | `/media/edo/data/git/a7c-lut-studio/` | `README.md`、`AI_DEPLOY.md`、`NOTICE.md`、`android-app/app/src/main/assets/www/dlna.js`、`camera_link.js`、`SonyBleWake.java` |
+| SSE | ProductivityToys/sevensee（SevenSee） | `/media/edo/data/git/sevensee/` | `README.md`、`docs/INSTALL_GUIDE.md`（仓库仅此二文档 + 截图，无源码/无 LICENSE） |
 
 ## 作者与致敬（转记）
 
