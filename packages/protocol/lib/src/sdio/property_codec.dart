@@ -402,10 +402,23 @@ class DevicePropertyRecord {
 /// Codec for `SDIO_GetAllExtDevicePropInfo (0x9209)` datasets and
 /// `SDIO_SetExtDevicePropValue (0x9205)` values.
 abstract final class DevicePropertyCodec {
-  /// Decodes a full DataIn payload: zero or more concatenated records with no
-  /// overall count prefix.
+  /// Size of the dataset header: `u32 recordCount` + `u32 reserved`.
+  static const int headerSize = 8;
+
+  /// Decodes a full DataIn payload: an 8-byte header (`u32 recordCount`,
+  /// `u32 reserved/0`) followed by [recordCount] concatenated records.
+  ///
+  /// Observing ILCE-7C firmware 2.03: 3626B = header `97, 0` + 97 records.
   static List<DevicePropertyRecord> decode(Uint8List payload) {
+    if (payload.length < headerSize) {
+      throw ProtocolFormatException(
+        'property dataset shorter than header '
+        '(${payload.length}B, need ${headerSize}B)',
+      );
+    }
     final reader = ByteReader(payload);
+    final declaredCount = reader.u32('property count');
+    reader.u32('property header reserved');
     final records = <DevicePropertyRecord>[];
     while (reader.remaining > 0) {
       final recordStart = reader.offset;
@@ -418,13 +431,22 @@ abstract final class DevicePropertyCodec {
         );
       }
     }
+    if (records.length != declaredCount) {
+      throw ProtocolFormatException(
+        'property dataset declares $declaredCount records, '
+        'decoded ${records.length}',
+      );
+    }
     return List<DevicePropertyRecord>.unmodifiable(records);
   }
 
-  /// Encodes records back into a DataIn payload.
+  /// Encodes records into a DataIn payload (8-byte header + records).
   static Uint8List encode(Iterable<DevicePropertyRecord> records) {
-    final w = ByteWriter();
-    for (final record in records) {
+    final list = records.toList(growable: false);
+    final w = ByteWriter()
+      ..u32(list.length)
+      ..u32(0);
+    for (final record in list) {
       w.bytes(record.encode());
     }
     return w.toBytes();

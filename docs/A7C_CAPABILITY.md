@@ -51,6 +51,7 @@ C→H  0x920E / 0x9205 …             → 读属性
 
 **握手全序列（用户本机 2.03 实测，2026-12-29）**：`InitCommandRequest` → `InitCommandAck` → 事件通道 `InitEventRequest` → `InitEventAck` → `OpenSession(1)` → `SDIO_Connect(1,0,0)` → `SDIO_Connect(2,0,0)` → `SDIO_GetExtDeviceInfo(300)` → `SDIO_Connect(3,0,0)`，每个 SDIO 步骤响应均为 `0x2001 OK` 且带 DataIn（Connect 1/2/3 各 8 字节，`GetExtDeviceInfo` 260 字节）。**若跳过 `GetExtDeviceInfo(300)` 直接发 `SDIO_Connect(3,0,0)`，相机会返回 `0xA101`** —— 该私有码的语义即「连接阶段顺序不满足」。
 - 初始化后 `GetDeviceInfo (0x1001)` 实测 303 字节：`manufacturer=Sony Corporation`、`model=ILCE-7C`、`deviceVersion=2.03`、31 项操作、15 项事件、标准 `devicePropertiesSupported` 为 0（属性全部走 SDIO 扩展 `0x9209`）。
+- `SDIO_GetAllExtDevicePropInfo(0x9209, [0])` 实测 3626 字节：**8 字节头**（`u32 recordCount=97` + `u32 reserved=0`）+ **97 条**属性记录（不是参考枚举的 139 项）。其中 `GetSet=1` 48 项、启用且可写 31 项；`FormFlag` 只出现 `0/1/2`（None/Range/Enumeration）。16 个属性码不在参考表内（`0xD268`、`0xD269`、`0xD26B`–`0xD270`、`0xD279`–`0xD280`），客户端显示 `Unknown(0x....)`。关键实测值：LiveView Status=`1`、LiveView URL=`http://192.168.122.1:<port>/liveviewstream?...`、Movie Recording State=`0`（DispOnly）、Still Capture Mode=`1`、ISO=`16777215`（尚未设值/自动）、F-Number=`280`、Battery Level=`6`、Battery Remaining=`69`。真机 dump（LiveView URL 查询串脱敏）存 `packages/protocol/test/fixtures/a7c_2.03_properties.bin`。
 → **第三方 App 首次如何让 A7C 记住自己的 GUID，是 M0 第一件要验证的事**（见 §5）。
 
 ### 1.3 取景、取图
@@ -141,7 +142,7 @@ A7C 的 Wi-Fi 控制分两个互斥模式，加上 USB：
 ## 6. 只有一台 A7C 的风险与对策
 
 1. **无法做跨机型回归** → 所有能力必须由**探测**决定，而非写死：
-   - 启动时读 `GetDeviceInfo`（303 字节）+ `GetExtDeviceInfo`（260 字节），把 139 项属性里实际存在的作为能力位；
+   - 启动时读 `GetDeviceInfo`（303 字节）+ `GetExtDeviceInfo`（260 字节），把相机实际上报的属性（A7C 2.03 实测 97 项）作为能力位；
    - UI 由能力位驱动（不支持的功能灰掉并写明原因）。
 2. **A7C 的怪癖会被当成通用行为** → 所有 A7C 特有常量/时序集中到一个 `A7cProfile`（device profile），代码里其它地方只依赖接口。
 3. **开源后靠社区补机型** → 内置「导出诊断包」（设备描述 XML + 属性表 + 会话日志，脱敏后），读者可直接提交 issue。

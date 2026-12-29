@@ -6,7 +6,7 @@
 
 - **是什么**：开源 Android 相机客户端（Flutter UI + 纯 Dart 协议层），走 Wi-Fi **PTP/IP（TCP 15740）+ Sony SDIO 扩展**。
 - **V1 范围**：仅 **ILCE-7C（A7C）**；连接/配对 → LiveView → 拍照/录像 → 参数读写 → 卡内浏览与下载（JPEG/ARW/视频）。
-- **当前状态**：**M1 接近收尾**（M1-1～M1-6 全部实现：前四步本机 2.03 真机通过；M1-5 属性编解码/139 项表离线完成，真机属性表打印待验证；M1-6 GUID 持久化+配对引导完成，真机重启复用已验证；M0 余实机验证与抓包等用户），详见 `devdocs/PROGRESS.md`。
+- **当前状态**：**M1 完成**（M1-1～M1-6 全部实现并在本机 2.03 真机验证：持久 GUID 握手、`GetDeviceInfo`、`0x9209` 属性表 97 项打印、收到事件；`0x9209` 数据集含 8 字节头，真机 dump 已入库为 golden fixture；M0 余 B2 ②③④ 与 B3 抓包等用户；下一步 M2 连接体验），详见 `devdocs/PROGRESS.md`。
 - **许可证**：Apache-2.0（`LICENSE` + `NOTICE`，`NOTICE` 声明与 Sony 无关）。
 
 ## 1. 先读什么（按顺序，够用即止）

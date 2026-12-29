@@ -100,8 +100,12 @@ void main() {
       final propsStart = await _expectPacket(cmd, fixture, 31);
       final propsEnd = await _expectPacket(cmd, fixture, 32);
       final propsResponse = await _expectPacket(cmd, fixture, 33);
-      expect(_readU64(propsStart.payload, 4), 22);
-      expect(propsEnd.payload, hasLength(26));
+      expect(_readU64(propsStart.payload, 4), 30);
+      expect(propsEnd.payload, hasLength(34));
+      final propsData = propsEnd.payload.sublist(4);
+      expect(_readU32(propsData, 0), 2, reason: 'property count header');
+      expect(_readU32(propsData, 4), 0, reason: 'property reserved header');
+      expect(propsData.sublist(8, 10), <int>[0x21, 0xd2], reason: '0xD221');
       expect(_readU16(propsResponse.payload, 0), 0x2001);
 
       expect(camera.cursor, fixture.packets.length);

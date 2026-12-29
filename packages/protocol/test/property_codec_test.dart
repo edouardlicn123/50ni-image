@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:protocol/protocol.dart';
@@ -469,9 +470,11 @@ void main() {
           ),
         ];
 
-    test('round-trips concatenated records and empty payloads', () {
+    test('round-trips concatenated records with the 8-byte dataset header', () {
       final records = sampleRecords();
       final encoded = DevicePropertyCodec.encode(records);
+      // u32 recordCount + u32 reserved (0).
+      expect(encoded.sublist(0, 8), <int>[4, 0, 0, 0, 0, 0, 0, 0]);
       final decoded = DevicePropertyCodec.decode(encoded);
       expect(decoded, hasLength(4));
       expect(decoded.map((r) => r.code).toList(), <int>[
@@ -482,7 +485,78 @@ void main() {
       ]);
       expect(decoded[2].currentString, 'http://192.168.122.1/live');
       expect(DevicePropertyCodec.encode(decoded), encoded);
-      expect(DevicePropertyCodec.decode(Uint8List(0)), isEmpty);
+
+      final empty = DevicePropertyCodec.encode(const <DevicePropertyRecord>[]);
+      expect(empty, hasLength(DevicePropertyCodec.headerSize));
+      expect(DevicePropertyCodec.decode(empty), isEmpty);
+    });
+
+    test('rejects a payload shorter than the header', () {
+      expect(
+        () => DevicePropertyCodec.decode(Uint8List.fromList(<int>[1, 0, 0])),
+        throwsA(
+          isA<ProtocolFormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('shorter than header'),
+          ),
+        ),
+      );
+    });
+
+    test('rejects a record count that disagrees with the body', () {
+      final encoded = DevicePropertyCodec.encode(sampleRecords().take(1));
+      final lying = Uint8List.fromList(encoded)..[0] = 2;
+      expect(
+        () => DevicePropertyCodec.decode(lying),
+        throwsA(
+          isA<ProtocolFormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('declares 2 records, decoded 1'),
+          ),
+        ),
+      );
+    });
+
+    test('decodes the real ILCE-7C firmware 2.03 dump (97 records)', () {
+      final payload =
+          File('test/fixtures/a7c_2.03_properties.bin').readAsBytesSync();
+      expect(payload, hasLength(3626));
+      final records = DevicePropertyCodec.decode(payload);
+      expect(records, hasLength(97));
+      expect(records.map((r) => r.code).toSet(), hasLength(97));
+      expect(records.map((r) => r.formFlag).toSet(), <PropertyFormFlag>{
+        PropertyFormFlag.none,
+        PropertyFormFlag.range,
+        PropertyFormFlag.enumeration,
+      });
+
+      final set = DevicePropertySet(records);
+      expect(set.writableCount, 31); // GetSet+True (GetSet 48, enabled 49)
+      expect(set.intValue(DevicePropCode.liveViewStatus), 1);
+      expect(set[DevicePropCode.liveViewStatus]!.isWritable, isFalse);
+      expect(set.intValue(DevicePropCode.movieRecordingState), 0);
+      expect(set.intValue(DevicePropCode.contentsTransferEnableStatus), 0);
+      expect(set.intValue(DevicePropCode.isoSensitivity), 0xFFFFFF);
+      expect(set.intValue(DevicePropCode.fNumber), 280);
+      expect(set.intValue(DevicePropCode.stillCaptureMode), 1);
+      expect(
+        set.stringValue(DevicePropCode.liveViewUrl),
+        startsWith('http://192.168.122.1:60152/liveviewstream'),
+      );
+      final iso = set[DevicePropCode.isoSensitivity]!;
+      expect(iso.dataType, PropertyDataType.uint32);
+      expect(iso.form, isA<PropertyEnumeration>());
+      final isoEnum = iso.form! as PropertyEnumeration;
+      expect(isoEnum.setValues, hasLength(38));
+      expect(isoEnum.getSetValues, hasLength(38));
+      final exposureBias = set[DevicePropCode.exposureBiasCompensation]!;
+      expect(exposureBias.dataType, PropertyDataType.int16);
+      expect(
+          (exposureBias.form! as PropertyEnumeration).setValues, hasLength(31));
+
+      expect(DevicePropertyCodec.encode(records), payload);
     });
 
     test('reports the byte offset of a broken trailing record', () {

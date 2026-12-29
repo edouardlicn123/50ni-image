@@ -165,7 +165,7 @@ Idle → Discovering → Handshaking(InitCommandRequest/Ack)
 | M1-2 | 事务层：请求/响应/数据三阶段、tid、超时、重试、取消 | `transaction/TransactionEngine` |
 | M1-3 | 握手 + Probe 应答 + 事件通道 | `session/Handshake`、`event/EventChannel` |
 | M1-4 | 初始化状态机（SDIO 三步 + GetExtDeviceInfo） | `session/CameraSession` |
-| M1-5 | 属性数据集编解码 + 139 属性表 + 能力探测 | `sdio/PropertyCodec`、`packages/device` `A7cProfile` |
+| M1-5 | 属性数据集编解码（8B 头 + 记录）+ 属性表 + 能力探测 | `sdio/PropertyCodec`、`packages/device` `A7cProfile` |
 | M1-6 | 配对：GUID 生成/持久化 + 首次配对引导流程（依 M0-1 结论） | `session/guid_store.dart` + `session/pairing.dart`（`PairingIdentity`/`Pairing`/`PairingGuidance`）；App 侧 `services/guid_store.dart` + `camera_platform` SharedPreferences |
 
 **验收**：回放 fixture 上全流程通过；`dart test` 单测 ≥ 40 个；真机（Flutter debug 探测屏）能连上并打印设备信息 + 属性表 + 收到事件。

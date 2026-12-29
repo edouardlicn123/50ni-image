@@ -6,11 +6,11 @@
 | 项 | 值 |
 |---|---|
 | 截至日期 | 2026-12-29 |
-| 当前阶段 | **M1 接近收尾**：M1-1～M1-6 全部实现——前四步已在 2.03 真机通过；M1-5 属性编解码/139 项表/能力探测离线通过（真机属性表打印待验证）；M1-6 GUID 持久化 + 配对引导完成，真机验证重启复用；M0 余 B2 三项 + B3 抓包等用户 |
-| 当前里程碑 | M1 · 协议核心（进行中） |
-| 总体完成度 | 里程碑 0/8；M0 2/6 任务完成（M0-4、M0-6），M0-3 工具完成待实测 fixture；M1-1～M1-6 全部实现（M1-5 真机属性表打印待验证；M1-6 GUID 持久化已真机重启验证）；协议规格 `docs/spec/` 8 篇 + 抓包手册已就绪；Dart 5448 行（lib，测试另 3479）/ Kotlin 68 行；Dart 单测 105（protocol 84 / replay 9 / device 5 / app 5 / plugin 2）+ Python 23；fixture 1（合成）/ 实测 0 |
+| 当前阶段 | **M1 完成**：M1-1～M1-6 全部实现并在本机 2.03 真机验证通过（持久 GUID 握手 + `GetDeviceInfo` + `0x9209` 属性表 97 项逐条打印 + 收到 `0xC203` 事件）；`0x9209` 数据集实测补上 8 字节头并入库真机 dump fixture；M0 余 B2（②③④）与 B3 抓包等用户；可开始 M2 |
+| 当前里程碑 | M1 · 协议核心（**完成**）→ 下一步 M2 · Flutter 外壳与连接体验 |
+| 总体完成度 | 里程碑 1/8（M1 完成）；M0 2/6 任务完成（M0-4、M0-6），M0-3 工具完成待实测 fixture；M1-1～M1-6 全部完成并真机验证（M1-5 真机 97 项属性打印 + 真机 dump fixture）；协议规格 `docs/spec/` 8 篇 + 抓包手册已就绪；Dart 5468 行（lib，测试另 3557）/ Kotlin 68 行；Dart 单测 108（protocol 87 / replay 9 / device 5 / app 5 / plugin 2）+ Python 23；回放 fixture 1（合成）/ 实测 0（另有真机属性 dump golden 1：`a7c_2.03_properties.bin`） |
 | 仓库 | `/media/edo/data/git/50ni-image`（branch `main`，remote `origin` = `git@github.com:edouardlicn123/50ni-image.git`） |
-| 最近一次提交 | 本次 M1-6 GUID 持久化 + 配对引导（`PairingIdentity`/`Pairing`/`GuidStore`）与 App/插件接入；此前 `882a3d0` M1-5、`6933716` M1-3/M1-4、`f5b2aba` M1-2、`d77b384` M1-1 |
+| 最近一次提交 | 本次 M1 收尾：`0x9209` 数据集 8 字节头修正 + 真机 2.03 dump golden fixture + 文档回填；此前 `89c161e` M1-6、`882a3d0` M1-5、`6933716` M1-3/M1-4、`f5b2aba` M1-2、`d77b384` M1-1 |
 
 ---
 
@@ -19,7 +19,7 @@
 | 里程碑 | 内容 | 估算 | 状态 | 完成度 | 验收口径（摘要） | 证据 / 备注 |
 |---|---|---|---|---|---|---|
 | **M0** | 验证与回放底座 | 3 天 | **进行中**（部分阻塞：实机项等用户；离线部分已完成） | 2/6 任务完成（M0-4、M0-6）；M0-3 工具完成、实测 fixture 待 B3 | 4 项实机验证有结论；3 组抓包并转出 fixture；回放引擎重放一次完整握手（`dart test`）；LICENSE 就位 + Flutter 工程骨架 | M0-4 `9fbcf89`；M0-6 `e848d81` + `e098a1b`（debug APK 已装到 GIA-AN00 / Android 12 启动通过）；M0-3 `0ca8de7`；docs/spec + 抓包手册见本次提交；见 §2 |
-| M1 | 协议核心 | 5 天 | **进行中（实现已完成，待真机属性表验证）** | M1-1～M1-6 全部实现（M1-5 离线通过、真机属性表打印待验证；M1-6 GUID 持久化/配对引导完成，真机重启复用验证通过） | 回放全流程通过；单测 ≥ 40（已达 84）；真机探测屏连上并打印 139 项属性（待验证） | `packages/protocol`：`packet/*` 编解码、`SocketTransport`、`FrameChannel`、`TransactionEngine`、`EventChannel`/`Handshake`/`CameraSession`（事件泵、SDIO 初始化状态机、`DeviceInfo` 解码、属性表拉取 `0x9209` 与 `refreshProperties`）、`session/guid_store.dart`（`GuidStore`/`MemoryGuidStore`/hex 解析与掩码）、`session/pairing.dart`（`PairingIdentity`/`Pairing`/`PairingGuidance`/`PairingRequiredException`）；`sdio/property_codec.dart` + `model/device_property_code.dart`；`packages/device` 的 `A7cProfile`/`CameraCapabilities`；App `services/guid_store.dart` + `camera_platform` SharedPreferences；前四步真机 2.03 已通过；见 §7 2026-12-29 条 |
+| M1 | 协议核心 | 5 天 | **完成** | 6/6 任务完成（M1-1～M1-6 全部实现并真机验证） | 回放全流程通过；单测 ≥ 40（已达 87）；真机探测屏连上并打印设备信息 + 属性表（2.03 实测 97 项）+ 收到事件（已通过） | `packages/protocol`：`packet/*` 编解码、`SocketTransport`、`FrameChannel`、`TransactionEngine`、`EventChannel`/`Handshake`/`CameraSession`（事件泵、SDIO 初始化状态机、`DeviceInfo` 解码、属性表拉取 `0x9209` 与 `refreshProperties`）、`session/guid_store.dart`（`GuidStore`/`MemoryGuidStore`/hex 解析与掩码）、`session/pairing.dart`（`PairingIdentity`/`Pairing`/`PairingGuidance`/`PairingRequiredException`）；`sdio/property_codec.dart` + `model/device_property_code.dart`；`packages/device` 的 `A7cProfile`/`CameraCapabilities`；App `services/guid_store.dart` + `camera_platform` SharedPreferences；全部真机 2.03 通过；`0x9209` 实测 8B 头 + 97 条（`GetSet=1` 48、可写 31），真机 dump 脱敏为 `packages/protocol/test/fixtures/a7c_2.03_properties.bin`；见 §7 2026-12-29 M1 收尾条 |
 | M2 | Flutter 外壳与连接体验 | 4 天 | 未开始 | 0% | 自动发现并连上；断 Wi-Fi 重连成功；权限拒绝有可读提示 | 依赖 M1 |
 | M3 | 取景与状态 | 3 天 | 未开始 | 0% | 取景 ≥ 10fps；相机模式切换 UI 跟随；回前台不黑屏 | 依赖 M2 |
 | M4 | 拍摄与录像 | 5 天 | 未开始 | 0% | 真实拍照成功；录像 10s 起停事件一致；改 3 个参数相机确认 | 依赖 M3 |
@@ -61,7 +61,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | # | 事项 | 影响 | 状态 |
 |---|---|---|---|
 | B1 | 用户本机 A7C **固件版本**（`docs/A7C_CAPABILITY.md` §1 的 2.02 为第三方参考机版本） | 写入能力评估与诊断基线 | **已回复**：本机固件 **2.03**（2026-12-29 手机直连相机 AP，读 `192.168.122.1:64321/DigitalImagingDesc.xml`）；同次读到 `X_PTP_Versions=3.00`、`X_PTP_PairingNecessity=Unnecessary`（与参考机 2.02 的 `Necessary` 不同，已写入 `docs/A7C_CAPABILITY.md` 与 `docs/spec/01`、`02`） |
-| B2 | 4 项实机验证结论（见 `docs/A7C_CAPABILITY.md` §5） | R1/R2 走向：配对能否第三方完成、智能控制能否枚举卡内、删除是否可用 | **部分完成**：①配对入口已实测（2026-12-29，本机 2.03 + 本项目 App 随机 GUID：直接 `InitCommandAck`，无需官方 App 配对）；②卡内枚举、③删除、④录像键待做 |
+| B2 | 4 项实机验证结论（见 `docs/A7C_CAPABILITY.md` §5） | R1/R2 走向：配对能否第三方完成、智能控制能否枚举卡内、删除是否可用 | **部分完成**：①配对入口已实测（2026-12-29，本机 2.03 + 本项目 App 随机 GUID：直接 `InitCommandAck`，无需官方 App 配对）；②卡内枚举、③删除、④录像键待做（M1-5 真机属性表已另行验证通过） |
 | B3 | 3 组抓包（需笔记本共享热点 / 中继，约 30 分钟） | 协议细节从「静态推断」升级为「实测」；回放 fixture 的唯一来源 | **等用户执行** |
 | B4 | 构建环境：JDK 17（`~/opt/jdk-17`）、Android SDK（`~/android-sdk`）、Gradle 8.9 缓存、Flutter 3.27（`~/flutter`）都在本机，只是不在 PATH | 不阻碍；设置 `JAVA_HOME`/`ANDROID_HOME`/`PATH` 即可 | 已查清并打通：① 本机 fd 级时间戳调用（`futimes*`/`futimens`）被限制返回 EPERM，Gradle `Files.copy(COPY_ATTRIBUTES)` 会失败 → 用 `LD_PRELOAD` shim 覆盖 `futimes`/`futimesat`/`futimens` 为 no-op；② `/media` 为 FUSE（aapt2 写入受限）→ 在 `/tmp` 的仓库副本构建（`/tmp/50ni-build`，`phonekit` 软链为兄弟目录）；`adb` 在 `~/android-sdk/platform-tools/adb`，手机 GIA-AN00（Android 12 / SDK 31 / arm64）已安装并启动骨架 APK |
 | B5 | 包名 / `applicationId` 未定 | 建工程需先有占位值 | 暂用 **`dev.fiftyni.image`**（D12）；注意原建议 `dev.50ni.image` 不合法（Android `applicationId` 每一段必须以字母开头）。定稿待用户确认 |
@@ -92,6 +92,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | D17 | 2026-12-29 | **协议层分层落位**：`event/EventChannel`（事件通道连接、`InitEventRequest/Ack`、后台事件泵、Probe 自动应答、`CameraEvent` 编解码）→ `session/Handshake`（命令/事件双通道初始化，产出 `HandshakeResult`）→ `session/CameraSession`（状态机 `connecting/handshaking/initializing/ready/closing/closed/failed`、`SessionMode` 三路径、SDIO 三步 + `GetExtDeviceInfo`、可选非致命 `GetDeviceInfo`、`CloseSession`）；`HandshakeProbe` 仅作探测屏适配层 | `packages/protocol`；App 连接页无需改动即复用新会话层；事件 `0xC203` 在真机初始化期间即被 `EventChannel` 收到 |
 | D18 | 2026-12-29 | **属性模型（M1-5）**：`DevicePropCode` + `devicePropertyTable` 共 139 行（含 `0x0000` 占位，138 项具体属性）；`sdio/property_codec.dart` 统一编解码 `0x9209` 数据集与 `0x9205` 值（INT8..UINT32→`int`、INT64/128 与 UINT64/128→`BigInt`、STR→PTPString、数组→`List<Object>`；Range/Enumeration 按记录 `dataType` 宽度）；`DevicePropertySet` 按属性码缓存并支持增量合并；`CameraSession` 初始化默认拉 `0x9209 [0]`（失败/解析失败非致命并记日志），`refreshProperties({changesOnly})` 支持 `[1]`/`[0]` 刷新；`A7cProfile`/`CameraCapabilities` 从 `DeviceInfo` + 属性表推导能力，不硬编码。`FormFlag` 3/4/5/6/254/255 暂按仅标志字节保留，待实测校正 | `docs/spec/05` 已同步；真机属性条数与布局待用户用探测屏验证 |
 | D19 | 2026-12-29 | **GUID 持久化与配对引导（M1-6）**：`GuidStore` 抽象（纯 Dart 包零依赖）+ `MemoryGuidStore` + hex 解析/掩码（日志只打前 4…后 4 位）；`PairingIdentity` 首次 `resolve()` 生成并写入、损坏（非 16B）自动重建、`reset()` 仅用户主动重置；`Pairing` 用持久 GUID 走 `CameraSession`，`InitFail reason=1/2` 有限次重试，`reason=0` 或重试耗尽抛 `PairingRequiredException` + `PairingGuidance`（相机允许确认后用同一 GUID 重试，**不自动换 GUID**）；Android 由 `camera_platform` 插件读写 `SharedPreferences`（prefs `fifty_ni_image` / key `initiator_guid`），App `CameraPlatformGuidStore` 在通道缺失时降级为不持久化；连接页显示掩码 GUID 与配对引导卡片 | `packages/protocol/lib/src/session/{guid_store,pairing}.dart`；真机重启验证 GUID 复用 |
+| D20 | 2026-12-29 | **`0x9209` 数据集实测修正**：DataIn = 8 字节头（`u32 recordCount` + `u32 reserved`，2.03 实测为 0）+ `recordCount` 条记录；`DevicePropertyCodec.decode` 要求长度 ≥ 8 且解析记录数等于 `recordCount`，`encode` 写同样的头（外部报告「无总计数」与实测不符，以实测为准）。`[1]` 增量刷新是否带同头待实测，先按同格式解析。本机 2.03 `[0]` 实测 3626B / 97 条：参考表 139 行命中 81，表外 16 码（`0xD268/0xD269/0xD26B–0xD270/0xD279–0xD280`，暂显示 `Unknown(0x....)`）；`FormFlag` 仅见 0/1/2；能力门控以相机实际上报集合为准 | 真机日志「属性表：97 项（可写 31，DataIn 3626B）」+ golden fixture 单测；`docs/spec/05`、`docs/A7C_CAPABILITY.md`、`tools/synth_capture.py`、`synthetic_handshake.jsonl` 同步 |
 
 ---
 
@@ -113,12 +114,12 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 
 | 指标 | 当前 | M1 目标 | M5 目标 |
 |---|---|---|---|
-| 代码行数（Dart + Kotlin，不含生成） | Dart 5448（lib）+ 3479（test）+ Kotlin 68 | — | — |
-| 单测数 | Dart 105（protocol 84 / protocol_replay 9 / device 5 / app 5 / plugin 2）+ Python 23（`tools/`） | ≥ 40（Dart）+ tools 保持全绿 | — |
-| 回放 fixture 数 | 1（合成 `synthetic_handshake`）/ 实测 0（等 B3） | 3（实测）+ 合成 | — |
+| 代码行数（Dart + Kotlin，不含生成） | Dart 5468（lib）+ 3557（test）+ Kotlin 68 | — | — |
+| 单测数 | Dart 108（protocol 87 / protocol_replay 9 / device 5 / app 5 / plugin 2）+ Python 23（`tools/`） | ≥ 40（Dart）+ tools 保持全绿 | — |
+| 回放 fixture 数 | 1（合成 `synthetic_handshake`）/ 实测 0（等 B3）；另 golden：真机属性 dump `a7c_2.03_properties.bin` | 3（实测）+ 合成 | — |
 | 回放用例数 | 1 条完整握手回放（`replay_handshake_test.dart`，另含拆帧/乱序/错误 opCode/截断 4 条边界用例） | ≥ 1/opcode（用到的） | — |
 | 版本 tag | 无 | `v0.1.0` | `v0.4.0` |
-| 真机 smoke 通过项 | 2/8：①App ↔ 相机 2.03 握手全通（随机 GUID，免配对）；②GUID 持久化重启复用（`SharedPreferences` 写入 `initiator_guid`，重启日志「已保存，复用」且掩码一致） | — | — |
+| 真机 smoke 通过项 | 3/8：①App ↔ 相机 2.03 握手全通（持久 GUID，免配对）；②GUID 持久化重启复用；③探测屏真机会话全流程：`GetDeviceInfo` 解码 + `0x9209` 属性表 97 项逐条打印 + 初始化期间收到 `0xC203` 事件 | — | — |
 
 ---
 
@@ -253,6 +254,15 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 - **真机验证（GIA-AN00 Android 12，手机当前连 JH5、未连相机热点）**：重新构建安装 debug APK；`pm clear` 后首次启动界面日志「本机 GUID 9394…e776（首次生成并已保存）」，`run-as dev.fiftyni.image cat shared_prefs/fifty_ni_image.xml` 可见 `initiator_guid=9394fada13fb7be9d5683880d685e776`；`am force-stop` 后重启，logcat `[probe] 本机 GUID 9394…e776（已保存，复用）`，prefs 未变。未连相机，故「持久化 GUID 对相机完成握手」与 M1-5 真机属性表打印一起留待手机连回相机热点时验证。
 - 未完成：B2 ②卡内枚举 / ③删除 / ④录像键、B3 抓包（等用户）；M1 真机属性表验证（等用户把手机连回相机热点）。
 - **下一步**：用户手机连回相机热点后打开探测屏，验证同一持久 GUID 完成握手 + 属性表条数/逐条日志；之后 M2 连接体验（自动发现、`Pairing` 接入正式连接流程）。
+
+### 2026-12-29 · M1 收尾：真机 2.03 持久 GUID 握手 + 属性表实测（97 项，补 8 字节头），M1 完成
+- 真机（GIA-AN00 连回 `DIRECT-auE1:ILCE-7C`，`192.168.0.7` → 相机 `192.168.122.1`）：重启 App 探测屏，持久 GUID `9394…e776`（「已保存，复用」）直接 `InitCommandAck`（`ILCE-7C`），`OpenSession(1)` → `SDIO_Connect 1/2` → `SDIO_GetExtDeviceInfo(300)`（260B）→ `SDIO_Connect 3` → `GetDeviceInfo`（303B，Sony Corporation ILCE-7C 固件 2.03 操作 31 事件 15）全部 `0x2001`，事件通道收到 `0xC203 tid=0xFFFFFFFF params=[0]`。
+- 首次真机 `0x9209 [0]` 返回 3626B，旧解码报 `property record at byte 0: property 0x61 default value has data type Undefined`：抓取原始 payload 发现 **8 字节头**：`u32 recordCount=97` + `u32 reserved=0`，随后正好 97 条记录解析到末尾。→ `DevicePropertyCodec.decode` 校验头（<8B 报 `shorter than header`，条数不符报 `declares N records, decoded M`），`encode` 写头；`tools/synth_capture.py` 与重生成的 `synthetic_handshake.jsonl`、`replay_handshake_test.dart` 同步；`docs/spec/05` 更新（外部报告「无总计数」标注与实测不符）。
+- 真机属性集：97 项 = 参考表命中 81 + 表外 16（`0xD268/0xD269/0xD26B–0xD270/0xD279–0xD280`，显示 `Unknown(0x....)`）；`GetSet=1` 48 项、启用且可写 31 项；`FormFlag` 仅见 `0/1/2`（无 3–6/254/255，相关载荷仍待实测）；关键值：LiveView Status=1、LiveView URL=`http://192.168.122.1:60152/liveviewstream?...`、Movie Recording State=0(DispOnly)、Still Capture Mode=1、ISO=16777215、F-Number=280、Battery Level=6、Battery Remaining=69。脱敏（LiveView URL 查询串替换为等长 `x`）存入 `packages/protocol/test/fixtures/a7c_2.03_properties.bin` 作 golden。
+- 复测：重建 debug APK 安装，logcat `属性表：97 项（可写 31，DataIn 3626B）` + 97 行逐条 `0x.... 名称 = 值 [类型, GetSet, 启用, 约束]` + `握手完成`；无解析失败。
+- 测试：`protocol` 87 全绿（`property_codec_test.dart` 增 3：头过短、条数不符、真机 3626B/97 项 golden 含逐项断言与重编码字节一致）；`protocol_replay` 9（回放断言更新为头 `[2,0]` + 30B payload）；`device` 5；`flutter analyze`/`flutter test`（app 5、plugin 2）；`python3 -m unittest discover -s tools` 23。
+- 未完成：B2 ②卡内枚举 / ③删除 / ④录像键、B3 三组抓包（等用户）；`0x9209 [1]` 增量刷新实际报文（待相机推属性变化事件时验证）；表外 16 码的官方名称未找到（保留 `Unknown`）。
+- **下一步**：M2 连接体验（网络底座 `requestNetwork`/`bindProcessToNetwork` + 权限流 + 连接页发现/手动 IP/配对引导/重连）；B2 ②③④ 可复用探测屏/新调试入口在真机上做。
 
 ---
 

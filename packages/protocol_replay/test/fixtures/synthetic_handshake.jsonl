@@ -29,6 +29,6 @@
 {"kind":"packet","seq":28,"t":0.26,"conn":"cmd","dir":"s2c","type":7,"typeName":"OperationResponse","len":14,"payloadLen":6,"response":8193,"responseName":"OK","tid":7,"params":[],"hex":"012007000000"}
 {"kind":"packet","seq":29,"t":0.29,"conn":"event","dir":"s2c","type":8,"typeName":"Event","len":18,"payloadLen":10,"event":49667,"eventName":"SDIE_ObjectPropChanged","tid":0,"params":[1],"hex":"03c20000000001000000"}
 {"kind":"packet","seq":30,"t":0.3,"conn":"cmd","dir":"c2s","type":6,"typeName":"OperationRequest","len":22,"payloadLen":14,"phase":1,"op":37385,"opName":"SDIO_GetAllExtDevicePropInfo","tid":8,"params":[1],"hex":"0100000009920800000001000000"}
-{"kind":"packet","seq":31,"t":0.31,"conn":"cmd","dir":"s2c","type":9,"typeName":"StartData","len":20,"payloadLen":12,"tid":8,"total":22,"hex":"080000001600000000000000"}
-{"kind":"packet","seq":32,"t":0.315,"conn":"cmd","dir":"s2c","type":12,"typeName":"EndData","len":34,"payloadLen":26,"tid":8,"dataLen":22,"hex":"0800000021d204000101000001000095d2040001010000000000"}
+{"kind":"packet","seq":31,"t":0.31,"conn":"cmd","dir":"s2c","type":9,"typeName":"StartData","len":20,"payloadLen":12,"tid":8,"total":30,"hex":"080000001e00000000000000"}
+{"kind":"packet","seq":32,"t":0.315,"conn":"cmd","dir":"s2c","type":12,"typeName":"EndData","len":42,"payloadLen":34,"tid":8,"dataLen":30,"hex":"08000000020000000000000021d204000101000001000095d2040001010000000000"}
 {"kind":"packet","seq":33,"t":0.32,"conn":"cmd","dir":"s2c","type":7,"typeName":"OperationResponse","len":14,"payloadLen":6,"response":8193,"responseName":"OK","tid":8,"params":[],"hex":"012008000000"}

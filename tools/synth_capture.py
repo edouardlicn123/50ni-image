@@ -208,8 +208,13 @@ def build_ext_device_info() -> bytes:
 
 def build_property_dataset() -> bytes:
     """Two minimal SDIO_GetAllExtDevicePropInfo records (synthetic)."""
-    # u16 prop, u16 dataType(UINT16=4), u8 getSet, u8 isEnable, u16 default, u16 current, u8 formFlag
-    return struct.pack("<HHBBHHB", 0xD221, 4, 1, 1, 0, 1, 0) + struct.pack("<HHBBHHB", 0xD295, 4, 1, 1, 0, 0, 0)
+    # Dataset header: u32 recordCount + u32 reserved (0), observed on ILCE-7C 2.03.
+    # Record: u16 prop, u16 dataType(UINT16=4), u8 getSet, u8 isEnable,
+    #         u16 default, u16 current, u8 formFlag
+    records = struct.pack("<HHBBHHB", 0xD221, 4, 1, 1, 0, 1, 0) + struct.pack(
+        "<HHBBHHB", 0xD295, 4, 1, 1, 0, 0, 0
+    )
+    return struct.pack("<II", 2, 0) + records
 
 
 def build_handshake_capture() -> list[pcapio.Packet]:

@@ -7,7 +7,17 @@
 ## 1. 读取：`SDIO_GetAllExtDevicePropInfo (0x9209)`
 
 - 参数：`[0]` 全量读取；`[1]` 增量读取（`0xC203` 事件后刷新变更项，见 [06](06-events-and-controls.md)）。
-- DataIn 响应：**按顺序拼接的多条属性记录，无总计数**，每条记录结构如下（全 LE）：
+- DataIn 响应：**8 字节数据集头 + 按顺序拼接的若干条属性记录**（全 LE）：
+
+```
++0   u32   recordCount          记录条数
++4   u32   reserved             2.03 实测恒为 0
++8   ...   记录 1、记录 2 …
+```
+
+> 实测（ILCE-7C 固件 2.03，2026-12-29）：`[0]` 全量 DataIn 3626 字节 = 头 `[97, 0]` + 97 条记录，记录数必须与 `recordCount` 一致，解析完恰好耗尽。外部参考报告曾描述为「无总计数」，与 2.03 实测不符，以实测为准。`[1]` 增量刷新是否带同样的 8 字节头**待实测**（客户端先按同格式解析）。
+
+每条记录结构如下：
 
 ```
 +0   u16   EnumDevicePropCode
@@ -24,7 +34,7 @@
 ```
 
 - 解析时按 `EnumDataType` 决定每个值的字节宽度；`0xFFFF`（STR）读 PTPString；数组类型为 `u32` 元素个数 + 逐个元素值。
-- 当前实现按上述布局解析 FormFlag：`None` 无附加数据；`Range` 读 3 个同类型值（Min/Max/Step）；`Enumeration` 读两组 `u16` 计数 + 同类型值（可设值 / 可取值）。`DateTime`、`FixedLengthArray`、`RegularExpression`、`ByteArray`、`Undefined`、`LongString` 目前按「仅 FormFlag 字节、无附加载荷」保留，实际布局**待实测**确认。
+- 当前实现按上述布局解析 FormFlag：`None` 无附加数据；`Range` 读 3 个同类型值（Min/Max/Step）；`Enumeration` 读两组 `u16` 计数 + 同类型值（可设值 / 可取值）。`DateTime`、`FixedLengthArray`、`RegularExpression`、`ByteArray`、`Undefined`、`LongString` 目前按「仅 FormFlag 字节、无附加载荷」保留，实际布局**待实测**确认（2.03 全量 dump 只出现 `0/1/2`，其余未出现）。
 - 未知 `EnumFormFlag`、截断记录或非法枚举值按协议格式错误处理（**待实测**：若真机返回额外尾部字段，再按 fixture 补宽容解析）。
 - 客户端缓存为 `属性码 → 属性记录` 映射（`DevicePropertySet`）；收到事件后只刷新映射中变化的条目。
 
@@ -71,9 +81,9 @@
 | 254 | Undefined | 未定义 |
 | 255 | LongString | 长字符串 |
 
-## 4. 关键属性码（A7C 实测共 139 项）
+## 4. 关键属性码（参考表 139 行；本机 2.03 全量 dump 97 项）
 
-完整 139 项数值表见 `packages/protocol` 的 `devicePropertyTable`（含 `0x0000 Undefined` 占位，共 138 个具体属性；由 `DevicePropCode` 提供同码常量）。V1 高频使用项：
+完整 139 行参考表见 `packages/protocol` 的 `devicePropertyTable`（含 `0x0000 Undefined` 占位，共 138 个具体属性；由 `DevicePropCode` 提供同码常量；来源为官方枚举/参考机 2.02）。**本机 ILCE-7C 2.03 实测 `0x9209 [0]` 返回 97 项**：其中 81 项在参考表内，16 项在表外（`0xD268`、`0xD269`、`0xD26B`–`0xD270`、`0xD279`–`0xD280`，客户端回退显示 `Unknown(0x....)`）；`GetSet=1` 48 项，启用且可写 31 项；`0x0000` 未出现在真机 dump 中。能力判断以相机实际上报的属性集合为准，不要假设固定 139 项。V1 高频使用项：
 
 ### 4.1 拍摄与曝光
 
