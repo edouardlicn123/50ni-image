@@ -60,7 +60,7 @@ tools/               pcap2fixture.py、redact.py 等可复用脚本
 captures/            原始抓包（.gitignore，不入库）
 ```
 
-> 现状：`packages/*`、`camera_platform/`、`app/` 骨架已落地（M0-6，2026-12-28）；`tools/` 抓包工具链已落地（M0-3：`redact.py` / `pcap2fixture.py` / `pcapio.py` / `ptpip.py` / `synth_capture.py` / `test_tools.py`）；回放引擎已落地（M0-4：`protocol` 的 `Transport` 接口 + `protocol_replay` 的 `Fixture`/`ReplayCamera`/`ReplayTransport`，设计见 `devdocs/design/02-replay-engine.md`）；`captures/`、`docs/spec/` 待后续任务建立。
+> 现状：`packages/*`、`camera_platform/`、`app/` 骨架已落地（M0-6，2026-12-28）；`tools/` 抓包工具链已落地（M0-3：`redact.py` / `pcap2fixture.py` / `pcapio.py` / `ptpip.py` / `synth_capture.py` / `test_tools.py`）；回放引擎已落地（M0-4：`protocol` 的 `Transport` 接口 + `protocol_replay` 的 `Fixture`/`ReplayCamera`/`ReplayTransport`，设计见 `devdocs/design/02-replay-engine.md`）；`docs/spec/` 协议规格（7 篇，脱敏改写）与 `devdocs/capture-manual.md` 抓包手册已落地（2026-12-29）；`captures/` 由用户抓包时创建（gitignore）。
 
 ## 4. 文档职责与更新规则
 
@@ -91,7 +91,7 @@ captures/            原始抓包（.gitignore，不入库）
 - 构建/测试命令（各目录下执行）：
   - `packages/*`：`dart pub get` → `dart analyze` → `dart test`
   - `camera_platform`、`app`：`flutter pub get` → `flutter analyze` → `flutter test`
-  - `app` 打包：`flutter build apk --debug`
+  - `app` 打包：`flutter build apk --debug`（`/media` 为 FUSE 且本机 Java 的 fd 时间戳调用受限时，构建目录放本地磁盘并用 `LD_PRELOAD` shim 绕过，见 `devdocs/PROGRESS.md` §7 / B4）
   - `tools/`：`python3 -m unittest discover -s tools`（离线；三个脚本均带 `--help`）
   - CI 只跑离线测试，**禁止在 CI 里连真机**。
 

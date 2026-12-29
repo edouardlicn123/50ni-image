@@ -345,7 +345,7 @@ Idle → Discovering → Handshaking(InitCommandRequest/Ack)
 | 路线选择 / 为什么 PTP/IP | `OPEN_SOURCE_APP_PLAN.md` §0 | `docs/OPEN_SOURCE_APP_PLAN.md` |
 | A7C 能力边界 / 实测数字 | `A7C_CAPABILITY.md` | `docs/A7C_CAPABILITY.md` |
 | UI 栈与协议层语言（方案 B） | `design/00-ui-stack-decision.md` | `devdocs/design/00-ui-stack-decision.md` |
-| 握手、操作码、属性、事件、控制码 | `PTP_IP_PROTOCOL.md` §2–§9 | 外部参考 `/home/edo/imedecode/docs/`（待脱敏改写进 `docs/spec/`） |
+| 握手、操作码、属性、事件、控制码 | `docs/spec/01`–`07`（脱敏改写自 `PTP_IP_PROTOCOL.md` §2–§9） | `docs/spec/`（外部原始参考仍在 `/home/edo/imedecode/docs/`，只读） |
 | 枚举数值（1139 项） | `ptpip_enums.json` | 外部参考 `/home/edo/imedecode/` |
 | 状态机 / 线程模型 / 数据流 | `CODE_DESIGN.md` §4、§9、§12 | 外部参考 `/home/edo/imedecode/docs/` |
 | 代码规模参考（不需要那么大） | `CODE_MAP.md` | 外部参考 `/home/edo/imedecode/docs/` |

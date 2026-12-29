@@ -7,7 +7,7 @@ App for some of the sony camera's photos transfer.
 V1 唯一目标机型：**ILCE-7C（A7C）**；后续机型靠能力探测与 `DeviceProfile` 扩展。
 
 - 许可证：[Apache-2.0](LICENSE)（见 [NOTICE](NOTICE)，声明与 Sony 无关）
-- 状态：**M0 进行中（部分阻塞：实机项等用户）**；Flutter 工程骨架（`app/`、`packages/*`、`camera_platform/`）、抓包工具链（`tools/`）与回放引擎（`packages/protocol_replay`，合成 fixture 握手回放已通过）已落地 → 见 [devdocs/PROGRESS.md](devdocs/PROGRESS.md)
+- 状态：**M0 进行中（部分阻塞：实机项等用户）**；Flutter 工程骨架（`app/`、`packages/*`、`camera_platform/`）、抓包工具链（`tools/`）、回放引擎（`packages/protocol_replay`，合成 fixture 握手回放已通过）与对外协议规格（`docs/spec/`）已落地 → 见 [devdocs/PROGRESS.md](devdocs/PROGRESS.md)
 - 技术栈：Flutter 3.x（Dart 3.6）· 纯 Dart 协议层（零第三方依赖）· `camera_platform` 薄 Kotlin 插件（系统胶水）· UI 基座复用 `phonekit`
 - 上游分析参考（只读外部目录，不进本仓库）：`/home/edo/imedecode/`（IEM 7.8.6 逆向分析）
 - UI 共享库：`/media/edo/data/git/phonekit`（本地 Flutter package）
@@ -24,6 +24,8 @@ V1 唯一目标机型：**ILCE-7C（A7C）**；后续机型靠能力探测与 `D
 | [devdocs/design/02-replay-engine.md](devdocs/design/02-replay-engine.md) | 回放引擎（`protocol_replay`）语义、`Transport` 接口与匹配规则 |
 | [docs/OPEN_SOURCE_APP_PLAN.md](docs/OPEN_SOURCE_APP_PLAN.md) | 立项准备清单：路线选择（PTP/IP vs WebAPI vs CrSDK）、准备项、拍板记录 |
 | [docs/A7C_CAPABILITY.md](docs/A7C_CAPABILITY.md) | A7C 单机能力边界：能做什么、三模式互斥、M0 实机验证清单 |
+| [docs/spec/README.md](docs/spec/README.md) | 协议规格（脱敏改写）：分包/发现、握手、事务、操作码、属性、事件与控制码、LiveView 与媒体 |
+| [devdocs/capture-manual.md](devdocs/capture-manual.md) | 抓包与实机验证操作手册（B6）：组网、三段抓包、脱敏转 fixture、4 项验证记录 |
 | [docs/README.md](docs/README.md) / [devdocs/README.md](devdocs/README.md) | 两个文档目录的定位与索引 |
 
 ## 仓库结构（现状 → 目标）
@@ -32,8 +34,8 @@ V1 唯一目标机型：**ILCE-7C（A7C）**；后续机型靠能力探测与 `D
 50ni-image/
 ├── AGENTS.md         # 协作/AI 工作指引与红线
 ├── README.md
-├── docs/             # 对外文档：决策、能力评估、脱敏协议规格（spec/ 待补）
-├── devdocs/          # 开发内部文档：实施计划、进度、design/ 决策与设计笔记
+├── docs/             # 对外文档：决策、能力评估、脱敏协议规格（spec/）
+├── devdocs/          # 开发内部文档：实施计划、进度、设计笔记、抓包手册
 ├── packages/         # 纯 Dart：protocol（零第三方依赖）/ protocol_replay / device
 ├── camera_platform/  # 本地 Flutter 插件（Kotlin）：网络绑定、前台 Service、MediaStore、USB MTP
 ├── app/              # Flutter App：data / features / theme
