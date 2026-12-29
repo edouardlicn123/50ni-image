@@ -9,6 +9,9 @@
 library;
 
 export 'src/event/event_channel.dart';
+export 'src/liveview/camera_status.dart';
+export 'src/liveview/live_view.dart';
+export 'src/liveview/live_view_poller.dart';
 export 'src/model/device_property_code.dart';
 export 'src/packet/device_info.dart';
 export 'src/packet/frame.dart';

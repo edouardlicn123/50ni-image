@@ -25,12 +25,14 @@ class FakeCamera {
     List<int> storageIds = const <int>[],
     Map<int, List<int>> objectHandlesByStorage = const <int, List<int>>{},
     Map<int, Uint8List> objectInfos = const <int, Uint8List>{},
+    Map<int, Uint8List> objectPayloads = const <int, Uint8List>{},
   })  : storageIds = List<int>.of(storageIds),
         objectHandlesByStorage = <int, List<int>>{
           for (final entry in objectHandlesByStorage.entries)
             entry.key: List<int>.of(entry.value),
         },
-        objectInfos = Map<int, Uint8List>.of(objectInfos);
+        objectInfos = Map<int, Uint8List>.of(objectInfos),
+        objectPayloads = Map<int, Uint8List>.of(objectPayloads);
 
   final int? rejectInitReason;
   final bool silent;
@@ -77,6 +79,10 @@ class FakeCamera {
   /// Encoded `PtpObjectInfo` datasets returned by `GetObjectInfo` keyed by
   /// object handle; unknown handles yield `InvalidObjectHandle (0x2009)`.
   final Map<int, Uint8List> objectInfos;
+
+  /// Raw `GetObject (0x1009)` payloads keyed by object handle (e.g. LiveView
+  /// frames at `0xFFFFC002`); unknown handles yield `InvalidObjectHandle`.
+  final Map<int, Uint8List> objectPayloads;
 
   static final Uint8List syntheticExtDeviceInfo =
       Uint8List.fromList(List<int>.generate(16, (i) => i + 1));
@@ -316,6 +322,9 @@ class FakeCamera {
     } else if (op == OperationCode.getObjectInfo) {
       final handle = req.params.isEmpty ? 0 : req.params[0];
       code = objectInfos.containsKey(handle) ? ResponseCode.ok : 0x2009;
+    } else if (op == OperationCode.getObject) {
+      final handle = req.params.isEmpty ? 0 : req.params[0];
+      code = objectPayloads.containsKey(handle) ? ResponseCode.ok : 0x2009;
     } else if (op == OperationCode.deleteObject) {
       final handle = req.params.isEmpty ? 0 : req.params[0];
       final known = objectInfos.containsKey(handle) ||
@@ -365,6 +374,9 @@ class FakeCamera {
     }
     if (op == OperationCode.getObjectInfo && code == ResponseCode.ok) {
       _sendDataIn(req.transactionId, objectInfos[req.params[0]]!);
+    }
+    if (op == OperationCode.getObject && code == ResponseCode.ok) {
+      _sendDataIn(req.transactionId, objectPayloads[req.params[0]]!);
     }
     if (op == OperationCode.deleteObject && code == ResponseCode.ok) {
       final handle = req.params[0];

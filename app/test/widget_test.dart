@@ -55,6 +55,7 @@ void main() {
 
     expect(controller.phase, ConnectionPhase.connected);
     expect(find.text('握手成功'), findsOneWidget);
+    expect(find.text('进入取景'), findsOneWidget);
   });
 }
 

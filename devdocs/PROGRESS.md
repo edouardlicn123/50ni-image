@@ -6,11 +6,11 @@
 | 项 | 值 |
 |---|---|
 | 截至日期 | 2026-12-29 |
-| 当前阶段 | **M1 完成**：M1-1～M1-6 全部实现并在本机 2.03 真机验证通过（持久 GUID 握手 + `GetDeviceInfo` + `0x9209` 属性表 96–97 项逐条打印 + 收到 `0xC203` 事件）；`0x9209` 数据集实测补上 8 字节头并入库真机 dump fixture；M0 余 B2（②③④）与 B3 抓包等用户。真机诊断实验代码已清理并补测提交（`PtpObjectInfo`、存储枚举/对象信息/删除/按键控制/内容传输模式会话 API + `CameraDiagnostics`，默认不启用；B2 ②③④ 结论仍未闭环，见 §7 2026-12-29 清理条）。外部参考项目调研与浅克隆代码地图完成（SonyCompanion / a7c_custom_lut / a7c-lut-studio / sevensee，评估见 `docs/REFERENCE_PROJECTS.md`、代码地图见 `devdocs/design/04-reference-code-map.md`，决策 D22/D23/D25）；**M2 连接体验已实现（M2-1～M2-5）**：`camera_platform` 网络绑定/权限/MulticastLock/事件流、Dart 发现服务与连接控制器、连接页，全仓库离线回归全绿 + debug APK 构建通过；**真机验收 1/3 通过**（自动发现并握手成功，5GHz 热点 5825MHz 实测确认；断 Wi‑Fi 重连、权限拒绝降级待用户），启动闪退已修复（`b6d8ba8`） |
-| 当前里程碑 | M1 · 协议核心（**完成**）→ M2 · Flutter 外壳与连接体验（**实现完成，真机验收 1/3**）→ 下一步 M3 · 取景与状态 |
-| 总体完成度 | 里程碑 1/8（M1 完成）；M0 2/6 任务完成（M0-4、M0-6），M0-3 工具完成待实测 fixture；M1-1～M1-6 全部完成并真机验证（M1-5 真机 96–97 项属性打印 + 真机 dump fixture）；协议规格 `docs/spec/` 8 篇 + 抓包手册 + 参考项目评估 1 篇 + 外参笔记 1 篇 + 参考代码地图 1 篇已就绪；Dart 6323+ 行（lib，测试另 4246+）/ Kotlin 63+ 行；Dart 单测 145（protocol 104 / replay 9 / device 5 / app 15 / plugin 7）+ Python 23；回放 fixture 1（合成）/ 实测 0（另有真机属性 dump golden 1：`a7c_2.03_properties.bin`） |
+| 当前阶段 | **M1 完成**：M1-1～M1-6 全部实现并在本机 2.03 真机验证通过（持久 GUID 握手 + `GetDeviceInfo` + `0x9209` 属性表 96–97 项逐条打印 + 收到 `0xC203` 事件）；`0x9209` 数据集实测补上 8 字节头并入库真机 dump fixture；M0 余 B2（②③④）与 B3 抓包等用户。真机诊断实验代码已清理并补测提交（`PtpObjectInfo`、存储枚举/对象信息/删除/按键控制/内容传输模式会话 API + `CameraDiagnostics`，默认不启用；B2 ②③④ 结论仍未闭环，见 §7 2026-12-29 清理条）。外部参考项目调研与浅克隆代码地图完成（SonyCompanion / a7c_custom_lut / a7c-lut-studio / sevensee，评估见 `docs/REFERENCE_PROJECTS.md`、代码地图见 `devdocs/design/04-reference-code-map.md`，决策 D22/D23/D25）；**M2 连接体验已实现（M2-1～M2-5）**：`camera_platform` 网络绑定/权限/MulticastLock/事件流、Dart 发现服务与连接控制器、连接页，全仓库离线回归全绿 + debug APK 构建通过；**真机验收 1/3 通过**（自动发现并握手成功，5GHz 热点 5825MHz 实测确认；断 Wi‑Fi 重连、权限拒绝降级待用户），启动闪退已修复（`b6d8ba8`）；**M3 取景与状态已实现（M3-1～M3-3，离线全绿，真机待验收）**：协议层 LiveView 三档 JPEG 解析 + 33ms 轮询器（帧队列 1）+ `CameraStatus`，App 取景页/状态栏/生命周期 pause-resume/连接页「进入取景」入口，决策 D26 |
+| 当前里程碑 | M1 · 协议核心（**完成**）→ M2 · Flutter 外壳与连接体验（**实现完成，真机验收 1/3**）→ M3 · 取景与状态（**实现完成，真机待验收**）→ 下一步 M4 · 拍摄与录像 |
+| 总体完成度 | 里程碑 1/8（M1 完成）；M0 2/6 任务完成（M0-4、M0-6），M0-3 工具完成待实测 fixture；M1-1～M1-6 全部完成并真机验证（M1-5 真机 96–97 项属性打印 + 真机 dump fixture）；M2-1～M2-5、M3-1～M3-3 实现完成（真机待验收）；协议规格 `docs/spec/` 8 篇 + 抓包手册 + 参考项目评估 1 篇 + 外参笔记 1 篇 + 参考代码地图 1 篇已就绪；Dart 约 7900 行（lib，测试另约 5200 行）/ Kotlin 约 460 行；Dart 单测 159（protocol 117 / replay 9 / device 5 / app 22 / plugin 6）+ Python 23；回放 fixture 1（合成）/ 实测 0（另有真机属性 dump golden 1：`a7c_2.03_properties.bin`） |
 | 仓库 | `/media/edo/data/git/50ni-image`（branch `main`，remote `origin` = `git@github.com:edouardlicn123/50ni-image.git`） |
-| 最近一次提交 | 本次：浅克隆参考项目代码地图与真机 5GHz / 属性项数回填（文档，见 §7 最新条）；此前 `b6d8ba8` 修复 M2 真机启动闪退（`NetworkCallback` 线程切主线程）、`3dcd0d0` M2 进度文档、`0262f3f` app 连接体验、`37fbf3c` camera_platform 网络底座（决策 D24） |
+| 最近一次提交 | 本次：M3 取景与状态实现（协议层 LiveView 解析/轮询/状态 + App 取景页，离线全绿，真机待验收，见 §7 最新条）；此前 `bc959e5` 浅克隆参考项目代码地图与真机 5GHz / 属性项数回填，此前 `b6d8ba8` 修复 M2 真机启动闪退（`NetworkCallback` 线程切主线程）、`3dcd0d0` M2 进度文档、`0262f3f` app 连接体验、`37fbf3c` camera_platform 网络底座（决策 D24） |
 
 ---
 
@@ -21,7 +21,7 @@
 | **M0** | 验证与回放底座 | 3 天 | **进行中**（部分阻塞：实机项等用户；离线部分已完成） | 2/6 任务完成（M0-4、M0-6）；M0-3 工具完成、实测 fixture 待 B3 | 4 项实机验证有结论；3 组抓包并转出 fixture；回放引擎重放一次完整握手（`dart test`）；LICENSE 就位 + Flutter 工程骨架 | M0-4 `9fbcf89`；M0-6 `e848d81` + `e098a1b`（debug APK 已装到 GIA-AN00 / Android 12 启动通过）；M0-3 `0ca8de7`；docs/spec + 抓包手册见本次提交；见 §2 |
 | M1 | 协议核心 | 5 天 | **完成** | 6/6 任务完成（M1-1～M1-6 全部实现并真机验证） | 回放全流程通过；单测 ≥ 40（已达 87）；真机探测屏连上并打印设备信息 + 属性表（2.03 实测 97 项）+ 收到事件（已通过） | `packages/protocol`：`packet/*` 编解码、`SocketTransport`、`FrameChannel`、`TransactionEngine`、`EventChannel`/`Handshake`/`CameraSession`（事件泵、SDIO 初始化状态机、`DeviceInfo` 解码、属性表拉取 `0x9209` 与 `refreshProperties`）、`session/guid_store.dart`（`GuidStore`/`MemoryGuidStore`/hex 解析与掩码）、`session/pairing.dart`（`PairingIdentity`/`Pairing`/`PairingGuidance`/`PairingRequiredException`）；`sdio/property_codec.dart` + `model/device_property_code.dart`；`packages/device` 的 `A7cProfile`/`CameraCapabilities`；App `services/guid_store.dart` + `camera_platform` SharedPreferences；全部真机 2.03 通过；`0x9209` 实测 8B 头 + 97 条（`GetSet=1` 48、可写 31），真机 dump 脱敏为 `packages/protocol/test/fixtures/a7c_2.03_properties.bin`；见 §7 2026-12-29 M1 收尾条 |
 | M2 | Flutter 外壳与连接体验 | 4 天 | **待验收**（实现完成，真机 1/3 通过） | 5/5 任务实现（M2-1～M2-5），1/3 真机验收项 | 自动发现并连上；断 Wi-Fi 重连成功；权限拒绝有可读提示 | 依赖 M1；离线全绿（Dart 145 + Python 23）+ debug APK 构建通过；① 自动发现并握手成功已实测（App 显示「握手成功 · 当前阶段：connected」，原厂 P2P 热点 5GHz/5825MHz）；② 断 Wi‑Fi 重连、③ 权限拒绝降级待用户按 `HANDOFF.md` 验收（Android 12/SDK31 下 `NEARBY_WIFI_DEVICES` 不适用） |
-| M3 | 取景与状态 | 3 天 | 未开始 | 0% | 取景 ≥ 10fps；相机模式切换 UI 跟随；回前台不黑屏 | 依赖 M2 |
+| M3 | 取景与状态 | 3 天 | **待验收**（实现完成，离线全绿） | 3/3 任务实现（M3-1～M3-3） | 取景 ≥ 10fps；相机模式切换 UI 跟随；回前台不黑屏 | 依赖 M2；`packages/protocol`：`liveview/live_view.dart`（三档 JPEG 解析 + 零拷贝视图）、`liveview/live_view_poller.dart`（33ms 节流、队列长度 1 合并、连续错误预算、可取消延时 Timer 防暂停残留）、`liveview/camera_status.dart`（8 项状态标签 + 曝光/快门格式化）、`CameraSession.getObject(0x1009)`、`OperationCode.getObject`；`app`：`data/live_view_controller.dart`（持久会话 `LiveSession`、`0xC203`/`0x4006` 合并刷新、pause/resume/close/reconnect）、`features/liveview/live_view_page.dart`（黑底取景 + 状态栏 8 chip + 生命周期）、连接页「进入取景」入口、l10n 6 条；测试：protocol +13（`live_view_test.dart` 12 + 轮询器并发回归 1，共 117）、app +7（`live_view_test.dart` 5 controller + 2 widget，共 22）+ widget_test 断言「进入取景」；**真机 ≥10fps 与模式切换待用户验收** |
 | M4 | 拍摄与录像 | 5 天 | 未开始 | 0% | 真实拍照成功；录像 10s 起停事件一致；改 3 个参数相机确认 | 依赖 M3 |
 | M5 | 卡内浏览与下载（智能控制） | 5 天 | 未开始 | 0% | 浏览 100+ 项不崩；下 JPEG+视频成功；杀进程可续传 | 依赖 M4；结论受 M0-1 影响 |
 | M6 | 全量存取：PC Remote 与 USB | 4 天 | 未开始 | 0% | PC Remote 下到 ARW；USB MTP 读旧 ARW；删除结论落地 | 依赖 M5；结论受 M0-1 影响 |
@@ -98,6 +98,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | D23 | 2026-12-29 | **补入 `ProductivityToys/sevensee`（SevenSee）为同赛道产品参考**：仓库仅 README + 安装指南（无源码、无 LICENSE，闭源），机内服务 + 配套 App 路线（固件 2.00）**不采用**；仅记录产品/交互思路（配对三入口、脱敏诊断反馈、安装器回滚/旁路）与 5 GHz 速度自述（~4.8 MB/s，属相机接入外部 5 GHz AP 且依赖机内服务，**不等于原厂 P2P 热点支持 5 GHz**，5 GHz 待核实项保留）；README 致谢转记作者 Productivity Toys 与 @SummerMrX（夏天） | `docs/REFERENCE_PROJECTS.md` §0/§4/§5/§6/§7、`devdocs/design/03-external-reference-notes.md`、`docs/A7C_CAPABILITY.md`、`README.md` |
 | D24 | 2026-12-29 | **M2 连接体验实现（离线可测，真机待验收）**：`camera_platform` 加 `bindCurrentWifiNetwork`/`requestCameraNetwork`（`WifiNetworkSpecifier`，去 INTERNET capability）/MulticastLock/`NetworkCallback` 事件流与 Android 13+ `NEARBY_WIFI_DEVICES` 权限流；Dart 侧 `CameraDiscovery`（直连 `192.168.122.1` 优先 + SSDP M-SEARCH，可注入探测）+ `ConnectionController`（权限→绑定→发现→握手→`available`/`lost` 与回前台指数退避重连）；连接页接入发现列表/手动 IP/指定 SSID/配对引导，保留探测日志。Dart `dart:io` Socket 走相机网络靠进程级 `bindProcessToNetwork`（对应参考项目的 `network.socketFactory`）；只借思路不拷 GPL 代码。真机验收由用户完成，AI 不声称真机通过 | `camera_platform/lib/camera_platform.dart`、`camera_platform/android/.../CameraPlatformPlugin.kt`、`app/lib/data/{network_bridge,connection_controller}.dart`、`app/lib/services/camera_discovery.dart`、`app/lib/features/connect/connect_page.dart`、`app/test/*`、新增单测 20 个 |
 | D25 | 2026-12-29 | **浅克隆参考代码地图 + 真机 5GHz / 属性项数回填**：只读检查 `/media/edo/data/git/{SonyCompanion,a7c_custom_lut,a7c-lut-studio,sevensee}/`（共 633 文件），产出逐文件行号级代码地图 `devdocs/design/04-reference-code-map.md`（含 4 项目模块/协议常量定位、源码互相矛盾的登记、明确排除项）；据本机 2.03 真机日志回填：① 原厂 P2P 热点 `DIRECT-auE1:ILCE-7C` 实测 **5GHz / 5825MHz**（信道 165），关闭 `A7C_CAPABILITY.md` §5 第 8 条待核实项，但 5GHz 实际吞吐上限仍待实测；② `0x9209 [0]` 属性项数随相机状态浮动（97 项/3626B/可写 31 与 96 项/3105B/可写 30 两次读数），客户端必须以 8B 头 `recordCount` 为准、不得写死项数；③ `SDIO_GetExtDeviceInfo(300)` 260B/258B 两次读数；④ `GetDeviceInfo` 31 操作码仍未 dump，RemoteTransfer 待核实项保留 | `devdocs/design/04-reference-code-map.md`（新）、`devdocs/README.md`、`docs/REFERENCE_PROJECTS.md`、`devdocs/design/03-external-reference-notes.md`（事实 26–29 + 矛盾登记）、`docs/A7C_CAPABILITY.md`、`devdocs/PROGRESS.md` |
+| D26 | 2026-12-29 | **M3 取景与状态实现（离线可测，真机待验收）**：协议层 LiveView 走 PTP `GetObject(0x1009)` 取句柄 `0xFFFFC002`（不依赖 HTTP LiveView URL），三档宽松解析（原始 SOI / `u32 jpegOffset+u32 jpegSize` 头 8B 或 16B / SOI-EOI 扫描），`Uint8List.sublistView` 零拷贝；`LiveViewPoller` 默认 33ms 最小间隔、广播流 + 待发队列长度 1（只留最新帧）、连续错误 `maxConsecutiveErrors=15` 停轮询、可取消 `Timer` 实现 stop/resume 不留定时器、同一时刻只允许一个轮询循环；`CameraStatus` 从 `0x9209` 属性集推导电量/剩余张数/曝光模式/ISO/光圈/快门/曝光补偿/白平衡标签；App `LiveViewController` 通过 `Pairing` 开独立持久会话（连接页探测会话已关闭），监听 `0xC203`/`0x4006` 并合并刷新属性（刷新期间再来的事件合并为最多一次补刷），生命周期 `paused/inactive→pause`、`resumed→resume`，工具栏刷新走 `reconnect()`（先关后开）；`LiveViewPage` 用 `StreamBuilder` + `Image.memory(gaplessPlayback)`，连接页 `connected` 后显示「进入取景」。已知取舍：M3 真机验收前不处理 PTP 单会话与其它页面并存问题；实时解码首版未下放 isolate，若真机卡顿再优化 |
 
 ---
 
@@ -119,8 +120,8 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 
 | 指标 | 当前 | M1 目标 | M5 目标 |
 |---|---|---|---|
-| 代码行数（Dart + Kotlin，不含生成） | Dart 6323（lib）+ 4246（test）+ Kotlin 63 | — | — |
-| 单测数 | Dart 145（protocol 104 / protocol_replay 9 / device 5 / app 15 / plugin 7）+ Python 23（`tools/`） | ≥ 40（Dart）+ tools 保持全绿 | — |
+| 代码行数（Dart + Kotlin，不含生成） | Dart 约 7900（lib）+ 约 5200（test）+ Kotlin 约 460（含 `camera_platform` 插件） | — | — |
+| 单测数 | Dart 159（protocol 117 / protocol_replay 9 / device 5 / app 22 / plugin 6）+ Python 23（`tools/`） | ≥ 40（Dart）+ tools 保持全绿 | — |
 | 回放 fixture 数 | 1（合成 `synthetic_handshake`）/ 实测 0（等 B3）；另 golden：真机属性 dump `a7c_2.03_properties.bin` | 3（实测）+ 合成 | — |
 | 回放用例数 | 1 条完整握手回放（`replay_handshake_test.dart`，另含拆帧/乱序/错误 opCode/截断 4 条边界用例） | ≥ 1/opcode（用到的） | — |
 | 版本 tag | 无 | `v0.1.0` | `v0.4.0` |
@@ -334,6 +335,22 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 - 未闭环不变：`GetDeviceInfo` 31 个操作码明细未 dump（RemoteTransfer `0x923B`–`0x923E` 仍待核实）、B2 ②③④、B3 抓包。
 - 文档同步：`devdocs/README.md` 索引、`docs/REFERENCE_PROJECTS.md` 代码地图链接与 5GHz 口径、`devdocs/design/03-external-reference-notes.md` 事实 26–29 与矛盾登记、`docs/A7C_CAPABILITY.md`、`PROGRESS.md` D25 与 §1/§6。纯文档变更，代码与测试状态不变（Dart 145 + Python 23 全绿）。
 - **下一步**：推进 M3（取景与状态，离线可开：`GetObject 0xFFFFC002` 轮询 + 三档 JPEG 解析兜底 + 状态栏）；或先让用户完成 M2 验收 ②③ 与 dump 31 个操作码。
+
+### 2026-12-29 · M3 取景与状态实现（M3-1～M3-3，离线全绿，真机待验收，D26）
+- 协议层（`packages/protocol`）：
+  - `lib/src/liveview/live_view.dart`：`liveViewObjectHandle = 0xFFFFC002`、`LiveViewFrame`、`extractLiveViewFrame`（三档：offset 0 SOI / Sony 头 `u32 jpegOffset + u32 jpegSize` 校验边界与 SOI，支持 8B/16B 头 / SOI-EOI 扫描兜底）、`extractLiveViewJpeg`；JPEG 为 `Uint8List.sublistView` 零拷贝视图。
+  - `lib/src/liveview/live_view_poller.dart`：`LiveViewPoller`（`fetchPayload` 注入、默认 33ms、`maxConsecutiveErrors=15`、同步广播流、待发帧队列长度 1 只保留最新、连续错误停止并暴露 `lastError`；用可取消 `Timer` 实现延时，`stop()` 立即取消定时器；`_loopActive` 守卫保证 stop→start 不产生并发双循环）。
+  - `lib/src/liveview/camera_status.dart`：`CameraStatus.fromProperties` 读取 `0xD218/0xD20E/0xD249/0x500E/0xD21E/0x5007/0xD20D/0x5010/0x5005/0xD221/0xD278/0xD21D/0x5013`，格式化 `71%`/`1809`/`M`/`AUTO`/`F2.8`/`1/250 s`（`(1<<16)|250`）/`0.0 EV`/`AWB` 等；`formatExposureProgram` 1→M、2→P、3→A、4→S 其余十六进制；`formatShutterSpeed` 支持 `BULB`/`AUTO`/整数秒与分数秒。
+  - `OperationCode.getObject = 0x1009`；`CameraSession.getObject(handle)`（幂等标签 `GetObject(0x1009,0x...)`）；`protocol.dart` 导出；`FakeCamera` 支持 `objectPayloads` 按句柄返回 DataIn 或 `0x2009`。
+  - 测试：`test/live_view_test.dart` 新增 13 个（三档解析与零拷贝、属性/状态 golden 与空集合格式化、轮询器合并到最新帧/错误预算停止/最小间隔/stop-start 不并发、`CameraSession.getObject`）；`protocol` 117/117 全绿，`dart analyze` 无问题。
+- App 层（`app/`）：
+  - `lib/data/live_view_controller.dart`：`LiveSession` 抽象与 `PairingLiveSession`、`SessionOpener`（默认 `socketSessionOpener` 用 `Pairing` + `SocketTransport` 开持久会话）；`LiveViewController`（`open`、`reconnect`、`pause`、`resume`、`close`、`dispose`；`0xC203`/`0x4006` 事件合并刷新属性，刷新进行中再来的事件合并为最多一次补刷；轮询错误经 `GetObject` 非 OK 抛 `SessionException`）。
+  - `lib/features/liveview/live_view_page.dart`：黑底取景（`StreamBuilder<LiveViewFrame>` + `RepaintBoundary` + `Image.memory(gaplessPlayback)`）、连接中/等待帧/失败提示、底部状态栏 8 个 chip（电量/剩余张数/模式/ISO/光圈/快门/补偿/白平衡）、`WidgetsBindingObserver` 生命周期暂停/恢复、工具栏重新连接。
+  - `lib/features/connect/connect_page.dart`：`connected` 后显示「进入取景」按钮并 push `LiveViewPage(host, port)`；`lib/l10n/tables.dart` 补 6 条英文词条。
+  - 测试：`test/live_view_test.dart` 7 个（controller 5：开持久会话并出帧/状态、事件合并刷新（在途刷新期间多事件只补刷一次）、pause/resume 不丢轮询且不并发、opener 失败留错误、GetObject 非 OK 错误预算停轮询；widget 2：渲染帧与 8 项状态栏、生命周期前后台切换暂停与恢复）；`widget_test.dart` 连接页断言「进入取景」；`app` 22/22 全绿，`flutter analyze` 无问题。
+- 全仓库回归：protocol 117、protocol_replay 9、device 5、app 22、camera_platform 6、Python tools 23，全绿；各包 analyze 无问题。本机 `flutter test` 需 `NO_PROXY=localhost,127.0.0.1` 并清空代理环境变量（否则 flutter_tester WebSocket 失败）。
+- 未做/待用户验收：M3 三项真机验收（取景 ≥10fps；相机切模式/改参数后状态栏跟随；切后台回前台不黑屏）；未做真机实测，AI 不声称真机通过。M2 验收 ②③、B2 ②③④、B3 抓包仍待用户。已知取舍：M3 取景页另开持久会话（连接页探测会话已关闭），PTP 单会话下不能与其它会话并存；实时解码首版未用 isolate，若真机卡顿再优化。
+- **下一步**：用户装新 debug APK 验 M3（连相机热点 → 握手成功 →「进入取景」→ 看帧率/状态栏/切模式/切后台）；随后 M4 拍摄与录像（`SDIO_ControlDevice` 按键 + `0x5013`/事件），或先补 M2 验收 ②③ 与 `GetDeviceInfo` 31 操作码 dump。
 
 ---
 

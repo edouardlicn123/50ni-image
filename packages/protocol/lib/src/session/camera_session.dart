@@ -374,6 +374,18 @@ class CameraSession {
     return _decodeIdList(result.data, 'object handles');
   }
 
+  /// `GetObject (0x1009)`: raw DataIn for one object handle (e.g. the
+  /// LiveView handle `0xFFFFC002`). Returns the transaction result as-is so
+  /// callers can inspect non-OK responses.
+  Future<TransactionResult> getObject(int handle) {
+    return executeRaw(
+      opCode: OperationCode.getObject,
+      params: <int>[handle],
+      idempotent: true,
+      label: 'GetObject(0x1009,0x${handle.toRadixString(16)})',
+    );
+  }
+
   /// `GetObjectInfo (0x1008)`: metadata for one object handle.
   Future<PtpObjectInfo> getObjectInfo(int handle) async {
     final result = await executeRaw(

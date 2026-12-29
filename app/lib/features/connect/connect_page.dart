@@ -3,6 +3,7 @@ import 'package:phonekit/phonekit.dart';
 
 import '../../data/connection_controller.dart';
 import '../../services/camera_discovery.dart';
+import '../liveview/live_view_page.dart';
 
 /// M2 connection screen: prepare network/permissions, discover cameras, connect
 /// to a discovered endpoint or a manually entered IP, and show pairing
@@ -71,6 +72,17 @@ class _ConnectPageState extends State<ConnectPage> with WidgetsBindingObserver {
     if (host.isEmpty) return;
     FocusScope.of(context).unfocus();
     await _controller.connectManual(host, kDefaultPtpPort);
+  }
+
+  Future<void> _openLiveView() async {
+    final endpoint = _controller.selected;
+    final host = endpoint?.host ?? kDirectCameraHost;
+    final port = endpoint?.port ?? kDefaultPtpPort;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => LiveViewPage(host: host, port: port),
+      ),
+    );
   }
 
   Future<void> _joinWifi() async {
@@ -162,6 +174,12 @@ class _ConnectPageState extends State<ConnectPage> with WidgetsBindingObserver {
                         icon: const Icon(Icons.wifi_tethering),
                         label: Text(tr('指定 Wi-Fi')),
                       ),
+                      if (phase == ConnectionPhase.connected)
+                        FilledButton.icon(
+                          onPressed: _openLiveView,
+                          icon: const Icon(Icons.videocam_outlined),
+                          label: Text(tr('进入取景')),
+                        ),
                     ],
                   ),
                 ],

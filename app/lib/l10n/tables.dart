@@ -34,5 +34,11 @@ const Map<String, Map<String, String>> kTranslationTables = {
     '相机 IP': 'Camera IP',
     '连接': 'Connect',
     '展开/收起': 'Expand / collapse',
+    '实时取景': 'Live view',
+    '进入取景': 'Open live view',
+    '重新连接': 'Reconnect',
+    '取景失败': 'Live view failed',
+    '正在连接相机…': 'Connecting to camera…',
+    '等待取景帧…': 'Waiting for a live view frame…',
   },
 };

@@ -13,6 +13,7 @@ abstract final class OperationCode {
   static const int getStorageIds = 0x1004;
   static const int getObjectHandles = 0x1007;
   static const int getObjectInfo = 0x1008;
+  static const int getObject = 0x1009;
   static const int deleteObject = 0x100B;
   static const int getPartialObject = 0x101B;
 }
