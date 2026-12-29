@@ -2,7 +2,7 @@
 
 > 状态：调研记录 v1（2026-12-29）
 > 范围：与本项目（50ni-image，Apache-2.0）主题相近的公开项目。**只借思路、协议事实与工程经验，不拷贝代码**——前三个项目均为 GPL-3.0，与本项目许可证不兼容；sevensee 仓库无源码、无许可证（仅公开文档）。均与 Sony 官方无关。
-> 相关文档：[A7C_CAPABILITY.md](A7C_CAPABILITY.md)、[spec/README.md](spec/README.md)、[../devdocs/PROGRESS.md](../devdocs/PROGRESS.md)
+> 相关文档：[A7C_CAPABILITY.md](A7C_CAPABILITY.md)、[spec/README.md](spec/README.md)、[../devdocs/PROGRESS.md](../devdocs/PROGRESS.md)；逐文件行号级代码地图见 [../devdocs/design/04-reference-code-map.md](../devdocs/design/04-reference-code-map.md)（内部文档，只读检查浅克隆）
 
 ## 0. 总览
 
@@ -98,7 +98,7 @@
    - 资源 URL 规则：同一 objectId 查询串（`?!<n>!...`）下换前缀/扩展名——`TN_` 缩略图、`SM_`、`LRG_`、`ORG_` 原图；`protocolInfo` 标 `JPEG_TN/JPEG_SM/JPEG_LRG`；视频为 `ORG_CLIPxxxx.MP4`（`AVC_MP4`）。
    - 无模组时 `ORG_*.ARW` 返回 404（见 §2.2 第 2 条）。
    - → 对 M5 的意义：DLNA 64321 是**只读、不占用 PTP 会话**的另一条路，但要求相机处于「发送到智能手机 / 手机浏览」模式（与 PTP 遥控互斥，且需用户手动进入），且拿不到 RAW。可作为能力探测驱动的**备选路线**记录，V1 主线仍走 PTP。
-2. **5GHz 优先连接**（Android 版本差异）：API 34+ 用 `setPreferredChannelsFrequenciesMhz`；API 31–33 用 `setBand(WIFI_BAND_5_GHZ)` 严格请求约 15 s 后回退；需 `CHANGE_NETWORK_STATE` 权限、`is5GHzBandSupported()` 判定；通过 `Network.openConnection(url)` 走相机网络。**但 A7C 2.03 实际是否支持 5GHz 热点未获确认**（其文档把频段交给相机设置，并注明依赖相机）。→ M2 可吸收 API 用法，但不要把「5GHz 优先」当 A7C 必然能力。
+2. **5GHz 优先连接**（Android 版本差异）：API 34+ 用 `setPreferredChannelsFrequenciesMhz`；API 31–33 用 `setBand(WIFI_BAND_5_GHZ)` 严格请求约 15 s 后回退；需 `CHANGE_NETWORK_STATE` 权限、`is5GHzBandSupported()` 判定；通过 `Network.openConnection(url)` 走相机网络。→ M2 可吸收 API 用法；**本机 2.03 原厂 P2P 热点已实测为 5GHz / 5825MHz**（见 `A7C_CAPABILITY.md` §4），但 5GHz 下实际吞吐上限尚未实测。
 3. **NFC 与 WSC**：A7C 标签是 `application/x-sony-pmm`（`android.com:pkg = com.sony.playmemories.mobile`），含 Wi-Fi WSC TLV（SSID `0x1045`、网络密钥 `0x1027`、MAC `0x1020`）；系统可能被官方 App 抢默认，需引导用户清除默认。→ M2 可作为可选入网方式参考（本项目 V1 未承诺 NFC）。
 4. **扫码格式**：除 `W01:` / `WIFI:` 外，还支持 `CAMERA:IP:...;PORT:...`、JSON、URL、裸 `ip:port`、含 IP 的 `key:value`。→ 比 §1.2 第 11 条更宽松的解析集合，M2 可一并支持。
 5. **蓝牙唤醒（依赖模组）**：App 订阅 `8000CC00` 的 `CC05/CC01/CC02` 通知 → 模组触发打开相机传输界面与热点 → App 轮询 `CC06/CC07` 读取 SSID/密码（格式 `[len+2, 0, 0] + 字符串`）→ 自动加入热点。**无模组时不可用**；A7C 原厂无 `CC08` 正是原因。→ 本项目不做模组，仅作背景知识记录。
@@ -125,14 +125,14 @@
 - **安装**：USB「海量存储器」连接 → 安装器切到 USB 服务模式（短暂断开重连）→ 写入机内服务并校验；提供一键卸载与紧急旁路（SD 根目录放 `SEVENSEE.OFF` / `SEVENSEE.DISABLE` 空文件）；安装前备份原厂无线配置。→ **属机身固件级改造，本项目不做**。
 - **配对/连接**：机内第 7 页「配对新设备」；App 支持「蓝牙附近发现 + 6 位数字验证码确认」「扫配对二维码」「同局域网 IP 配对」；Android 安装器可自动完成配对。
 - **Wi-Fi 配置**：App 通过蓝牙扫描并下发路由器密码（免相机屏输入），也支持连手机热点。
-- **速度自述**：5 GHz Wi-Fi 下传视频约 ~4.8 MB/s，2.4 GHz 约 ~1 MB/s（快 3–5 倍）。注意这是「相机接入 5 GHz 路由器/手机热点（STA）」且依赖其机内服务的场景，**不等于 A7C 原厂 P2P 热点是 5 GHz**。
+- **速度自述**：5 GHz Wi-Fi 下传视频约 ~4.8 MB/s，2.4 GHz 约 ~1 MB/s（快 3–5 倍）。注意这是「相机接入 5 GHz 路由器/手机热点（STA）」且依赖其机内服务的场景，与本机的 **原厂 P2P 热点 5GHz / 5825MHz（实测）** 是两件事；该 ~4.8 MB/s 未在本机复核。
 - 机内服务声明对 SD 卡照片/视频**只读**；OTA 包 `.svsota` 校验签名；一键反馈整理本地脱敏诊断信息（不含 Wi-Fi 密码/配对密钥）。
 
 ### 4.3 对 50ni-image 的价值与边界
 
 - **无代码/协议细节可借**：闭源、无许可证；只能作「同赛道产品」与公开自述参考，不能复制其安装包、文档或截图。
 - 可参考的产品/交互思路：
-  - 5 GHz 吞吐（~4–5 MB/s）被其作为传图卖点，而 A7C 原厂 P2P 2.4 GHz 实测 ≈1 MB/s → 提示「速率上限」与「接入外部 5 GHz AP」是两件事（对应 `A7C_CAPABILITY.md` §4/§5 第 8 条待核实）。
+  - 5 GHz 吞吐（~4–5 MB/s）被其作为传图卖点；本机 2.03 原厂 P2P 热点实测为 5GHz / 5825MHz（§4），而历史上 ≈1 MB/s 吞吐来自第三方参考机抓包 → 提示「P2P 热点频段」与「相机作 STA 接入外部 5 GHz AP」、以及「实际吞吐上限」仍是三件不同的事（对应 `A7C_CAPABILITY.md` §4/§5 第 8 条）。
   - 配对三种入口（6 位验证码 / 扫码 / IP）与设备发现交互，对 M2 连接页有参考价值；但**不能照搬**——本项目 PTP 配对是 GUID 绑定，且 A7C 2.03 实测免配对（见 `A7C_CAPABILITY.md` §1.2）。
   - 「脱敏诊断一键反馈」与本项目「导出诊断包（脱敏）」方向一致。
   - 安装器的备份/校验/回滚与安全旁路设计，若未来做安装或诊断引导可借产品化思路（本项目纯客户端、无安装环节）。
@@ -158,14 +158,14 @@
 | 7790 式本地 HTTP 限流/超时 | a7c_custom_lut | 未来（非 V1） | 若做局域网/诊断服务再参考 | 记录 |
 | 机身模组 / BLE 写钩子 / DLNA RAW 补丁 / 固件偏移 | a7c_custom_lut、a7c-lut-studio | — | **不做**（超出纯客户端路线，触及 clean-room 红线） | 明确排除 |
 | 「机内服务 + 配套 App」闭源路线（仅产品参考） | sevensee | — | **不做机内服务**；配对入口/诊断反馈/安装器回滚等交互设计可参考 | 仅背景 |
-| 5 GHz 传输速度自述（~4.8 MB/s vs 2.4 GHz ~1 MB/s） | sevensee 文档（第三方自述，未复核） | 5 GHz 待核实项 | 与「A7C 原厂 P2P 热点是否 5 GHz」区分；其场景是相机接入外部 5 GHz 路由器/手机热点且依赖机内服务 | 第三方自述，待实测 |
+| 5 GHz 传输速度自述（~4.8 MB/s vs 2.4 GHz ~1 MB/s） | sevensee 文档（第三方自述，未复核） | 吞吐参考 | 本机原厂 P2P 热点已实测 5GHz / 5825MHz；其 ~4.8 MB/s 属相机作 STA 接入外部 5 GHz AP 且依赖机内服务，不直接适用 | 第三方自述，待实测 |
 
 ### 待核实清单（都需要用户在 A7C 上实测，AI 不代跑）
 
 1. A7C 2.03 `GetDeviceInfo`（303 B）的 31 个操作码完整列表，是否包含 `0x923B`/`0x923C`/`0x923D`/`0x923E`。→ 决定 B2 ② 是否可改走 RemoteTransfer（不锁相机）。
 2. 录像键：相机 `0x500E` 当前值/模式档位；在明确切到视频档后重试 `0xD2C8`；观察 `0xD21D` 是否出现 1/2；对照 `0xD21F`（A7C 为 FELock 指示）。
 3. A7C `GetObject 0xFFFFC002` 实际帧格式（是否 16 字节头、有无偏移量头），决定 M3 的解析兜底。
-4. A7C 是否支持 5GHz 相机热点（菜单项与实测）；对照 sevensee 文档「经其机内服务接入 5 GHz 路由器/热点后 ~4.8 MB/s」的自述，区分「原厂 P2P 热点频段」与「相机作 STA 接入外部 5 GHz AP」。
+4. ~~A7C 是否支持 5GHz 相机热点~~ → **已实测闭环**：原厂 P2P 热点 `DIRECT-auE1:ILCE-7C` 为 5GHz / 5825MHz（见 `A7C_CAPABILITY.md` §4）；**剩余待实测**：5GHz 热点下的实际吞吐上限，以及 sevensee 所述「相机作 STA 接外部 5GHz AP」场景。
 5. A7C 上 DLNA 64321 的 `XPlsDesc.xml` 能力与 `ORG_` 行为（若走备选路线）。
 
 ---

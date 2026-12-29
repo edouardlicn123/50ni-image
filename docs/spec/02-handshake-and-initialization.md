@@ -90,7 +90,7 @@
 | 2.5 | `SDIO_GetExtDeviceInfo (0x9202)` | `[300]` | DataIn 返回支持的属性码与控制码清单（两个数组） |
 | 3 | `SDIO_Connect (0x9201)` | `[3, 0, 0]` | 阶段 3，之后初始化完成 |
 
-- `SDIO_GetExtDeviceInfo` 的 DataIn 载荷为「支持的 `DevicePropCode` 列表 + 支持的 `ControlCode` 列表」（具体计数/编码以实测 fixture 为准，**待实测**）。用户本机 2.03 实测该步 DataIn 为 **260 字节**；`SDIO_Connect` 1/2/3 的 DataIn 各 8 字节。
+- `SDIO_GetExtDeviceInfo` 的 DataIn 载荷为「支持的 `DevicePropCode` 列表 + 支持的 `ControlCode` 列表」（具体计数/编码以实测 fixture 为准，**待实测**）。用户本机 2.03 实测该步 DataIn 为 **260 字节**（另一次连接为 258 字节）；`SDIO_Connect` 1/2/3 的 DataIn 各 8 字节。
 - **用户本机 2.03 实测（2026-12-29）确认顺序**：`OpenSession(1)` → `SDIO_Connect 1` → `SDIO_Connect 2` → `SDIO_GetExtDeviceInfo(300)` → `SDIO_Connect 3`，各步响应 `0x2001 OK`。若跳过 `SDIO_GetExtDeviceInfo(300)` 直接发 `SDIO_Connect 3`，返回私有码 **`0xA101`**（顺序不满足）；须按序调用。参考机 2.02 抓包中的顺序与参数差异仍以实现时实测为准。
 - 初始化完成后可调用 `GetDeviceInfo (0x1001)` 读取设备信息（A7C 2.03 实测 303 字节，解码见 [04](04-operations.md) §1），再调用 `SDIO_GetAllExtDevicePropInfo [0]` 拉取全部属性初值（见 [05](05-device-properties.md)）。
 - `SDIO_Connect` 阶段 1/2/3 的响应均带 8 字节 DataIn；初始化期间事件通道即会收到 `0xC203`（`tid=0xFFFFFFFF`）。

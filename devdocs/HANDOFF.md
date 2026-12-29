@@ -7,6 +7,8 @@
 
 - **已提交并验证**：M1（协议核心 M1-1～M1-6）全部完成，在真机 A7C（固件 2.03）上跑通「持久 GUID 握手 → `GetDeviceInfo` → `0x9209 [0]` 属性表 97 项 → `0xC203` 事件」，最新提交 `56842a9`（main，未 push）；协议包 87 个单测、全仓库 Dart 108 + Python 23 当时全绿。
 - **原未提交实验代码已清理提交**：B2 ②卡内枚举 / ③删除 / ④录像键 与 `0x9209 [1]` 增量布局所用的会话 API、`PtpObjectInfo`、`CameraDiagnostics` 已补单测、同步 `FakeCamera` 并提交；`connect_page.dart` 已去掉临时的 `runExperiments: true`（默认 false，常规连接不触发实验/删除）；全仓库回归通过（Dart 125 + Python 23）。**实验结论本身仍未闭环**（见下条与 §3）。
+- **M2 真机验收 1/3 通过（2026-12-29 下午）**：启动闪退已修复并提交 `b6d8ba8`；App 显示「握手成功 · 当前阶段：connected」，探测日志完整走通握手；手机连原厂热点 `DIRECT-auE1:ILCE-7C` 实测 **5GHz / 5825MHz**，属性表本次 **96 项（可写 30，3105B）**（M1 收尾那次为 97 项/3626B，属性集随相机状态浮动，客户端以 8B 头 `recordCount` 为准）。验收 ②（断 Wi‑Fi 重连）、③（权限拒绝降级）仍待用户；本机 Android 12/SDK 31，`NEARBY_WIFI_DEVICES` 权限项不适用。
+- **参考项目代码地图**：只读检查四个浅克隆项目（633 文件），产出 `devdocs/design/04-reference-code-map.md`（逐文件行号级定位与上游矛盾登记）。
 - **真机结论（实验性质，待复核）**：`0x9209 [1]` 确认带同样的 8 字节头；`SDIO_SetContentsTransferMode(2,1,0)` 被接受且 `0xD295` 变 1、触发 `0xC203`；但同一会话里 `GetStorageIDs`/`GetObjectHandles`/`GetNumObjects` 仍返回 `0x2013 StoreNotAvailable`，`DeleteObject(0xFFFFFFFF)` 探测超时 `0x2017`，`MovieRecButton` 按下/抬起均 `0x2001 OK` 但 `MovieRecordingState` 保持 0、无新事件。B2 ②③④ 尚未拿到可用结论。
 
 ## 1. 已提交成果（可放心依赖）
@@ -88,7 +90,7 @@
    - 删除：拿到真实 object handle 后测 `DeleteObject`；不要再用 `0xFFFFFFFF` 探测。
    - 若真机方向卡住，别阻塞：把实验结论以「待验证/未知」记入 `docs/A7C_CAPABILITY.md` §5 与 `PROGRESS.md` R2，转去 M2。
 3. **B3 三段抓包**（等用户按 `devdocs/capture-manual.md` 执行；笔记本热点中继），产出实测 fixture 入库。
-4. **M2 三项真机验收（用户执行，回填 `PROGRESS.md` M2 行）**：安装新 debug APK（`/tmp/50ni-build/app/build/app/outputs/flutter-apk/app-debug.apk`），手机连相机热点 `DIRECT-xx:ILCE-7C`：① 打开 App 观察是否自动发现 `192.168.122.1:15740` 并握手成功（探测日志显示属性表 97 项）；② 断开 Wi-Fi 再连回，观察是否自动重连成功；③ 拒绝 `NEARBY_WIFI_DEVICES` 权限，确认有可读降级提示且手动 IP 仍可用。若发现列表未出现，可直接用「手动连接」填 `192.168.122.1`；若 SSDP 无响应，直连探测仍应工作。
+4. **M2 三项真机验收（① 已通过，②③ 待用户执行，回填 `PROGRESS.md` M2 行）**：安装新 debug APK（`/tmp/50ni-build/app/build/app/outputs/flutter-apk/app-debug.apk`），手机连相机热点 `DIRECT-xx:ILCE-7C`：① ✅ 打开 App 自动发现 `192.168.122.1:15740` 并握手成功（App 显示「握手成功 · 当前阶段：connected」，属性表 96 项/可写 30）；② 断开 Wi-Fi 再连回，观察是否自动重连成功；③ 拒绝 `NEARBY_WIFI_DEVICES` 权限，确认有可读降级提示且手动 IP 仍可用（本机 Android 12/SDK 31 无此权限项，可跳过或换机验证）。若发现列表未出现，可直接用「手动连接」填 `192.168.122.1`；若 SSDP 无响应，直连探测仍应工作。
 5. **M3 取景与状态**（可完全离线开工）：LiveView `GetObject 0xFFFFC002` 轮询（33ms 节流、帧队列长度 1、JPEG 经 `Image.memory` 显示）、状态栏（电量/模式/参数）、回前台不黑屏；外参参考 `SonyLiveViewParser` 的三档宽松解析（见 `docs/REFERENCE_PROJECTS.md` §1.2）。
 
 ## 5. 环境与常用命令

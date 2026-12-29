@@ -6,11 +6,11 @@
 | 项 | 值 |
 |---|---|
 | 截至日期 | 2026-12-29 |
-| 当前阶段 | **M1 完成**：M1-1～M1-6 全部实现并在本机 2.03 真机验证通过（持久 GUID 握手 + `GetDeviceInfo` + `0x9209` 属性表 97 项逐条打印 + 收到 `0xC203` 事件）；`0x9209` 数据集实测补上 8 字节头并入库真机 dump fixture；M0 余 B2（②③④）与 B3 抓包等用户；可开始 M2。真机诊断实验代码已清理并补测提交（`PtpObjectInfo`、存储枚举/对象信息/删除/按键控制/内容传输模式会话 API + `CameraDiagnostics`，默认不启用；B2 ②③④ 结论仍未闭环，见 §7 2026-12-29 清理条）。外部参考项目调研完成（SonyCompanion / a7c_custom_lut / a7c-lut-studio / sevensee，评估见 `docs/REFERENCE_PROJECTS.md`，决策 D22/D23）；**M2 连接体验已实现（M2-1～M2-5，待用户真机验收）**：`camera_platform` 网络绑定/权限/MulticastLock/事件流、Dart 发现服务与连接控制器、连接页，全仓库离线回归全绿 + debug APK 构建通过 |
-| 当前里程碑 | M1 · 协议核心（**完成**）→ M2 · Flutter 外壳与连接体验（**实现完成，待用户真机验收**）→ 下一步 M3 · 取景与状态 |
-| 总体完成度 | 里程碑 1/8（M1 完成）；M0 2/6 任务完成（M0-4、M0-6），M0-3 工具完成待实测 fixture；M1-1～M1-6 全部完成并真机验证（M1-5 真机 97 项属性打印 + 真机 dump fixture）；协议规格 `docs/spec/` 8 篇 + 抓包手册 + 参考项目评估 1 篇 + 外参笔记 1 篇已就绪；Dart 6323+ 行（lib，测试另 4246+）/ Kotlin 63+ 行；Dart 单测 145（protocol 104 / replay 9 / device 5 / app 15 / plugin 7）+ Python 23；回放 fixture 1（合成）/ 实测 0（另有真机属性 dump golden 1：`a7c_2.03_properties.bin`） |
+| 当前阶段 | **M1 完成**：M1-1～M1-6 全部实现并在本机 2.03 真机验证通过（持久 GUID 握手 + `GetDeviceInfo` + `0x9209` 属性表 96–97 项逐条打印 + 收到 `0xC203` 事件）；`0x9209` 数据集实测补上 8 字节头并入库真机 dump fixture；M0 余 B2（②③④）与 B3 抓包等用户。真机诊断实验代码已清理并补测提交（`PtpObjectInfo`、存储枚举/对象信息/删除/按键控制/内容传输模式会话 API + `CameraDiagnostics`，默认不启用；B2 ②③④ 结论仍未闭环，见 §7 2026-12-29 清理条）。外部参考项目调研与浅克隆代码地图完成（SonyCompanion / a7c_custom_lut / a7c-lut-studio / sevensee，评估见 `docs/REFERENCE_PROJECTS.md`、代码地图见 `devdocs/design/04-reference-code-map.md`，决策 D22/D23/D25）；**M2 连接体验已实现（M2-1～M2-5）**：`camera_platform` 网络绑定/权限/MulticastLock/事件流、Dart 发现服务与连接控制器、连接页，全仓库离线回归全绿 + debug APK 构建通过；**真机验收 1/3 通过**（自动发现并握手成功，5GHz 热点 5825MHz 实测确认；断 Wi‑Fi 重连、权限拒绝降级待用户），启动闪退已修复（`b6d8ba8`） |
+| 当前里程碑 | M1 · 协议核心（**完成**）→ M2 · Flutter 外壳与连接体验（**实现完成，真机验收 1/3**）→ 下一步 M3 · 取景与状态 |
+| 总体完成度 | 里程碑 1/8（M1 完成）；M0 2/6 任务完成（M0-4、M0-6），M0-3 工具完成待实测 fixture；M1-1～M1-6 全部完成并真机验证（M1-5 真机 96–97 项属性打印 + 真机 dump fixture）；协议规格 `docs/spec/` 8 篇 + 抓包手册 + 参考项目评估 1 篇 + 外参笔记 1 篇 + 参考代码地图 1 篇已就绪；Dart 6323+ 行（lib，测试另 4246+）/ Kotlin 63+ 行；Dart 单测 145（protocol 104 / replay 9 / device 5 / app 15 / plugin 7）+ Python 23；回放 fixture 1（合成）/ 实测 0（另有真机属性 dump golden 1：`a7c_2.03_properties.bin`） |
 | 仓库 | `/media/edo/data/git/50ni-image`（branch `main`，remote `origin` = `git@github.com:edouardlicn123/50ni-image.git`） |
-| 最近一次提交 | 本次：修复 M2 真机启动闪退（`NetworkCallback` 线程切主线程，见 §7 2026-12-29 闪退修复条）；此前 `3dcd0d0` M2 进度文档、`0262f3f` app 连接体验、`37fbf3c` camera_platform 网络底座（决策 D24） |
+| 最近一次提交 | 本次：浅克隆参考项目代码地图与真机 5GHz / 属性项数回填（文档，见 §7 最新条）；此前 `b6d8ba8` 修复 M2 真机启动闪退（`NetworkCallback` 线程切主线程）、`3dcd0d0` M2 进度文档、`0262f3f` app 连接体验、`37fbf3c` camera_platform 网络底座（决策 D24） |
 
 ---
 
@@ -20,7 +20,7 @@
 |---|---|---|---|---|---|---|
 | **M0** | 验证与回放底座 | 3 天 | **进行中**（部分阻塞：实机项等用户；离线部分已完成） | 2/6 任务完成（M0-4、M0-6）；M0-3 工具完成、实测 fixture 待 B3 | 4 项实机验证有结论；3 组抓包并转出 fixture；回放引擎重放一次完整握手（`dart test`）；LICENSE 就位 + Flutter 工程骨架 | M0-4 `9fbcf89`；M0-6 `e848d81` + `e098a1b`（debug APK 已装到 GIA-AN00 / Android 12 启动通过）；M0-3 `0ca8de7`；docs/spec + 抓包手册见本次提交；见 §2 |
 | M1 | 协议核心 | 5 天 | **完成** | 6/6 任务完成（M1-1～M1-6 全部实现并真机验证） | 回放全流程通过；单测 ≥ 40（已达 87）；真机探测屏连上并打印设备信息 + 属性表（2.03 实测 97 项）+ 收到事件（已通过） | `packages/protocol`：`packet/*` 编解码、`SocketTransport`、`FrameChannel`、`TransactionEngine`、`EventChannel`/`Handshake`/`CameraSession`（事件泵、SDIO 初始化状态机、`DeviceInfo` 解码、属性表拉取 `0x9209` 与 `refreshProperties`）、`session/guid_store.dart`（`GuidStore`/`MemoryGuidStore`/hex 解析与掩码）、`session/pairing.dart`（`PairingIdentity`/`Pairing`/`PairingGuidance`/`PairingRequiredException`）；`sdio/property_codec.dart` + `model/device_property_code.dart`；`packages/device` 的 `A7cProfile`/`CameraCapabilities`；App `services/guid_store.dart` + `camera_platform` SharedPreferences；全部真机 2.03 通过；`0x9209` 实测 8B 头 + 97 条（`GetSet=1` 48、可写 31），真机 dump 脱敏为 `packages/protocol/test/fixtures/a7c_2.03_properties.bin`；见 §7 2026-12-29 M1 收尾条 |
-| M2 | Flutter 外壳与连接体验 | 4 天 | **待验收**（实现完成，等用户真机） | 5/5 任务实现（M2-1～M2-5），0/3 真机验收项 | 自动发现并连上；断 Wi-Fi 重连成功；权限拒绝有可读提示 | 依赖 M1；离线全绿（Dart 145 + Python 23）+ debug APK 构建通过；真机三项待用户按 `HANDOFF.md` 验收 |
+| M2 | Flutter 外壳与连接体验 | 4 天 | **待验收**（实现完成，真机 1/3 通过） | 5/5 任务实现（M2-1～M2-5），1/3 真机验收项 | 自动发现并连上；断 Wi-Fi 重连成功；权限拒绝有可读提示 | 依赖 M1；离线全绿（Dart 145 + Python 23）+ debug APK 构建通过；① 自动发现并握手成功已实测（App 显示「握手成功 · 当前阶段：connected」，原厂 P2P 热点 5GHz/5825MHz）；② 断 Wi‑Fi 重连、③ 权限拒绝降级待用户按 `HANDOFF.md` 验收（Android 12/SDK31 下 `NEARBY_WIFI_DEVICES` 不适用） |
 | M3 | 取景与状态 | 3 天 | 未开始 | 0% | 取景 ≥ 10fps；相机模式切换 UI 跟随；回前台不黑屏 | 依赖 M2 |
 | M4 | 拍摄与录像 | 5 天 | 未开始 | 0% | 真实拍照成功；录像 10s 起停事件一致；改 3 个参数相机确认 | 依赖 M3 |
 | M5 | 卡内浏览与下载（智能控制） | 5 天 | 未开始 | 0% | 浏览 100+ 项不崩；下 JPEG+视频成功；杀进程可续传 | 依赖 M4；结论受 M0-1 影响 |
@@ -97,6 +97,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | D22 | 2026-12-29 | **外部参考项目纳入只读参考**：记录 `Zephyr73/SonyCompanion`、`edwardvon/a7c_custom_lut`（含 `phonelink/IMPLEMENTATION.md`）、`chanhf/a7c-lut-studio` 为外部参考（均 GPL-3.0，与本项目 Apache-2.0 不兼容）：**只借协议事实与思路，不拷代码**；**不采用**机身模组/固件补丁/A7C 的 LUT 渲染（超 V1 范围、触及 clean-room 红线）；M2 吸收网络绑定/发现/扫码，M5 备选 DLNA 64321（JPG/视频、RAW 需模组），B2 ② 新增 RemoteTransfer 核查方向、④ 新增模式/属性语义核查方向；引用事实须标来源与核实状态 | `docs/REFERENCE_PROJECTS.md`、`devdocs/design/03-external-reference-notes.md`、`docs/spec/04/07`、`docs/A7C_CAPABILITY.md` |
 | D23 | 2026-12-29 | **补入 `ProductivityToys/sevensee`（SevenSee）为同赛道产品参考**：仓库仅 README + 安装指南（无源码、无 LICENSE，闭源），机内服务 + 配套 App 路线（固件 2.00）**不采用**；仅记录产品/交互思路（配对三入口、脱敏诊断反馈、安装器回滚/旁路）与 5 GHz 速度自述（~4.8 MB/s，属相机接入外部 5 GHz AP 且依赖机内服务，**不等于原厂 P2P 热点支持 5 GHz**，5 GHz 待核实项保留）；README 致谢转记作者 Productivity Toys 与 @SummerMrX（夏天） | `docs/REFERENCE_PROJECTS.md` §0/§4/§5/§6/§7、`devdocs/design/03-external-reference-notes.md`、`docs/A7C_CAPABILITY.md`、`README.md` |
 | D24 | 2026-12-29 | **M2 连接体验实现（离线可测，真机待验收）**：`camera_platform` 加 `bindCurrentWifiNetwork`/`requestCameraNetwork`（`WifiNetworkSpecifier`，去 INTERNET capability）/MulticastLock/`NetworkCallback` 事件流与 Android 13+ `NEARBY_WIFI_DEVICES` 权限流；Dart 侧 `CameraDiscovery`（直连 `192.168.122.1` 优先 + SSDP M-SEARCH，可注入探测）+ `ConnectionController`（权限→绑定→发现→握手→`available`/`lost` 与回前台指数退避重连）；连接页接入发现列表/手动 IP/指定 SSID/配对引导，保留探测日志。Dart `dart:io` Socket 走相机网络靠进程级 `bindProcessToNetwork`（对应参考项目的 `network.socketFactory`）；只借思路不拷 GPL 代码。真机验收由用户完成，AI 不声称真机通过 | `camera_platform/lib/camera_platform.dart`、`camera_platform/android/.../CameraPlatformPlugin.kt`、`app/lib/data/{network_bridge,connection_controller}.dart`、`app/lib/services/camera_discovery.dart`、`app/lib/features/connect/connect_page.dart`、`app/test/*`、新增单测 20 个 |
+| D25 | 2026-12-29 | **浅克隆参考代码地图 + 真机 5GHz / 属性项数回填**：只读检查 `/media/edo/data/git/{SonyCompanion,a7c_custom_lut,a7c-lut-studio,sevensee}/`（共 633 文件），产出逐文件行号级代码地图 `devdocs/design/04-reference-code-map.md`（含 4 项目模块/协议常量定位、源码互相矛盾的登记、明确排除项）；据本机 2.03 真机日志回填：① 原厂 P2P 热点 `DIRECT-auE1:ILCE-7C` 实测 **5GHz / 5825MHz**（信道 165），关闭 `A7C_CAPABILITY.md` §5 第 8 条待核实项，但 5GHz 实际吞吐上限仍待实测；② `0x9209 [0]` 属性项数随相机状态浮动（97 项/3626B/可写 31 与 96 项/3105B/可写 30 两次读数），客户端必须以 8B 头 `recordCount` 为准、不得写死项数；③ `SDIO_GetExtDeviceInfo(300)` 260B/258B 两次读数；④ `GetDeviceInfo` 31 操作码仍未 dump，RemoteTransfer 待核实项保留 | `devdocs/design/04-reference-code-map.md`（新）、`devdocs/README.md`、`docs/REFERENCE_PROJECTS.md`、`devdocs/design/03-external-reference-notes.md`（事实 26–29 + 矛盾登记）、`docs/A7C_CAPABILITY.md`、`devdocs/PROGRESS.md` |
 
 ---
 
@@ -123,7 +124,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | 回放 fixture 数 | 1（合成 `synthetic_handshake`）/ 实测 0（等 B3）；另 golden：真机属性 dump `a7c_2.03_properties.bin` | 3（实测）+ 合成 | — |
 | 回放用例数 | 1 条完整握手回放（`replay_handshake_test.dart`，另含拆帧/乱序/错误 opCode/截断 4 条边界用例） | ≥ 1/opcode（用到的） | — |
 | 版本 tag | 无 | `v0.1.0` | `v0.4.0` |
-| 真机 smoke 通过项 | 3/8：①App ↔ 相机 2.03 握手全通（持久 GUID，免配对）；②GUID 持久化重启复用；③探测屏真机会话全流程：`GetDeviceInfo` 解码 + `0x9209` 属性表 97 项逐条打印 + 初始化期间收到 `0xC203` 事件 | — | — |
+| 真机 smoke 通过项 | 4/8：①App ↔ 相机 2.03 握手全通（持久 GUID，免配对）；②GUID 持久化重启复用；③探测屏真机会话全流程：`GetDeviceInfo` 解码 + `0x9209` 属性表 96–97 项逐条打印 + 初始化期间收到 `0xC203` 事件；④M2 连接页自动发现并握手成功（App 显示「握手成功 · 当前阶段：connected」，原厂热点 5GHz/5825MHz） | — | — |
 
 ---
 
@@ -323,6 +324,16 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 - 根因：`ConnectivityManager.NetworkCallback` 回调运行在 `ConnectivityThread`，而 `EventChannel.EventSink.success` / `MethodChannel.Result` 需在主线程调用；启动时 `EventChannel.onListen` 注册 watcher 触发 `onAvailable` 即崩溃。
 - 修复：`CameraPlatformPlugin` 加 `mainHandler = Handler(Looper.getMainLooper())` 与 `runOnMainThread`，把 `requestCameraNetwork` 与 `startNetworkWatcher` 的 `onAvailable`/`onUnavailable`/`onLost` 全部切到主线程；`startNetworkWatcher` 增加 `eventSink !== sink` 守卫避免 `onCancel` 后推送。
 - 验证：重新构建 debug APK 并 `adb install -r`、启动复现，进程稳定存活、Flutter 引擎正常、dropbox 无新 `data_app_crash`（仅留修复前 14:29–14:30 的 5 条历史）。M2 三项真机验收仍待用户继续（本机 Android 12/SDK 31，`NEARBY_WIFI_DEVICES` 权限项不适用）。
+
+### 2026-12-29 · 浅克隆参考项目代码地图 + 真机 5GHz / 属性项数回填（D25）
+- 只读检查四个浅克隆项目（共 633 文件），新增 `devdocs/design/04-reference-code-map.md`：逐模块与关键文件的行号级定位（SC `core/ptp` 25 文件 / `core/ble` 8 文件 / `app` 控制器，ACL `phonelink` 15 文件 + 7790/BLE/状态机，ALS `js/core` 15 文件 + DLNA 64321/扫码/NFC/BLE/5GHz 桥，SSE 13 文件清单），并登记 5 处上游资料互相矛盾（SC WB `0x8010/0x8011` 文档与代码相反、ALS `NOTICE.md` 的 `X_GetContentList` 与 `dlna.js` 冲突、ALS 旧 README 与当前 BLE 源码冲突、SSE README/安装指南版本差、SC 无 7C 实机记录不可外推属性语义）。明确排除 GPL 源码、固件地址/偏移/符号与机身模组。
+- 真机日志回填（本机 2.03，手机连 `DIRECT-auE1:ILCE-7C`）：
+  - **5GHz 实测闭环**：`adb` 读 `Frequency: 5825MHz`（5GHz 信道 165，Wi‑Fi standard 5、Link speed 86 Mbps、RSSI −70）、网关 `192.168.122.1`、手机 `192.168.0.7/16`；`docs/A7C_CAPABILITY.md` §4/§5 第 8 条、`REFERENCE_PROJECTS.md` §3.2/§4.2/§4.3/§5、`03-external-reference-notes.md` #17/#24 已同步，关闭「原厂 P2P 是否 5GHz」待核实项；5GHz 实际吞吐上限、SevenSee 所述「相机作 STA 接外部 5GHz AP」场景仍待实测。
+  - **属性表项数口径**：M1 收尾 97 项（可写 31，3626B，golden fixture）、M2 连接 96 项（可写 30，3105B）、diag6 增量刷新累计 96 项 → 属性集随相机状态动态变化，`A7C_CAPABILITY.md` §1.2/§6 与本文 §1 改为「96–97 项」，明确客户端以 8B 头 `recordCount` 为准、不得写死。另 `SDIO_GetExtDeviceInfo(300)` 见 260B/258B 两次读数。
+  - M2 真机验收 ① 通过：App 显示「握手成功 · 当前阶段：connected」，探测日志完整走通 `InitCommandRequest/Ack`（GUID `9394…e776` 复用）→ `InitEventRequest/Ack` → `OpenSession(1)` → `SDIO_Connect(1/2/3)` → `SDIO_GetExtDeviceInfo(300)` → `GetDeviceInfo`（303B，31 ops/15 events/0 props）→ `0x9209 [0]`；修复后无新增崩溃。验收 ②（断 Wi‑Fi 重连）、③（权限拒绝降级）仍待用户。
+- 未闭环不变：`GetDeviceInfo` 31 个操作码明细未 dump（RemoteTransfer `0x923B`–`0x923E` 仍待核实）、B2 ②③④、B3 抓包。
+- 文档同步：`devdocs/README.md` 索引、`docs/REFERENCE_PROJECTS.md` 代码地图链接与 5GHz 口径、`devdocs/design/03-external-reference-notes.md` 事实 26–29 与矛盾登记、`docs/A7C_CAPABILITY.md`、`PROGRESS.md` D25 与 §1/§6。纯文档变更，代码与测试状态不变（Dart 145 + Python 23 全绿）。
+- **下一步**：推进 M3（取景与状态，离线可开：`GetObject 0xFFFFC002` 轮询 + 三档 JPEG 解析兜底 + 状态栏）；或先让用户完成 M2 验收 ②③ 与 dump 31 个操作码。
 
 ---
 

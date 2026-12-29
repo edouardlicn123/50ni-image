@@ -50,8 +50,8 @@ C→H  0x920E / 0x9205 …             → 读属性
 → **客户端约定（M1-6）**：首次生成并持久化随机 GUID，重连与重启复用；`InitFail` 时保持同一 GUID 并给出配对引导（`session/pairing.dart`），仅用户主动重置时换 GUID。
 
 **握手全序列（用户本机 2.03 实测，2026-12-29）**：`InitCommandRequest` → `InitCommandAck` → 事件通道 `InitEventRequest` → `InitEventAck` → `OpenSession(1)` → `SDIO_Connect(1,0,0)` → `SDIO_Connect(2,0,0)` → `SDIO_GetExtDeviceInfo(300)` → `SDIO_Connect(3,0,0)`，每个 SDIO 步骤响应均为 `0x2001 OK` 且带 DataIn（Connect 1/2/3 各 8 字节，`GetExtDeviceInfo` 260 字节）。**若跳过 `GetExtDeviceInfo(300)` 直接发 `SDIO_Connect(3,0,0)`，相机会返回 `0xA101`** —— 该私有码的语义即「连接阶段顺序不满足」。
-- 初始化后 `GetDeviceInfo (0x1001)` 实测 303 字节：`manufacturer=Sony Corporation`、`model=ILCE-7C`、`deviceVersion=2.03`、31 项操作、15 项事件、标准 `devicePropertiesSupported` 为 0（属性全部走 SDIO 扩展 `0x9209`）。31 个操作码的完整列表尚未入库核对；**是否含 `0x923B`–`0x923E`（RemoteTransfer）待用户确认**（见 `REFERENCE_PROJECTS.md` §5）。
-- `SDIO_GetAllExtDevicePropInfo(0x9209, [0])` 实测 3626 字节：**8 字节头**（`u32 recordCount=97` + `u32 reserved=0`）+ **97 条**属性记录（不是参考枚举的 139 项）。其中 `GetSet=1` 48 项、启用且可写 31 项；`FormFlag` 只出现 `0/1/2`（None/Range/Enumeration）。16 个属性码不在参考表内（`0xD268`、`0xD269`、`0xD26B`–`0xD270`、`0xD279`–`0xD280`），客户端显示 `Unknown(0x....)`。关键实测值：LiveView Status=`1`、LiveView URL=`http://192.168.122.1:<port>/liveviewstream?...`、Movie Recording State=`0`（DispOnly）、Still Capture Mode=`1`、ISO=`16777215`（尚未设值/自动）、F-Number=`280`、Battery Level=`6`、Battery Remaining=`69`。真机 dump（LiveView URL 查询串脱敏）存 `packages/protocol/test/fixtures/a7c_2.03_properties.bin`。
+- 初始化后 `GetDeviceInfo (0x1001)` 实测 303 字节：`manufacturer=Sony Corporation`、`model=ILCE-7C`、`deviceVersion=2.03`、31 项操作、15 项事件、标准 `devicePropertiesSupported` 为 0（属性全部走 SDIO 扩展 `0x9209`）。31 个操作码的完整列表尚未入库核对（探测屏/连接页未 dump 明细）；**是否含 `0x923B`–`0x923E`（RemoteTransfer）待用户确认**（见 `REFERENCE_PROJECTS.md` §5）。`SDIO_GetExtDeviceInfo(300)` 的 DataIn 实测 260 字节（另一次连接为 258 字节）。
+- `SDIO_GetAllExtDevicePropInfo(0x9209, [0])` 实测带 **8 字节头**（`u32 recordCount` + `u32 reserved=0`）+ 变长属性记录（不是参考枚举的 139 项）。**属性项数随相机状态动态变化**：2026-12-29 M1 收尾实测 3626 字节 / **97 项（可写 31）**，同日 M2 连接实测 3105 字节 / **96 项（可写 30）**，诊断实验进入内容传输模式后增量刷新亦累计 96 项（较 97 少 1）。因此**客户端必须以 8 字节头的 `recordCount` 为准，不得写死项数或可写数**。两次 dump 中 `GetSet=1` 约 48 项、`FormFlag` 只出现 `0/1/2`（None/Range/Enumeration），有 16 个属性码不在参考表内（`0xD268`、`0xD269`、`0xD26B`–`0xD270`、`0xD279`–`0xD280`），客户端显示 `Unknown(0x....)`。关键实测值：LiveView Status=`1`、LiveView URL=`http://192.168.122.1:<port>/liveviewstream?...`、Movie Recording State=`0`（DispOnly）、Still Capture Mode=`1`、ISO=`16777215`（尚未设值/自动）、F-Number=`280`、Battery Level=`6`、Battery Remaining=`69`。97 项那次真机 dump（LiveView URL 查询串脱敏）存 `packages/protocol/test/fixtures/a7c_2.03_properties.bin` 作 golden fixture。
 → **第三方 App 首次如何让 A7C 记住自己的 GUID，是 M0 第一件要验证的事**（见 §5）。
 
 ### 1.3 取景、取图
@@ -120,7 +120,7 @@ A7C 的 Wi-Fi 控制分两个互斥模式，加上 USB：
 
 - 2420 万像素全画幅，单 SD UHS-I（不支持 UHS-II）
 - 视频：4K 30p **8-bit 4:2:0**、Full HD 120p、S-Log2/S-Log3/HLG；**无 10-bit、无 4K60**
-- 无 5GHz?（以实机 Wi-Fi 菜单为准，实测环境 2.4GHz），实测吞吐 ≈1 MB/s；第三方 SevenSee 文档称经其机内服务（固件 2.00）接入 5 GHz 路由器/热点后传视频约 4.8 MB/s——属「相机接外部 5 GHz AP」场景，原厂 P2P 热点频段仍待实测（见 §5 第 8 条）
+- **5GHz P2P 热点（本机 2.03 实测确认）**：手机连 `DIRECT-auE1:ILCE-7C` 时读到 `Frequency: 5825MHz`（5GHz 信道 165，Wi‑Fi standard: 5 / 802.11ac，Link speed 86 Mbps，RSSI −70），网关 `192.168.122.1`，手机 `192.168.0.7/16`。此前「2.4GHz? 待核实」的口径作废；历史 ≈1 MB/s 吞吐来自第三方参考机抓包，5GHz 热点下的**实际吞吐上限仍待实测**。第三方 SevenSee 文档称经其机内服务（固件 2.00）接入 5 GHz 路由器/热点后传视频约 4.8 MB/s——属「相机作 STA 接外部 5 GHz AP」场景，不可与 P2P 热点混为一谈
 - 无 PlayMemories Camera Apps（不能往机身装插件）
 - 一代 A7C **不在 Creators' App 支持列表**（只支持 7C II / 7CR）→ 官方 App 这条路只能继续用旧版（Imaging Edge Mobile）
 - 已是索尼 Camera Remote SDK 支持机型（自 1.02.00）→ 路线 C 可用
@@ -149,14 +149,14 @@ A7C 的 Wi-Fi 控制分两个互斥模式，加上 USB：
 - **5.** `GetDeviceInfo` 的 31 个操作码是否含 `0x923B`–`0x923E`（RemoteTransfer）。
 - **6.** 录像键不生效的排查：记录当前 `0x500E ExposureProgram` 值/模式档位，切到视频档后重试 `0xD2C8`，观察 `0xD21D`（`Range 0..2`、`DispOnly`）是否出现 1/2；A7C 的 `0xD21F` 是 FELock 指示，不是新机型的录像状态。
 - **7.** `GetObject 0xFFFFC002` 的实际帧格式（是否 16 字节头 / 有无偏移量头），决定取景解析的兜底顺序。
-- **8.** 相机是否支持 5GHz 热点（菜单与实测）；第三方 SevenSee 文档自述经其机内服务接入 5 GHz 路由器/手机热点后传视频约 ~4.8 MB/s（2.4 GHz 约 ~1 MB/s），那是相机作 STA 接入外部 AP 的场景，**不等于原厂 P2P 热点支持 5 GHz**。
+- **8.（已实测闭环）** 相机是否支持 5GHz 热点：**是**。2026-12-29 本机 2.03 原厂 P2P 热点 `DIRECT-auE1:ILCE-7C` 实测 `Frequency: 5825MHz`（5GHz 信道 165），见 §4。仍待实测的是 5GHz 热点下的实际吞吐上限；SevenSee 自述的 ~4.8 MB/s 属「相机作 STA 接外部 5 GHz AP + 其机内服务」场景，不可直接套用。
 
 ---
 
 ## 6. 只有一台 A7C 的风险与对策
 
 1. **无法做跨机型回归** → 所有能力必须由**探测**决定，而非写死：
-   - 启动时读 `GetDeviceInfo`（303 字节）+ `GetExtDeviceInfo`（260 字节），把相机实际上报的属性（A7C 2.03 实测 97 项）作为能力位；
+   - 启动时读 `GetDeviceInfo`（303 字节）+ `GetExtDeviceInfo`（260/258 字节），把相机实际上报的属性（A7C 2.03 实测 96–97 项，随相机状态浮动，见 §1.2）作为能力位；
    - UI 由能力位驱动（不支持的功能灰掉并写明原因）。
 2. **A7C 的怪癖会被当成通用行为** → 所有 A7C 特有常量/时序集中到一个 `A7cProfile`（device profile），代码里其它地方只依赖接口。
 3. **开源后靠社区补机型** → 内置「导出诊断包」（设备描述 XML + 属性表 + 会话日志，脱敏后），读者可直接提交 issue。
