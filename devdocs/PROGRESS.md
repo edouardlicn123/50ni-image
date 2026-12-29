@@ -10,7 +10,7 @@
 | 当前里程碑 | M1 · 协议核心（**完成**）→ 下一步 M2 · Flutter 外壳与连接体验 |
 | 总体完成度 | 里程碑 1/8（M1 完成）；M0 2/6 任务完成（M0-4、M0-6），M0-3 工具完成待实测 fixture；M1-1～M1-6 全部完成并真机验证（M1-5 真机 97 项属性打印 + 真机 dump fixture）；协议规格 `docs/spec/` 8 篇 + 抓包手册 + 参考项目评估 1 篇 + 外参笔记 1 篇已就绪；Dart 6323 行（lib，测试另 4246）/ Kotlin 63 行；Dart 单测 125（protocol 104 / replay 9 / device 5 / app 5 / plugin 2）+ Python 23；回放 fixture 1（合成）/ 实测 0（另有真机属性 dump golden 1：`a7c_2.03_properties.bin`） |
 | 仓库 | `/media/edo/data/git/50ni-image`（branch `main`，remote `origin` = `git@github.com:edouardlicn123/50ni-image.git`） |
-| 最近一次提交 | 本次：外部参考项目调研文档（`docs/REFERENCE_PROJECTS.md`、`devdocs/design/03-external-reference-notes.md`、`docs/spec/04/07` 与 `A7C_CAPABILITY.md` 补待核实项、`PROGRESS.md` D22）；此前 `72d3cbb` 诊断 API 清理补测、`56842a9` M1 收尾、`89c161e` M1-6 |
+| 最近一次提交 | 本次：参考项目作者与致谢名单补记（`README.md` 致谢表、`docs/REFERENCE_PROJECTS.md` §5、外参笔记同步）；此前 `1d24c1a` 参考项目评估、`72d3cbb` 诊断 API 清理补测、`56842a9` M1 收尾 |
 
 ---
 
@@ -292,6 +292,12 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 - 核心结论：最有价值的一条是 **RemoteTransfer `0x923B`–`0x923E`**（不锁相机、4MB 分片、Thumbnail/大图预览），但 **A7C 是否支持待核实 `GetDeviceInfo` 31 个操作码**；A7C 的 BLE 无 `CC08`，纯客户端无法 BLE 唤起热点；DLNA 64321 只作只读备选（无模组拿不到 RAW）；M2 可吸收网络绑定/发现/扫码，M5 可吸收缓存与流式落盘做法。
 - 验证：仅文档变更，未改代码；本次未跑测试（无代码变更，全仓库测试状态同上条：Dart 125 + Python 23 全绿）；文档相对链接自检通过。
 - **下一步**：B2 ② 先请用户核实 `GetDeviceInfo` 操作码列表（是否含 `0x923B`–`0x923E`）与录像键时的相机档位/`0x500E`；B3 抓包仍等用户；离线可开 M2（网络底座可参考 SC 的 `WifiNetworkSpecifier` + `socketFactory` 绑定与 SSDP 发现）。
+
+### 2026-12-29 · 参考项目作者与致谢名单补记
+- `docs/REFERENCE_PROJECTS.md` 三项目各补「作者 + README/NOTICE 致敬作者」，新增 §5 作者与致敬汇总表（原 §5 使用规则改为 §6）。
+- 根 `README.md` 新增「参考项目与致谢」表：三位作者（Zephyr/`Zephyr73`、edwardvon、Evan/`chanhf`）与其 README/NOTICE 致谢的作者（Vereș Deni-Alex；dino2048、751K、ma1co；edwardvon、kalicyh、Zephyr73、nolan2628、HYPOXIC、王总、郑星星儿、cmsang 与 a7c 交流群开发者们，以及 NOTICE 另致谢的 4 个社区项目），并注明仅转记、无隶属/背书关系。
+- `devdocs/design/03-external-reference-notes.md` 同步转记。纯文档变更，未改代码；链接自检通过。
+- **下一步**不变：B2 ② 先核实 `GetDeviceInfo` 操作码列表、录像键档位；B3 抓包等用户；离线可开 M2。
 
 ---
 

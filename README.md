@@ -30,6 +30,18 @@ V1 唯一目标机型：**ILCE-7C（A7C）**；后续机型靠能力探测与 `D
 | [devdocs/capture-manual.md](devdocs/capture-manual.md) | 抓包与实机验证操作手册（B6）：组网、三段抓包、脱敏转 fixture、4 项验证记录 |
 | [docs/README.md](docs/README.md) / [devdocs/README.md](devdocs/README.md) | 两个文档目录的定位与索引 |
 
+## 参考项目与致谢
+
+外部开源参考项目（均 GPL-3.0，只读参考、只借协议事实与思路，不拷贝代码；评估见 [docs/REFERENCE_PROJECTS.md](docs/REFERENCE_PROJECTS.md)）：
+
+| 参考项目 | 作者 | 项目 README / NOTICE 中致敬或提及的作者 |
+|---|---|---|
+| [Zephyr73/SonyCompanion](https://github.com/Zephyr73/SonyCompanion) | **Zephyr**（`Zephyr73`） | **Vereș Deni-Alex**（<https://www.veresdenialex.com/>，Sony Film Simulation）；第三方库作者见其 `THIRD_PARTY_NOTICES.md` |
+| [edwardvon/a7c_custom_lut](https://github.com/edwardvon/a7c_custom_lut) | **edwardvon** | **dino2048**（[ZV-E10-Custom-LUT](https://github.com/dino2048/ZV-E10-Custom-LUT)）、**751K**（[sony-look-bridge](https://github.com/751K/sony-look-bridge)）、**ma1co**（[Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE)） |
+| [chanhf/a7c-lut-studio](https://github.com/chanhf/a7c-lut-studio)（索创） | **Evan**（`chanhf`） | **edwardvon**（`a7c_custom_lut`、`a7c_lut_studio`）、**kalicyh**（[ImagingEdge-Next](https://github.com/kalicyh/ImagingEdge-Next)，MIT）、**Zephyr73**（`SonyCompanion`）、**nolan2628**（`ZVE10-Plugin`）、**HYPOXIC**（《Sony Camera BLE Control Protocol》）、**王总、郑星星儿、cmsang 与 a7c 交流群开发者们**；其 `NOTICE.md` 另致谢 `chanhf/sony-a7c-playback-focus-2.03`、`chanhf/sony-a7c-dualhud-2.03`、`yyffqq261020-yu/sony-a7c-fw203-adapter`、`zxc8023xiao-cell/a7c-look-focus-dualexp` |
+
+> 以上作者与致谢名单摘自各项目自己的 README / NOTICE；50ni-image 仅作转记与感谢，与这些项目/作者无隶属、合作或背书关系。`chanhf` 的 `zvlook-curves`、`zvc-lut-library` 为索创作者自有项目。
+
 ## 仓库结构（现状 → 目标）
 
 ```

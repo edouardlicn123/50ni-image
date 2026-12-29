@@ -21,6 +21,7 @@
 ### 1.1 是什么
 
 - Kotlin + Jetpack Compose 的 Android 客户端；多模块：`:app`、`core/model`、`core/database`、`core/ptp`、`core/ble` 等；Kotlin 源码约 120 个文件（协议层 `core/ptp` 约 25 个文件）。
+- **作者**：Zephyr（GitHub `Zephyr73`）。README 中致谢/推荐：**Vereș Deni-Alex**（<https://www.veresdenialex.com/>，Sony Film Simulation 博主；SonyCompanion 不内置第三方配方，仅推荐其站点）；第三方库（Kotlin/AndroidX/ZXing/JSch、Inter/JetBrains Mono 字体等）见其 `THIRD_PARTY_NOTICES.md`。
 - 仓库带 `docs/PROTOCOLS_AND_HARDWARE.md`（协议与硬件实测笔记）、`docs/ARCHITECTURE.md`、`AGENTS.md` 等，**实测记录写得像本项目的 `docs/spec/`**，适合对照。
 - 在 ILCE-6700 上做了大量真机验证；也能连其他机型（靠能力探测）。作者与 Sony 无关。
 
@@ -61,6 +62,7 @@
 - 针对 **A7C 固件 2.02** 的机身侧「扩展模块（SMOD v2）」生态：`LUTSEL`/`LUTMGR`/`LCDCAL`/`PHONELINK` 等模组，提供机内 LUT、Wi-Fi 管理、手机直连（BLE 触发打开原厂「发送到智能手机」并起热点）、DLNA RAW 导出与 7790 网页管理。
 - `src/mods/phonelink/IMPLEMENTATION.md` 详述「BLE 写入触发开机热点 → 原厂视图 → DLNA RAW 运行时补丁 → 7790 HTTP 管理」的完整实现路径；`API.md` 给出对外接口（BLE 凭据格式、7790 API、错误码）。
 - 通过改写相机进程内存、预加载入口与 SD 卡载荷实现，不刷固件，但**属于固件级改造**。
+- **作者**：edwardvon（另有 `edwardvon/a7c_lut_studio` 及相关仓库）。README「致谢与许可」：**dino2048**（`ZV-E10-Custom-LUT`，架构与容器格式）、**751K**（`sony-look-bridge`，色彩科学与目标源）、**ma1co**（`Sony-PMCA-RE`，USB 服务模式协议参考）；默认滤镜为项目内离线拟合（参考 Sony Creative Look / 富士 sRGB / 理光 GR III DCP，商标归各自权利人）。
 
 ### 2.2 对本项目有用的背景认知（不采用其实现）
 
@@ -83,6 +85,7 @@
 
 - 面向 **A7C 固件 2.03** 的整套工具：`camera-module/`（SMOD v2 模组 `导图与LUT.mod`：DLNA RAW + 7790 网页管理 + PHONELINK 蓝牙唤醒）与 `android-app/`（WebView 壳 + 本地 HTML5/JS：DLNA 64321 传图、相册预览、LUT 管理/滤镜预览、NFC/扫码/蓝牙唤醒连接）。
 - 文档完整：`README.md`、`AI_DEPLOY.md`（部署与验收/回滚）、`NOTICE.md`（上游与许可，含 `ImagingEdge-Next` MIT 线索）。
+- **作者**：Evan（`chanhf`）。README「上游致谢」：**edwardvon**（`a7c_custom_lut` 与 `a7c_lut_studio`；phonelink 路线 B）、**kalicyh**（`ImagingEdge-Next`，MIT，DLNA 协议流程与扫码解析）、**Zephyr73**（`SonyCompanion`，Sony BLE `8000CC00` 特征/协议流程）、**nolan2628**（`ZVE10-Plugin`，GPL-3.0）、**HYPOXIC**（《Sony Camera BLE Control Protocol》技术文章）、**王总、郑星星儿、cmsang 以及 a7c 交流群开发者们**；`chanhf` 的 `zvlook-curves`、`zvc-lut-library` 为作者自有项目。其 `NOTICE.md` 另一并致谢 A7C 社区项目：`chanhf/sony-a7c-playback-focus-2.03`、`chanhf/sony-a7c-dualhud-2.03`、`yyffqq261020-yu/sony-a7c-fw203-adapter`、`zxc8023xiao-cell/a7c-look-focus-dualexp`。
 
 ### 3.2 对 50ni-image 有用的实测事实（A7C 2.03）
 
@@ -135,7 +138,17 @@
 
 ---
 
-## 5. 使用规则（许可与 clean-room）
+## 5. 作者与致敬名单（汇总，摘自上列各项目 README / NOTICE）
+
+> 以下名单来自各参考项目自己的 README 致谢段落与 `NOTICE.md`；本项目（50ni-image）仅作转记与感谢，与这些作者/项目**无隶属、合作或背书关系**，不代表其认可本项目。
+
+| 来源项目 | 作者 | 该项目 README / NOTICE 中致敬或提及的作者 |
+|---|---|---|
+| SonyCompanion | Zephyr（`Zephyr73`） | Vereș Deni-Alex（veresdenialex.com）；第三方库作者见其 `THIRD_PARTY_NOTICES.md` |
+| a7c_custom_lut | edwardvon | dino2048（`ZV-E10-Custom-LUT`）、751K（`sony-look-bridge`）、ma1co（`Sony-PMCA-RE`） |
+| a7c-lut-studio（索创） | Evan（`chanhf`） | edwardvon（`a7c_custom_lut`、`a7c_lut_studio`）、kalicyh（`ImagingEdge-Next`，MIT）、Zephyr73（`SonyCompanion`）、nolan2628（`ZVE10-Plugin`）、HYPOXIC（Sony Camera BLE Control Protocol）、王总、郑星星儿、cmsang、a7c 交流群开发者们；`NOTICE.md` 另致谢 `chanhf/sony-a7c-playback-focus-2.03`、`chanhf/sony-a7c-dualhud-2.03`、`yyffqq261020-yu/sony-a7c-fw203-adapter`、`zxc8023xiao-cell/a7c-look-focus-dualexp` |
+
+## 6. 使用规则（许可与 clean-room）
 
 - 上述三个项目均为 **GPL-3.0**；本项目为 **Apache-2.0**。**不复制任何源码、资源或注释文本**；只记录公开的协议事实（操作码、字段布局、时序）与工程思路，并由本项目独立实现。
 - 引用协议事实时在 `docs/spec/` 标注来源与核实状态（「公开开源项目实测，某机型」≠「A7C 已实测」）；未在 A7C 验证的一律写「待实测」。

@@ -12,6 +12,13 @@
 | ACL | edwardvon/a7c_custom_lut | `/tmp/ref-projects/a7c_phonelink_{API,README}.md`、`a7c_PATCH_PATH.md`、`a7c_BT_TRIGGER_PLAN.md`、`a7c_README.md` | `src/mods/phonelink/IMPLEMENTATION.md`（经 WebFetch 全文）、`API.md`、`PATCH_PATH.md` 等 |
 | ALS | chanhf/a7c-lut-studio | `/tmp/ref-projects/a7c-lut-studio/` | `README.md`、`AI_DEPLOY.md`、`NOTICE.md`、`android-app/app/src/main/assets/www/dlna.js`、`camera_link.js`、`SonyBleWake.java` |
 
+## 作者与致敬（转记）
+
+- SC：作者 Zephyr（`Zephyr73`）；README 致谢/推荐 Vereș Deni-Alex；第三方库见其 `THIRD_PARTY_NOTICES.md`。
+- ACL：作者 edwardvon；README 致谢 dino2048（`ZV-E10-Custom-LUT`）、751K（`sony-look-bridge`）、ma1co（`Sony-PMCA-RE`）。
+- ALS：作者 Evan（`chanhf`）；README 致谢 edwardvon、kalicyh（`ImagingEdge-Next`，MIT）、Zephyr73、nolan2628（`ZVE10-Plugin`）、HYPOXIC、王总、郑星星儿、cmsang、a7c 交流群开发者们；`NOTICE.md` 另致谢 `chanhf/sony-a7c-playback-focus-2.03`、`chanhf/sony-a7c-dualhud-2.03`、`yyffqq261020-yu/sony-a7c-fw203-adapter`、`zxc8023xiao-cell/a7c-look-focus-dualexp`。
+- 以上已同步到 `docs/REFERENCE_PROJECTS.md` §1/§2/§3 与 §5，以及根 `README.md`「参考项目与致谢」。
+
 ## 事实条目
 
 | # | 事实 | 来源 | 核实状态 | 本项目影响 |
