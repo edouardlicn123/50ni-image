@@ -1,87 +1,109 @@
 import 'package:flutter/material.dart';
 import 'package:phonekit/phonekit.dart';
-import 'package:protocol/protocol.dart';
 
-import '../../services/guid_store.dart';
+import '../../data/connection_controller.dart';
+import '../../services/camera_discovery.dart';
 
-/// Default camera endpoint while the camera acts as its own access point.
-/// M2 replaces this hard-coded address with discovery.
-const String kDefaultCameraHost = '192.168.122.1';
-const int kDefaultCameraPort = 15740;
-
-/// M1 probe screen: runs [HandshakeProbe] against the camera and shows the
-/// packet-level log. Used to settle open protocol questions on real hardware
-/// before the full session layer exists.
+/// M2 connection screen: prepare network/permissions, discover cameras, connect
+/// to a discovered endpoint or a manually entered IP, and show pairing
+/// guidance / probe logs. The M1 probe log is retained as a diagnostics view.
 class ConnectPage extends StatefulWidget {
-  const ConnectPage({super.key, this.probeOnStart = true, this.guidStore});
+  const ConnectPage({
+    super.key,
+    this.probeOnStart = true,
+    this.controller,
+  });
 
+  /// When true, prepares the network and scans on first build.
   final bool probeOnStart;
 
-  /// Persistent initiator GUID store; defaults to Android SharedPreferences.
-  final GuidStore? guidStore;
+  /// Injectable controller (tests). Defaults to a real M2 controller.
+  final ConnectionController? controller;
 
   @override
   State<ConnectPage> createState() => _ConnectPageState();
 }
 
-class _ConnectPageState extends State<ConnectPage> {
-  bool _running = false;
-  ProbeReport? _report;
+class _ConnectPageState extends State<ConnectPage> with WidgetsBindingObserver {
+  late final ConnectionController _controller;
+  late final bool _ownsController;
+  final TextEditingController _hostController =
+      TextEditingController(text: kDirectCameraHost);
+  final TextEditingController _ssidController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  bool _showWifiForm = false;
+  bool _showLogs = true;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _ownsController = widget.controller == null;
+    _controller = widget.controller ?? ConnectionController();
+    _controller.addListener(_onControllerChanged);
     if (widget.probeOnStart) {
-      Future<void>.microtask(_runProbe);
+      Future<void>.microtask(_prepareAndDiscover);
     }
   }
 
-  Future<void> _runProbe() async {
-    if (_running) return;
-    setState(() {
-      _running = true;
-      _report = null;
-    });
-    final probe = HandshakeProbe(
-      openCommand: () =>
-          SocketTransport(kDefaultCameraHost, kDefaultCameraPort),
-      openEvent: () => SocketTransport(kDefaultCameraHost, kDefaultCameraPort),
-      friendlyName: '50ni-image',
-      guidStore: widget.guidStore ?? const CameraPlatformGuidStore(),
-      timeout: const Duration(seconds: 5),
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _controller.onAppResumed();
+    }
+  }
+
+  void _onControllerChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _prepareAndDiscover() async {
+    await _controller.prepare();
+    await _controller.discover();
+  }
+
+  Future<void> _connectTo(DiscoveredCamera endpoint) async {
+    await _controller.connect(endpoint);
+  }
+
+  Future<void> _connectManual() async {
+    final host = _hostController.text.trim();
+    if (host.isEmpty) return;
+    FocusScope.of(context).unfocus();
+    await _controller.connectManual(host, kDefaultPtpPort);
+  }
+
+  Future<void> _joinWifi() async {
+    final ssid = _ssidController.text.trim();
+    if (ssid.isEmpty) return;
+    FocusScope.of(context).unfocus();
+    final ok = await _controller.joinWifi(
+      ssid,
+      password: _passwordController.text.isEmpty ? null : _passwordController.text,
     );
-    ProbeReport report;
-    try {
-      report = await probe.run();
-    } catch (e) {
-      report = ProbeReport(ok: false, logs: <String>['探测异常：$e']);
-    }
-    for (final line in report.logs) {
-      debugPrint('[probe] $line');
-    }
-    if (!mounted) return;
-    setState(() {
-      _running = false;
-      _report = report;
-    });
+    if (ok) await _controller.discover();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _controller.removeListener(_onControllerChanged);
+    if (_ownsController) _controller.dispose();
+    _hostController.dispose();
+    _ssidController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final report = _report;
-    final statusText = _running
-        ? tr('正在探测相机…')
-        : report == null
-            ? tr('尚未探测')
-            : report.ok
-                ? tr('握手成功')
-                : '${tr('握手失败')}（${report.stage ?? '?'}）';
-    final statusColor = _running || report == null
-        ? theme.colorScheme.primary
-        : report.ok
-            ? theme.colorScheme.primary
-            : theme.colorScheme.error;
+    final phase = _controller.phase;
+    final report = _controller.report;
+    final statusText = _controller.message ?? tr('尚未探测');
+    final statusColor = phase == ConnectionPhase.failed
+        ? theme.colorScheme.error
+        : theme.colorScheme.primary;
 
     return Scaffold(
       appBar: ThemedAppBar(title: tr('连接相机')),
@@ -96,7 +118,7 @@ class _ConnectPageState extends State<ConnectPage> {
                 children: <Widget>[
                   Row(
                     children: <Widget>[
-                      if (_running)
+                      if (_controller.isBusy)
                         const SizedBox(
                           width: 20,
                           height: 20,
@@ -104,9 +126,11 @@ class _ConnectPageState extends State<ConnectPage> {
                         )
                       else
                         Icon(
-                          report?.ok == true
+                          phase == ConnectionPhase.connected
                               ? Icons.check_circle_outline
-                              : Icons.error_outline,
+                              : phase == ConnectionPhase.failed
+                                  ? Icons.error_outline
+                                  : Icons.wifi_outlined,
                           color: statusColor,
                         ),
                       const SizedBox(width: 12),
@@ -121,14 +145,111 @@ class _ConnectPageState extends State<ConnectPage> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '$kDefaultCameraHost:$kDefaultCameraPort（${tr('PTP/IP，相机热点模式')}）',
+                    '${tr('PTP/IP，相机热点模式')} · ${tr('当前阶段')}：${phase.name}',
                     style: theme.textTheme.bodySmall,
                   ),
                   const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: _running ? null : _runProbe,
-                    icon: const Icon(Icons.refresh),
-                    label: Text(tr('重新探测')),
+                  Wrap(
+                    spacing: 8,
+                    children: <Widget>[
+                      FilledButton.icon(
+                        onPressed: _controller.isBusy ? null : _prepareAndDiscover,
+                        icon: const Icon(Icons.refresh),
+                        label: Text(tr('重新探测')),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => setState(() => _showWifiForm = !_showWifiForm),
+                        icon: const Icon(Icons.wifi_tethering),
+                        label: Text(tr('指定 Wi-Fi')),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_showWifiForm) ...[
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Text(tr('连接相机 Wi-Fi'), style: theme.textTheme.titleSmall),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _ssidController,
+                      decoration: InputDecoration(
+                        labelText: tr('热点名称（SSID）'),
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _passwordController,
+                      obscureText: true,
+                      decoration: InputDecoration(
+                        labelText: tr('密码（可选）'),
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    FilledButton(
+                      onPressed: _controller.isBusy ? null : _joinWifi,
+                      child: Text(tr('连接 Wi-Fi')),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Text(tr('发现的相机'), style: theme.textTheme.titleSmall),
+          const SizedBox(height: 8),
+          if (_controller.endpoints.isEmpty)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  _controller.isBusy ? tr('正在发现相机…') : tr('暂无发现结果，可使用下方手动 IP'),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            )
+          else
+            for (final endpoint in _controller.endpoints)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.photo_camera_outlined),
+                  title: Text(endpoint.address),
+                  subtitle: Text(_sourceLabel(endpoint.source)),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _controller.isBusy
+                      ? null
+                      : () => _connectTo(endpoint),
+                ),
+              ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(tr('手动连接'), style: theme.textTheme.titleSmall),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _hostController,
+                    decoration: InputDecoration(
+                      labelText: tr('相机 IP'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton(
+                    onPressed: _controller.isBusy ? null : _connectManual,
+                    child: Text(tr('连接')),
                   ),
                 ],
               ),
@@ -175,29 +296,52 @@ class _ConnectPageState extends State<ConnectPage> {
             ),
           ],
           const SizedBox(height: 12),
-          Text(tr('探测日志'), style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: SelectionArea(
-              child: Text(
-                (report?.logs.isEmpty ?? true)
-                    ? (_running ? tr('等待相机响应…') : tr('暂无日志'))
-                    : report!.logs.join('\n'),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontFamily: 'monospace',
-                  height: 1.45,
+          Row(
+            children: <Widget>[
+              Text(tr('探测日志'), style: theme.textTheme.titleSmall),
+              const SizedBox(width: 8),
+              IconButton(
+                onPressed: () => setState(() => _showLogs = !_showLogs),
+                icon: Icon(_showLogs ? Icons.expand_less : Icons.expand_more),
+                tooltip: tr('展开/收起'),
+              ),
+            ],
+          ),
+          if (_showLogs) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: SelectionArea(
+                child: Text(
+                  (report?.logs.isEmpty ?? true)
+                      ? (_controller.isBusy ? tr('等待相机响应…') : tr('暂无日志'))
+                      : report!.logs.join('\n'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontFamily: 'monospace',
+                    height: 1.45,
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
+  }
+
+  String _sourceLabel(DiscoverySource source) {
+    switch (source) {
+      case DiscoverySource.direct:
+        return tr('直连热点');
+      case DiscoverySource.ssdp:
+        return tr('SSDP 发现');
+      case DiscoverySource.manual:
+        return tr('手动输入');
+    }
   }
 }
