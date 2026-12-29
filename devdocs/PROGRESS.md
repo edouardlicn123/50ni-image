@@ -6,11 +6,11 @@
 | 项 | 值 |
 |---|---|
 | 截至日期 | 2026-12-29 |
-| 当前阶段 | **M1 完成**：M1-1～M1-6 全部实现并在本机 2.03 真机验证通过（持久 GUID 握手 + `GetDeviceInfo` + `0x9209` 属性表 97 项逐条打印 + 收到 `0xC203` 事件）；`0x9209` 数据集实测补上 8 字节头并入库真机 dump fixture；M0 余 B2（②③④）与 B3 抓包等用户；可开始 M2。真机诊断实验代码已清理并补测提交（`PtpObjectInfo`、存储枚举/对象信息/删除/按键控制/内容传输模式会话 API + `CameraDiagnostics`，默认不启用；B2 ②③④ 结论仍未闭环，见 §7 2026-12-29 清理条）。外部参考项目调研完成（SonyCompanion / a7c_custom_lut / a7c-lut-studio / sevensee，评估见 `docs/REFERENCE_PROJECTS.md`，决策 D22/D23） |
-| 当前里程碑 | M1 · 协议核心（**完成**）→ 下一步 M2 · Flutter 外壳与连接体验 |
-| 总体完成度 | 里程碑 1/8（M1 完成）；M0 2/6 任务完成（M0-4、M0-6），M0-3 工具完成待实测 fixture；M1-1～M1-6 全部完成并真机验证（M1-5 真机 97 项属性打印 + 真机 dump fixture）；协议规格 `docs/spec/` 8 篇 + 抓包手册 + 参考项目评估 1 篇 + 外参笔记 1 篇已就绪；Dart 6323 行（lib，测试另 4246）/ Kotlin 63 行；Dart 单测 125（protocol 104 / replay 9 / device 5 / app 5 / plugin 2）+ Python 23；回放 fixture 1（合成）/ 实测 0（另有真机属性 dump golden 1：`a7c_2.03_properties.bin`） |
+| 当前阶段 | **M1 完成**：M1-1～M1-6 全部实现并在本机 2.03 真机验证通过（持久 GUID 握手 + `GetDeviceInfo` + `0x9209` 属性表 97 项逐条打印 + 收到 `0xC203` 事件）；`0x9209` 数据集实测补上 8 字节头并入库真机 dump fixture；M0 余 B2（②③④）与 B3 抓包等用户；可开始 M2。真机诊断实验代码已清理并补测提交（`PtpObjectInfo`、存储枚举/对象信息/删除/按键控制/内容传输模式会话 API + `CameraDiagnostics`，默认不启用；B2 ②③④ 结论仍未闭环，见 §7 2026-12-29 清理条）。外部参考项目调研完成（SonyCompanion / a7c_custom_lut / a7c-lut-studio / sevensee，评估见 `docs/REFERENCE_PROJECTS.md`，决策 D22/D23）；**M2 连接体验已实现（M2-1～M2-5，待用户真机验收）**：`camera_platform` 网络绑定/权限/MulticastLock/事件流、Dart 发现服务与连接控制器、连接页，全仓库离线回归全绿 + debug APK 构建通过 |
+| 当前里程碑 | M1 · 协议核心（**完成**）→ M2 · Flutter 外壳与连接体验（**实现完成，待用户真机验收**）→ 下一步 M3 · 取景与状态 |
+| 总体完成度 | 里程碑 1/8（M1 完成）；M0 2/6 任务完成（M0-4、M0-6），M0-3 工具完成待实测 fixture；M1-1～M1-6 全部完成并真机验证（M1-5 真机 97 项属性打印 + 真机 dump fixture）；协议规格 `docs/spec/` 8 篇 + 抓包手册 + 参考项目评估 1 篇 + 外参笔记 1 篇已就绪；Dart 6323+ 行（lib，测试另 4246+）/ Kotlin 63+ 行；Dart 单测 145（protocol 104 / replay 9 / device 5 / app 15 / plugin 7）+ Python 23；回放 fixture 1（合成）/ 实测 0（另有真机属性 dump golden 1：`a7c_2.03_properties.bin`） |
 | 仓库 | `/media/edo/data/git/50ni-image`（branch `main`，remote `origin` = `git@github.com:edouardlicn123/50ni-image.git`） |
-| 最近一次提交 | 本次：新增参考项目 sevensee 评估（`docs/REFERENCE_PROJECTS.md` §4、README 致谢表、外参笔记与能力文档 5 GHz 注记，决策 D23）；此前 `2f32156` 作者与致谢名单、`1d24c1a` 参考项目评估、`72d3cbb` 诊断 API 清理补测 |
+| 最近一次提交 | 本次：M2 连接体验（M2-1～M2-5，见 §7 2026-12-29 M2 条，决策 D24）；此前 `87e0b53` sevensee 评估、`66e17bc` 外参本地副本路径、`2f32156` 作者与致谢名单 |
 
 ---
 
@@ -20,7 +20,7 @@
 |---|---|---|---|---|---|---|
 | **M0** | 验证与回放底座 | 3 天 | **进行中**（部分阻塞：实机项等用户；离线部分已完成） | 2/6 任务完成（M0-4、M0-6）；M0-3 工具完成、实测 fixture 待 B3 | 4 项实机验证有结论；3 组抓包并转出 fixture；回放引擎重放一次完整握手（`dart test`）；LICENSE 就位 + Flutter 工程骨架 | M0-4 `9fbcf89`；M0-6 `e848d81` + `e098a1b`（debug APK 已装到 GIA-AN00 / Android 12 启动通过）；M0-3 `0ca8de7`；docs/spec + 抓包手册见本次提交；见 §2 |
 | M1 | 协议核心 | 5 天 | **完成** | 6/6 任务完成（M1-1～M1-6 全部实现并真机验证） | 回放全流程通过；单测 ≥ 40（已达 87）；真机探测屏连上并打印设备信息 + 属性表（2.03 实测 97 项）+ 收到事件（已通过） | `packages/protocol`：`packet/*` 编解码、`SocketTransport`、`FrameChannel`、`TransactionEngine`、`EventChannel`/`Handshake`/`CameraSession`（事件泵、SDIO 初始化状态机、`DeviceInfo` 解码、属性表拉取 `0x9209` 与 `refreshProperties`）、`session/guid_store.dart`（`GuidStore`/`MemoryGuidStore`/hex 解析与掩码）、`session/pairing.dart`（`PairingIdentity`/`Pairing`/`PairingGuidance`/`PairingRequiredException`）；`sdio/property_codec.dart` + `model/device_property_code.dart`；`packages/device` 的 `A7cProfile`/`CameraCapabilities`；App `services/guid_store.dart` + `camera_platform` SharedPreferences；全部真机 2.03 通过；`0x9209` 实测 8B 头 + 97 条（`GetSet=1` 48、可写 31），真机 dump 脱敏为 `packages/protocol/test/fixtures/a7c_2.03_properties.bin`；见 §7 2026-12-29 M1 收尾条 |
-| M2 | Flutter 外壳与连接体验 | 4 天 | 未开始 | 0% | 自动发现并连上；断 Wi-Fi 重连成功；权限拒绝有可读提示 | 依赖 M1 |
+| M2 | Flutter 外壳与连接体验 | 4 天 | **待验收**（实现完成，等用户真机） | 5/5 任务实现（M2-1～M2-5），0/3 真机验收项 | 自动发现并连上；断 Wi-Fi 重连成功；权限拒绝有可读提示 | 依赖 M1；离线全绿（Dart 145 + Python 23）+ debug APK 构建通过；真机三项待用户按 `HANDOFF.md` 验收 |
 | M3 | 取景与状态 | 3 天 | 未开始 | 0% | 取景 ≥ 10fps；相机模式切换 UI 跟随；回前台不黑屏 | 依赖 M2 |
 | M4 | 拍摄与录像 | 5 天 | 未开始 | 0% | 真实拍照成功；录像 10s 起停事件一致；改 3 个参数相机确认 | 依赖 M3 |
 | M5 | 卡内浏览与下载（智能控制） | 5 天 | 未开始 | 0% | 浏览 100+ 项不崩；下 JPEG+视频成功；杀进程可续传 | 依赖 M4；结论受 M0-1 影响 |
@@ -96,6 +96,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | D21 | 2026-12-29 | **真机诊断 API 收归协议包（默认不启用）**：`OperationCode` 补 `GetStorageIDs/GetObjectHandles/GetObjectInfo/DeleteObject/GetPartialObject`，`SdioOperationCode` 补 `0x9205/0x9207/0x9212`，新增 `ControlCode`/`ControlValue` 与响应码名称；`PtpObjectInfo` 编解码；`CameraSession` 增 `executeRaw/getStorageIds/getObjectHandles/getObjectInfo/deleteObject/controlDevice/setContentsTransferMode`；`CameraDiagnostics` 实验套件（A=`0x9209 [1]`、C=录像键抽样、R=内容传输模式+枚举+仅删实验期间新建对象）默认关闭（`HandshakeProbe.runExperiments=false`，`CameraDiagnostics.runContentsTransfer=false`），App 常规连接路径不触发任何实验或删除 | `packages/protocol` 新 API 单测 + `FakeCamera` 补对象/DataOut 支持；`docs/spec/05` 回填 `[1]` 头 |
 | D22 | 2026-12-29 | **外部参考项目纳入只读参考**：记录 `Zephyr73/SonyCompanion`、`edwardvon/a7c_custom_lut`（含 `phonelink/IMPLEMENTATION.md`）、`chanhf/a7c-lut-studio` 为外部参考（均 GPL-3.0，与本项目 Apache-2.0 不兼容）：**只借协议事实与思路，不拷代码**；**不采用**机身模组/固件补丁/A7C 的 LUT 渲染（超 V1 范围、触及 clean-room 红线）；M2 吸收网络绑定/发现/扫码，M5 备选 DLNA 64321（JPG/视频、RAW 需模组），B2 ② 新增 RemoteTransfer 核查方向、④ 新增模式/属性语义核查方向；引用事实须标来源与核实状态 | `docs/REFERENCE_PROJECTS.md`、`devdocs/design/03-external-reference-notes.md`、`docs/spec/04/07`、`docs/A7C_CAPABILITY.md` |
 | D23 | 2026-12-29 | **补入 `ProductivityToys/sevensee`（SevenSee）为同赛道产品参考**：仓库仅 README + 安装指南（无源码、无 LICENSE，闭源），机内服务 + 配套 App 路线（固件 2.00）**不采用**；仅记录产品/交互思路（配对三入口、脱敏诊断反馈、安装器回滚/旁路）与 5 GHz 速度自述（~4.8 MB/s，属相机接入外部 5 GHz AP 且依赖机内服务，**不等于原厂 P2P 热点支持 5 GHz**，5 GHz 待核实项保留）；README 致谢转记作者 Productivity Toys 与 @SummerMrX（夏天） | `docs/REFERENCE_PROJECTS.md` §0/§4/§5/§6/§7、`devdocs/design/03-external-reference-notes.md`、`docs/A7C_CAPABILITY.md`、`README.md` |
+| D24 | 2026-12-29 | **M2 连接体验实现（离线可测，真机待验收）**：`camera_platform` 加 `bindCurrentWifiNetwork`/`requestCameraNetwork`（`WifiNetworkSpecifier`，去 INTERNET capability）/MulticastLock/`NetworkCallback` 事件流与 Android 13+ `NEARBY_WIFI_DEVICES` 权限流；Dart 侧 `CameraDiscovery`（直连 `192.168.122.1` 优先 + SSDP M-SEARCH，可注入探测）+ `ConnectionController`（权限→绑定→发现→握手→`available`/`lost` 与回前台指数退避重连）；连接页接入发现列表/手动 IP/指定 SSID/配对引导，保留探测日志。Dart `dart:io` Socket 走相机网络靠进程级 `bindProcessToNetwork`（对应参考项目的 `network.socketFactory`）；只借思路不拷 GPL 代码。真机验收由用户完成，AI 不声称真机通过 | `camera_platform/lib/camera_platform.dart`、`camera_platform/android/.../CameraPlatformPlugin.kt`、`app/lib/data/{network_bridge,connection_controller}.dart`、`app/lib/services/camera_discovery.dart`、`app/lib/features/connect/connect_page.dart`、`app/test/*`、新增单测 20 个 |
 
 ---
 
@@ -118,7 +119,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | 指标 | 当前 | M1 目标 | M5 目标 |
 |---|---|---|---|
 | 代码行数（Dart + Kotlin，不含生成） | Dart 6323（lib）+ 4246（test）+ Kotlin 63 | — | — |
-| 单测数 | Dart 125（protocol 104 / protocol_replay 9 / device 5 / app 5 / plugin 2）+ Python 23（`tools/`） | ≥ 40（Dart）+ tools 保持全绿 | — |
+| 单测数 | Dart 145（protocol 104 / protocol_replay 9 / device 5 / app 15 / plugin 7）+ Python 23（`tools/`） | ≥ 40（Dart）+ tools 保持全绿 | — |
 | 回放 fixture 数 | 1（合成 `synthetic_handshake`）/ 实测 0（等 B3）；另 golden：真机属性 dump `a7c_2.03_properties.bin` | 3（实测）+ 合成 | — |
 | 回放用例数 | 1 条完整握手回放（`replay_handshake_test.dart`，另含拆帧/乱序/错误 opCode/截断 4 条边界用例） | ≥ 1/opcode（用到的） | — |
 | 版本 tag | 无 | `v0.1.0` | `v0.4.0` |
@@ -306,6 +307,16 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 - 结论：机内服务/固件改造路线**不采用**；仅作同赛道产品与交互参考（配对入口、脱敏诊断反馈、安装器回滚），并记录 5 GHz 自述的适用场景（相机作 STA 接入外部 5 GHz AP，非原厂 P2P 热点）供 `A7C_CAPABILITY.md` §5 第 8 条参考。
 - 更新：`docs/REFERENCE_PROJECTS.md` 增 §4（原综合评估→§5、作者与致敬→§6、使用规则→§7）并补 sevensee 行；`README.md`「参考项目与致谢」加 sevensee 行；`docs/README.md` 描述；`docs/A7C_CAPABILITY.md` §4 5GHz 行、§1.4 待核实项、§5 第 8 条；`docs/spec/04`、`devdocs/HANDOFF.md` 章节引用 §4→§5；`devdocs/design/03-external-reference-notes.md` 加 SSE 来源、作者与事实 21–25；`PROGRESS.md` 加 D23、状态/提交行。
 - 纯文档变更，未改代码；相对链接自检通过。**下一步**不变：B2 ② 先核实 `GetDeviceInfo` 操作码是否含 `0x923B`–`0x923E`、录像键 `0x500E` 档位；B3 抓包等用户；离线可开 M2。
+
+### 2026-12-29 · M2 连接体验实现（M2-1～M2-5，离线全绿，真机待验收）
+- 按 `IMPLEMENTATION_PLAN.md` M2 与外参思路（SonyCompanion / a7c-lut-studio，仅借思路不拷 GPL 代码）实现：
+  - **M2-1 网络底座**：`camera_platform` Kotlin 新增 `bindCurrentWifiNetwork`（优先无 INTERNET 的 Wi-Fi，即相机直连 AP）、`requestCameraNetwork`（`WifiNetworkSpecifier` + 去 `NET_CAPABILITY_INTERNET` + 超时）、`unbindProcessNetwork`、`acquireMulticastLock`/`releaseMulticastLock`、`EventChannel` `dev.fiftyni.image/camera_network_events`（仅推 `available`/`lost` 类型，无 SSID/BSSID）；Dart facade 与 8 个单测。Manifest 补 `ACCESS_NETWORK_STATE`/`CHANGE_NETWORK_STATE`/`ACCESS_WIFI_STATE`/`CHANGE_WIFI_MULTICAST_STATE`。
+  - **M2-2 权限流**：`ActivityAware` + `PluginRegistry.RequestPermissionsResultListener` 请求 Android 13+ `NEARBY_WIFI_DEVICES`（`neverForLocation`），`hasNetworkPermissions`/`requestNetworkPermissions`；拒绝后连接页给出降级提示（手动连接相机 Wi-Fi）与 2 个单测。
+  - **M2-4 连接页**：`app/lib/services/camera_discovery.dart`（直连 `192.168.122.1` 优先、SSDP M-SEARCH 解析 LOCATION、可注入 `prober`/`ssdp`）；`app/lib/data/network_bridge.dart` + `connection_controller.dart`（状态机 `idle/preparing/discovering/connecting/connected/failed`、权限→绑定→发现→握手、配对引导）；`connect_page.dart` 改为发现列表/手动 IP/指定 SSID/探测日志折叠，保留 M1 探测屏能力；4  discovery + 5 controller + 2 widget 单测与中英词条。
+  - **M2-5 断线重连**：监听 Wi-Fi `available`/`lost` 事件 + `WidgetsBindingObserver` 回前台，指数退避（1s→30s 上限）重连上次端点（2 个单测覆盖断线态与重连）。
+- **验证**：`dart analyze`/`flutter analyze` 全包无问题；离线回归全绿（protocol 104 / replay 9 / device 5 / app 15 / plugin 7 + Python 23，共 Dart 145 + Python 23）；用 `/tmp/50ni-build` 副本 + `LD_PRELOAD=/tmp/nofutimes.so` 构建 debug APK 通过（Kotlin 编译验证，含一次 `PluginRegistry.RequestPermissionsResultListener` 接口修正）。
+- **真机验收待用户**（AI 不声称真机通过）：① 相机热点开启后自动发现并连上；② 断 Wi-Fi 后重连成功；③ 拒绝 `NEARBY_WIFI_DEVICES` 权限有可读提示并可用手动 IP 兜底。做法见 [HANDOFF.md](HANDOFF.md) §4 新增条。
+- **下一步**：用户对 M2 三项真机验收并回填；随后离线可开 M3（LiveView `GetObject 0xFFFFC002` + 取景帧队列），B2 ②③④/B3 仍等用户。
 
 ---
 

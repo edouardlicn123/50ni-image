@@ -64,6 +64,15 @@
 
 注意：diag3/4 曾向相机发过录像键 Down 并可能停留在按下/录像态；diag5/6/7 开始时 `MovieRecordingState=0` 且结束时未在录像，但**请用户检查相机屏幕**确认没有残留录像或模式异常（如异常可重启相机）。
 
+## 3.5 M2 连接体验实现（2026-12-29 下午，离线全绿，真机待验收）
+
+- 已按 `IMPLEMENTATION_PLAN.md` M2 与外参思路实现 M2-1～M2-5（决策 D24，见 `PROGRESS.md` §7）：
+  - `camera_platform`：`bindCurrentWifiNetwork`/`requestCameraNetwork`（`WifiNetworkSpecifier` + 去 INTERNET capability）/MulticastLock/`NetworkCallback` 事件流 + Android 13+ `NEARBY_WIFI_DEVICES` 权限流。Dart `dart:io` Socket 走相机网络靠进程级 `bindProcessToNetwork`。
+  - `app/lib/services/camera_discovery.dart`：直连 `192.168.122.1` 优先 + SSDP M-SEARCH。
+  - `app/lib/data/{network_bridge,connection_controller}.dart`：权限→绑定→发现→握手→断线/回前台指数退避重连。
+  - `app/lib/features/connect/connect_page.dart`：发现列表 / 手动 IP / 指定 SSID / 配对引导 / 探测日志折叠（M1 探测屏能力保留）。
+- **离线验证**：Dart 145 + Python 23 全绿，debug APK 构建通过（Kotlin 编译验证）。**未做真机验收**（AI 不声称真机通过）。
+
 ## 4. 下一步建议（按优先级）
 
 1. ~~**先清理未提交代码并落一个可回退的提交**~~（已完成，见 PROGRESS §7）：
@@ -79,7 +88,8 @@
    - 删除：拿到真实 object handle 后测 `DeleteObject`；不要再用 `0xFFFFFFFF` 探测。
    - 若真机方向卡住，别阻塞：把实验结论以「待验证/未知」记入 `docs/A7C_CAPABILITY.md` §5 与 `PROGRESS.md` R2，转去 M2。
 3. **B3 三段抓包**（等用户按 `devdocs/capture-manual.md` 执行；笔记本热点中继），产出实测 fixture 入库。
-4. **M2 连接体验**（可完全离线开工）：网络底座（`requestNetwork`/`bindProcessToNetwork`）、权限流（Android 12+ `NEARBY_WIFI_DEVICES`/位置）、连接页发现/手动 IP/配对引导/重连，把 `Pairing` 接入正式流程。设计参考 `devdocs/IMPLEMENTATION_PLAN.md` M2 条目与 `app/lib/features/connect/connect_page.dart`；外参做法（来自 SonyCompanion / a7c-lut-studio，只借思路）：`WifiNetworkSpecifier` 选网 + 到相机 IP 的 Socket 全部走 `network.socketFactory`（否则走蜂窝）、SSDP 发现与 `/24` 扫描、扫码 `W01:`/`WIFI:` 解析（见 `docs/REFERENCE_PROJECTS.md` §1.2/§3.2）。
+4. **M2 三项真机验收（用户执行，回填 `PROGRESS.md` M2 行）**：安装新 debug APK（`/tmp/50ni-build/app/build/app/outputs/flutter-apk/app-debug.apk`），手机连相机热点 `DIRECT-xx:ILCE-7C`：① 打开 App 观察是否自动发现 `192.168.122.1:15740` 并握手成功（探测日志显示属性表 97 项）；② 断开 Wi-Fi 再连回，观察是否自动重连成功；③ 拒绝 `NEARBY_WIFI_DEVICES` 权限，确认有可读降级提示且手动 IP 仍可用。若发现列表未出现，可直接用「手动连接」填 `192.168.122.1`；若 SSDP 无响应，直连探测仍应工作。
+5. **M3 取景与状态**（可完全离线开工）：LiveView `GetObject 0xFFFFC002` 轮询（33ms 节流、帧队列长度 1、JPEG 经 `Image.memory` 显示）、状态栏（电量/模式/参数）、回前台不黑屏；外参参考 `SonyLiveViewParser` 的三档宽松解析（见 `docs/REFERENCE_PROJECTS.md` §1.2）。
 
 ## 5. 环境与常用命令
 
