@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:camera_platform/camera_platform.dart';
 import 'package:flutter/foundation.dart';
 import 'package:protocol/protocol.dart';
 
@@ -84,7 +85,18 @@ class ConnectionController extends ChangeNotifier {
   bool permissionGranted = false;
   bool networkBound = false;
 
-  bool get isBusy => phase == ConnectionPhase.preparing ||
+  /// Camera-like hotspots found by the last [scanWifi] (best first).
+  List<WifiNetworkInfo> cameraWifiNetworks = <WifiNetworkInfo>[];
+
+  /// All visible SSIDs from the last [scanWifi].
+  List<WifiNetworkInfo> visibleWifiNetworks = <WifiNetworkInfo>[];
+
+  /// User-facing status / failure hint from [scanWifi].
+  String? wifiScanMessage;
+  bool wifiScanBusy = false;
+
+  bool get isBusy =>
+      phase == ConnectionPhase.preparing ||
       phase == ConnectionPhase.discovering ||
       phase == ConnectionPhase.connecting;
 
@@ -105,7 +117,8 @@ class ConnectionController extends ChangeNotifier {
       }
       networkBound = await bridge.bindCurrentWifiNetwork();
       await bridge.acquireMulticastLock();
-      _setPhase(ConnectionPhase.idle, message: networkBound ? '已绑定相机网络' : '未检测到 Wi-Fi，请手动连接相机热点');
+      _setPhase(ConnectionPhase.idle,
+          message: networkBound ? '已绑定相机网络' : '未检测到 Wi-Fi，请手动连接相机热点');
       return true;
     } catch (e) {
       _setPhase(ConnectionPhase.failed, message: '网络准备失败：$e');
@@ -140,12 +153,57 @@ class ConnectionController extends ChangeNotifier {
       endpoints = await discovery.discover();
       _setPhase(
         ConnectionPhase.idle,
-        message: endpoints.isEmpty ? '未发现相机，请确认相机热点已开启' : '发现 ${endpoints.length} 台相机',
+        message: endpoints.isEmpty
+            ? '未发现相机：请先连接相机热点，或点「检测相机 Wi-Fi」'
+            : '发现 ${endpoints.length} 台相机',
       );
       return endpoints;
     } catch (e) {
       _setPhase(ConnectionPhase.failed, message: '发现失败：$e');
       return <DiscoveredCamera>[];
+    }
+  }
+
+  /// Scans visible Wi-Fi SSIDs and keeps Sony-camera-like hotspots
+  /// (`DIRECT-xxxx:ILCE-7C` etc.) so the user can join one with a tap.
+  ///
+  /// Requests location permission when needed; failures are reported in
+  /// [wifiScanMessage] instead of throwing.
+  Future<void> scanWifi() async {
+    if (wifiScanBusy || isBusy) return;
+    wifiScanBusy = true;
+    wifiScanMessage = null;
+    cameraWifiNetworks = <WifiNetworkInfo>[];
+    visibleWifiNetworks = <WifiNetworkInfo>[];
+    _notify();
+    try {
+      var granted = await bridge.hasWifiScanPermissions();
+      if (!granted) granted = await bridge.requestWifiScanPermissions();
+      if (!granted) {
+        wifiScanMessage = '未授予定位权限，无法扫描 Wi-Fi：可在系统设置授权后重试，或手动连接相机热点';
+        return;
+      }
+      final outcome = await bridge.scanWifiNetworks();
+      if (!outcome.ok) {
+        wifiScanMessage = switch (outcome.error!) {
+          WifiScanError.permissionDenied =>
+            '未授予定位权限，无法扫描 Wi-Fi：可在系统设置授权后重试，或手动连接相机热点',
+          WifiScanError.locationDisabled => '系统定位服务未开启：请打开手机定位后重试扫描 Wi-Fi',
+          WifiScanError.wifiDisabled => '手机 Wi-Fi 未开启',
+          WifiScanError.unavailable => 'Wi-Fi 扫描不可用：请手动连接相机热点，或用下方手动 IP',
+        };
+        return;
+      }
+      visibleWifiNetworks = outcome.networks;
+      cameraWifiNetworks = rankCameraWifiNetworks(outcome.networks);
+      wifiScanMessage = cameraWifiNetworks.isNotEmpty
+          ? '发现 ${cameraWifiNetworks.length} 个疑似相机热点'
+          : '未发现索尼相机热点（可见 ${outcome.networks.length} 个 Wi-Fi）';
+    } catch (e) {
+      wifiScanMessage = 'Wi-Fi 扫描失败：$e';
+    } finally {
+      wifiScanBusy = false;
+      _notify();
     }
   }
 
@@ -184,19 +242,24 @@ class ConnectionController extends ChangeNotifier {
   /// only when a previous endpoint was selected and we are not connected.
   void _onNetworkEvent(String type) {
     if (type == 'lost') {
-      if (phase == ConnectionPhase.connected || phase == ConnectionPhase.connecting) {
+      if (phase == ConnectionPhase.connected ||
+          phase == ConnectionPhase.connecting) {
         _setPhase(ConnectionPhase.failed, message: '相机网络已断开');
       }
       return;
     }
     if (type != 'available') return;
-    if (selected == null || phase == ConnectionPhase.connected || isBusy) return;
+    if (selected == null || phase == ConnectionPhase.connected || isBusy) {
+      return;
+    }
     _scheduleReconnect();
   }
 
   /// Called when the app returns to the foreground (M2-5 lifecycle hook).
   void onAppResumed() {
-    if (selected == null || phase == ConnectionPhase.connected || isBusy) return;
+    if (selected == null || phase == ConnectionPhase.connected || isBusy) {
+      return;
+    }
     _scheduleReconnect();
   }
 
@@ -211,7 +274,9 @@ class ConnectionController extends ChangeNotifier {
     _reconnectTimer = Timer(delay, () async {
       _reconnectTimer = null;
       final endpoint = selected;
-      if (endpoint == null || phase == ConnectionPhase.connected || isBusy) return;
+      if (endpoint == null || phase == ConnectionPhase.connected || isBusy) {
+        return;
+      }
       await bridge.bindCurrentWifiNetwork();
       await connect(endpoint);
     });
@@ -225,6 +290,10 @@ class ConnectionController extends ChangeNotifier {
   void _setPhase(ConnectionPhase next, {String? message}) {
     phase = next;
     if (message != null) this.message = message;
+    _notify();
+  }
+
+  void _notify() {
     if (!hasListeners) return;
     notifyListeners();
   }

@@ -89,11 +89,74 @@ class _ConnectPageState extends State<ConnectPage> with WidgetsBindingObserver {
     final ssid = _ssidController.text.trim();
     if (ssid.isEmpty) return;
     FocusScope.of(context).unfocus();
-    final ok = await _controller.joinWifi(
+    await _joinAndConnect(
       ssid,
-      password: _passwordController.text.isEmpty ? null : _passwordController.text,
+      _passwordController.text.isEmpty ? null : _passwordController.text,
     );
-    if (ok) await _controller.discover();
+  }
+
+  Future<void> _scanWifi() async {
+    FocusScope.of(context).unfocus();
+    await _controller.scanWifi();
+  }
+
+  /// Joins [ssid], re-discovers the camera on that link and auto-connects when
+  /// exactly one endpoint answers.
+  Future<void> _joinAndConnect(String ssid, String? password) async {
+    final ok = await _controller.joinWifi(ssid, password: password);
+    if (!ok) return;
+    final found = await _controller.discover();
+    if (found.isNotEmpty) {
+      await _controller.connect(found.first);
+    }
+  }
+
+  Future<void> _showJoinDialog(String ssid) async {
+    final passwordController = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr('连接相机 Wi-Fi')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(ssid, style: Theme.of(dialogContext).textTheme.titleSmall),
+            const SizedBox(height: 8),
+            TextField(
+              controller: passwordController,
+              obscureText: true,
+              decoration: InputDecoration(
+                labelText: tr('密码（可选）'),
+                helperText: tr('相机屏幕显示的密码；无密码留空'),
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(tr('取消')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(tr('连接 Wi-Fi')),
+          ),
+        ],
+      ),
+    );
+    final password =
+        passwordController.text.isEmpty ? null : passwordController.text;
+    passwordController.dispose();
+    if (confirmed != true || !mounted) return;
+    await _joinAndConnect(ssid, password);
+  }
+
+  String _signalLabel(int rssi) {
+    if (rssi >= -60) return tr('信号强');
+    if (rssi >= -75) return tr('信号中');
+    return tr('信号弱');
   }
 
   @override
@@ -165,12 +228,23 @@ class _ConnectPageState extends State<ConnectPage> with WidgetsBindingObserver {
                     spacing: 8,
                     children: <Widget>[
                       FilledButton.icon(
-                        onPressed: _controller.isBusy ? null : _prepareAndDiscover,
+                        onPressed:
+                            _controller.isBusy ? null : _prepareAndDiscover,
                         icon: const Icon(Icons.refresh),
                         label: Text(tr('重新探测')),
                       ),
                       OutlinedButton.icon(
-                        onPressed: () => setState(() => _showWifiForm = !_showWifiForm),
+                        key: const ValueKey<String>('scan-wifi-button'),
+                        onPressed:
+                            _controller.isBusy || _controller.wifiScanBusy
+                                ? null
+                                : _scanWifi,
+                        icon: const Icon(Icons.wifi_find),
+                        label: Text(tr('检测相机 Wi-Fi')),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            setState(() => _showWifiForm = !_showWifiForm),
                         icon: const Icon(Icons.wifi_tethering),
                         label: Text(tr('指定 Wi-Fi')),
                       ),
@@ -222,6 +296,65 @@ class _ConnectPageState extends State<ConnectPage> with WidgetsBindingObserver {
               ),
             ),
           ],
+          if (_controller.wifiScanBusy ||
+              _controller.wifiScanMessage != null ||
+              _controller.cameraWifiNetworks.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            tr('检测到的相机热点'),
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ),
+                        if (_controller.wifiScanBusy)
+                          const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                      ],
+                    ),
+                    if (_controller.wifiScanMessage != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        _controller.wifiScanMessage!,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                    for (final network in _controller.cameraWifiNetworks)
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.wifi_tethering_outlined),
+                        title: Text(network.ssid),
+                        subtitle: Text(
+                          '${tr('疑似索尼相机热点')} · ${_signalLabel(network.rssi)}',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => _showJoinDialog(network.ssid),
+                      ),
+                    if (_controller.cameraWifiNetworks.isEmpty &&
+                        !_controller.wifiScanBusy &&
+                        !_controller.isBusy) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        tr('提示：相机需开启「使用智能手机控制」并停在等待连接界面'),
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Text(tr('发现的相机'), style: theme.textTheme.titleSmall),
           const SizedBox(height: 8),
@@ -230,7 +363,9 @@ class _ConnectPageState extends State<ConnectPage> with WidgetsBindingObserver {
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Text(
-                  _controller.isBusy ? tr('正在发现相机…') : tr('暂无发现结果，可使用下方手动 IP'),
+                  _controller.isBusy
+                      ? tr('正在发现相机…')
+                      : tr('暂无发现结果，可点「检测相机 Wi-Fi」或使用下方手动 IP'),
                   style: theme.textTheme.bodySmall,
                 ),
               ),
@@ -243,9 +378,7 @@ class _ConnectPageState extends State<ConnectPage> with WidgetsBindingObserver {
                   title: Text(endpoint.address),
                   subtitle: Text(_sourceLabel(endpoint.source)),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: _controller.isBusy
-                      ? null
-                      : () => _connectTo(endpoint),
+                  onTap: _controller.isBusy ? null : () => _connectTo(endpoint),
                 ),
               ),
           const SizedBox(height: 12),

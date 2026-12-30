@@ -119,4 +119,93 @@ class CameraPlatform {
     final ok = await channel.invokeMethod<bool>('requestNetworkPermissions');
     return ok ?? false;
   }
+
+  /// Whether runtime permissions needed to scan Wi-Fi SSIDs (fine location)
+  /// are granted.
+  static Future<bool> hasWifiScanPermissions() async {
+    final ok = await channel.invokeMethod<bool>('hasWifiScanPermissions');
+    return ok ?? false;
+  }
+
+  /// Requests missing Wi-Fi scan permissions (fine location / nearby Wi-Fi).
+  static Future<bool> requestWifiScanPermissions() async {
+    final ok = await channel.invokeMethod<bool>('requestWifiScanPermissions');
+    return ok ?? false;
+  }
+
+  /// Lists visible Wi-Fi SSIDs sorted by signal strength.
+  ///
+  /// Expected failures (permission denied, location services off, Wi-Fi off)
+  /// are returned in [WifiScanOutcome.error] instead of throwing.
+  static Future<WifiScanOutcome> scanWifiNetworks() async {
+    final raw = await channel.invokeMethod<dynamic>('scanWifiNetworks');
+    if (raw is! Map) {
+      return const WifiScanOutcome.failed(WifiScanError.unavailable);
+    }
+    final list = raw['networks'];
+    final networks = <WifiNetworkInfo>[];
+    if (list is List) {
+      for (final item in list) {
+        if (item is! Map) continue;
+        final ssid = item['ssid'];
+        if (ssid is! String || ssid.trim().isEmpty) continue;
+        final rssi = item['rssi'];
+        networks.add(WifiNetworkInfo(
+          ssid: ssid,
+          rssi: rssi is int ? rssi : 0,
+        ));
+      }
+    }
+    final errorCode = raw['error'];
+    WifiScanError? error;
+    switch (errorCode) {
+      case 'permission_denied':
+        error = WifiScanError.permissionDenied;
+        break;
+      case 'location_disabled':
+        error = WifiScanError.locationDisabled;
+        break;
+      case 'wifi_disabled':
+        error = WifiScanError.wifiDisabled;
+        break;
+      case null:
+        error = null;
+        break;
+      default:
+        error = WifiScanError.unavailable;
+    }
+    return WifiScanOutcome(networks: networks, error: error);
+  }
+}
+
+/// A Wi-Fi network reported by [CameraPlatform.scanWifiNetworks].
+class WifiNetworkInfo {
+  const WifiNetworkInfo({required this.ssid, required this.rssi});
+
+  final String ssid;
+  final int rssi;
+
+  @override
+  String toString() => 'WifiNetworkInfo($ssid, $rssi)';
+}
+
+/// Why a Wi-Fi scan could not list networks.
+enum WifiScanError {
+  permissionDenied,
+  locationDisabled,
+  wifiDisabled,
+  unavailable,
+}
+
+/// Result of [CameraPlatform.scanWifiNetworks].
+class WifiScanOutcome {
+  const WifiScanOutcome({required this.networks, this.error});
+
+  const WifiScanOutcome.failed(this.error)
+      : networks = const <WifiNetworkInfo>[];
+
+  final List<WifiNetworkInfo> networks;
+  final WifiScanError? error;
+
+  bool get ok => error == null;
 }

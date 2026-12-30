@@ -26,7 +26,21 @@ const Map<String, Map<String, String>> kTranslationTables = {
     '连接 Wi-Fi': 'Connect Wi-Fi',
     '发现的相机': 'Discovered cameras',
     '正在发现相机…': 'Discovering cameras…',
-    '暂无发现结果，可使用下方手动 IP': 'No cameras found; enter a manual IP below',
+    '暂无发现结果，可点「检测相机 Wi-Fi」或使用下方手动 IP':
+        'No cameras found; tap "Detect camera Wi-Fi" or enter a manual IP below',
+    '检测相机 Wi-Fi': 'Detect camera Wi-Fi',
+    '检测到的相机热点': 'Detected camera hotspots',
+    '疑似索尼相机热点': 'Likely Sony camera hotspot',
+    '信号强': 'strong signal',
+    '信号中': 'medium signal',
+    '信号弱': 'weak signal',
+    '取消': 'Cancel',
+    '相机屏幕显示的密码；无密码留空':
+        'Password shown on the camera screen; leave empty if none',
+    '提示：相机需开启「使用智能手机控制」并停在等待连接界面':
+        'Tip: enable "Smartphone control" on the camera and stay on its waiting screen',
+    '未发现相机：请先连接相机热点，或点「检测相机 Wi-Fi」':
+        'No camera found: join the camera hotspot first, or tap "Detect camera Wi-Fi"',
     '直连热点': 'Direct hotspot',
     'SSDP 发现': 'SSDP discovery',
     '手动输入': 'Manual entry',

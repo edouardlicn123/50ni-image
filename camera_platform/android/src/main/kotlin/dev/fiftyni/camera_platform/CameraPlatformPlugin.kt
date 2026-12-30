@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -14,6 +15,7 @@ import android.net.wifi.WifiNetworkSpecifier
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -119,6 +121,9 @@ class CameraPlatformPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
             "releaseMulticastLock" -> result.success(releaseMulticastLock())
             "hasNetworkPermissions" -> result.success(hasNetworkPermissions())
             "requestNetworkPermissions" -> result.success(requestNetworkPermissions(result))
+            "hasWifiScanPermissions" -> result.success(hasWifiScanPermissions())
+            "requestWifiScanPermissions" -> result.success(requestWifiScanPermissions(result))
+            "scanWifiNetworks" -> scanWifiNetworks(result)
             else -> result.notImplemented()
         }
     }
@@ -297,6 +302,102 @@ class CameraPlatformPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
         return permissions
     }
 
+    /**
+     * Permissions needed to read Wi-Fi scan results (camera hotspot discovery).
+     * Android 10+ also requires location services to be switched on; that is
+     * checked separately in [scanWifiNetworks].
+     */
+    private fun scanRuntimePermissions(): List<String> {
+        val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        if (Build.VERSION.SDK_INT >= 33) {
+            permissions.add(Manifest.permission.NEARBY_WIFI_DEVICES)
+        }
+        return permissions
+    }
+
+    private fun hasWifiScanPermissions(): Boolean =
+        scanRuntimePermissions().all { isGranted(it) }
+
+    private fun isLocationEnabled(): Boolean {
+        return try {
+            val lm = appContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            if (Build.VERSION.SDK_INT >= 28) {
+                lm.isLocationEnabled
+            } else {
+                Settings.Secure.getInt(
+                    appContext.contentResolver,
+                    Settings.Secure.LOCATION_MODE,
+                    Settings.Secure.LOCATION_MODE_OFF
+                ) != Settings.Secure.LOCATION_MODE_OFF
+            }
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    /**
+     * Scans visible Wi-Fi networks and returns `{networks: [{ssid, rssi}], error?}`
+     * sorted by signal strength. Never throws to Dart for expected conditions
+     * (permission denied, location disabled, Wi-Fi off); those are reported as
+     * an `error` code so the UI can show a readable hint.
+     */
+    private fun scanWifiNetworks(result: MethodChannel.Result) {
+        val wifi = wifiManager
+        if (!wifi.isWifiEnabled) {
+            result.success(scanOutcome(emptyList(), "wifi_disabled"))
+            return
+        }
+        if (!isGranted(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            result.success(scanOutcome(emptyList(), "permission_denied"))
+            return
+        }
+        if (!isLocationEnabled()) {
+            result.success(scanOutcome(emptyList(), "location_disabled"))
+            return
+        }
+        try {
+            wifi.startScan()
+        } catch (_: SecurityException) {
+            result.success(scanOutcome(emptyList(), "permission_denied"))
+            return
+        } catch (_: Exception) {
+            // Scan throttling or vendor restrictions: fall back to cached results.
+        }
+        val immediate = collectScanResults()
+        if (immediate.isNotEmpty()) {
+            result.success(scanOutcome(immediate, null))
+            return
+        }
+        // First scan often delivers results asynchronously; read again shortly.
+        mainHandler.postDelayed(
+            { result.success(scanOutcome(collectScanResults(), null)) },
+            SCAN_WAIT_MS
+        )
+    }
+
+    private fun collectScanResults(): List<Map<String, Any>> {
+        val best = LinkedHashMap<String, Map<String, Any>>()
+        try {
+            for (entry in wifiManager.scanResults) {
+                val ssid = entry.SSID?.trim().orEmpty()
+                if (ssid.isEmpty() || ssid == "<unknown ssid>") continue
+                val previous = best[ssid]
+                if (previous == null || (previous["rssi"] as Int) < entry.level) {
+                    best[ssid] = mapOf("ssid" to ssid, "rssi" to entry.level)
+                }
+            }
+        } catch (_: SecurityException) {
+            // Treated as empty; caller reports location/permission state.
+        }
+        return best.values.sortedByDescending { it["rssi"] as Int }
+    }
+
+    private fun scanOutcome(networks: List<Map<String, Any>>, error: String?): Map<String, Any> {
+        val out = mutableMapOf<String, Any>("networks" to networks)
+        if (error != null) out["error"] = error
+        return out
+    }
+
     private fun isGranted(permission: String): Boolean =
         appContext.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
@@ -309,8 +410,17 @@ class CameraPlatformPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
      * already granted or if no Activity is attached; otherwise the result is
      * delivered asynchronously via [onRequestPermissionsResult].
      */
-    private fun requestNetworkPermissions(result: MethodChannel.Result): Boolean {
-        val missing = runtimePermissions().filterNot { isGranted(it) }
+    private fun requestNetworkPermissions(result: MethodChannel.Result): Boolean =
+        requestRuntimePermissions(runtimePermissions(), result)
+
+    private fun requestWifiScanPermissions(result: MethodChannel.Result): Boolean =
+        requestRuntimePermissions(scanRuntimePermissions(), result)
+
+    private fun requestRuntimePermissions(
+        permissions: List<String>,
+        result: MethodChannel.Result,
+    ): Boolean {
+        val missing = permissions.filterNot { isGranted(it) }
         if (missing.isEmpty()) return true
         val currentActivity = activity
         if (currentActivity == null) {
@@ -337,7 +447,7 @@ class CameraPlatformPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
             val index = permissions.indexOf(name)
             index >= 0 && index < grantResults.size &&
                 grantResults[index] == PackageManager.PERMISSION_GRANTED
-        } || hasNetworkPermissions()
+        }
         result.success(allGranted)
         return true
     }
@@ -388,6 +498,7 @@ class CameraPlatformPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
         private const val PREFS_NAME = "fifty_ni_image"
         private const val KEY_GUID = "initiator_guid"
         private const val DEFAULT_TIMEOUT_MS = 20_000
+        private const val SCAN_WAIT_MS = 1_500L
         private const val REQUEST_CODE_PERMISSIONS = 0x4E49
         private val GUID_HEX = Regex("^[0-9a-fA-F]{32}$")
     }

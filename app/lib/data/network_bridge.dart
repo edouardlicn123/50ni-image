@@ -16,6 +16,17 @@ abstract class NetworkBridge {
   Future<bool> unbindProcessNetwork();
   Future<bool> acquireMulticastLock();
   Future<bool> releaseMulticastLock();
+
+  /// Whether permissions needed to scan visible Wi-Fi SSIDs are granted.
+  Future<bool> hasWifiScanPermissions();
+
+  /// Requests missing Wi-Fi scan permissions (location).
+  Future<bool> requestWifiScanPermissions();
+
+  /// Scans visible Wi-Fi networks; expected failures are reported in
+  /// [WifiScanOutcome.error] rather than thrown.
+  Future<WifiScanOutcome> scanWifiNetworks();
+
   Stream<String> get onNetworkEvent;
 }
 
@@ -24,7 +35,8 @@ class CameraPlatformBridge implements NetworkBridge {
   const CameraPlatformBridge();
 
   @override
-  Future<bool> hasNetworkPermissions() => CameraPlatform.hasNetworkPermissions();
+  Future<bool> hasNetworkPermissions() =>
+      CameraPlatform.hasNetworkPermissions();
 
   @override
   Future<bool> requestNetworkPermissions() =>
@@ -54,6 +66,18 @@ class CameraPlatformBridge implements NetworkBridge {
 
   @override
   Future<bool> releaseMulticastLock() => CameraPlatform.releaseMulticastLock();
+
+  @override
+  Future<bool> hasWifiScanPermissions() =>
+      CameraPlatform.hasWifiScanPermissions();
+
+  @override
+  Future<bool> requestWifiScanPermissions() =>
+      CameraPlatform.requestWifiScanPermissions();
+
+  @override
+  Future<WifiScanOutcome> scanWifiNetworks() =>
+      CameraPlatform.scanWifiNetworks();
 
   @override
   Stream<String> get onNetworkEvent => CameraPlatform.onNetworkEvent;

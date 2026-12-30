@@ -1,17 +1,17 @@
 # HANDOFF —— 交接文档（2026-12-30）
 
 > 面向下一位接手者（人或 AI）。先读 `AGENTS.md` 与 `devdocs/PROGRESS.md`，再读本文。
-> 本文描述**截至 2026-12-30 16:00 的现场**（含 M2/M3 真机进展与 M4 协议层 + App 层实现、最新 debug APK 已装机；早期实验代码清理记录保留在 §2）；进度真相源仍是 `devdocs/PROGRESS.md`。
+> 本文描述**截至 2026-12-30 16:05 的现场**（含 M2/M3 真机进展与 M4 协议层 + App 层实现、最新 debug APK 已装机；早期实验代码清理记录保留在 §2）；进度真相源仍是 `devdocs/PROGRESS.md`。
 
 ## 0. 一句话现状
 
-- **已提交并验证**：M1（协议核心 M1-1～M1-6）全部完成，在真机 A7C（固件 2.03）上跑通「持久 GUID 握手 → `GetDeviceInfo` → `0x9209 [0]` 属性表 97 项 → `0xC203` 事件」（M1 收尾时为 `56842a9`，协议包当时 87 单测；当前最新 `a8726c6`，protocol 133 / 全仓库 Dart 186（protocol 133 / replay 9 / device 5 / app 33 / camera_platform 6）+ Python 23 全绿）。
+- **已提交并验证**：M1（协议核心 M1-1～M1-6）全部完成，在真机 A7C（固件 2.03）上跑通「持久 GUID 握手 → `GetDeviceInfo` → `0x9209 [0]` 属性表 97 项 → `0xC203` 事件」（M1 收尾时为 `56842a9`，协议包当时 87 单测；当前最新见 §7 最新条，protocol 133 / 全仓库 Dart 193（protocol 133 / replay 9 / device 5 / app 39 / camera_platform 7）+ Python 23 全绿）。
 - **原未提交实验代码已清理提交**：B2 ②卡内枚举 / ③删除 / ④录像键 与 `0x9209 [1]` 增量布局所用的会话 API、`PtpObjectInfo`、`CameraDiagnostics` 已补单测、同步 `FakeCamera` 并提交；`connect_page.dart` 已去掉临时的 `runExperiments: true`（默认 false，常规连接不触发实验/删除）；全仓库回归通过（Dart 125 + Python 23）。**实验结论本身仍未闭环**（见下条与 §3）。
 - **M2 真机验收 1/3 通过（2026-12-29 下午）**：启动闪退已修复并提交 `b6d8ba8`；App 显示「握手成功 · 当前阶段：connected」，探测日志完整走通握手；手机连原厂热点 `DIRECT-auE1:ILCE-7C` 实测 **5GHz / 5825MHz**，属性表本次 **96 项（可写 30，3105B）**（M1 收尾那次为 97 项/3626B，属性集随相机状态浮动，客户端以 8B 头 `recordCount` 为准）。验收 ②（断 Wi‑Fi 重连）、③（权限拒绝降级）仍待用户；本机 Android 12/SDK 31，`NEARBY_WIFI_DEVICES` 权限项不适用。
 - **参考项目代码地图**：只读检查四个浅克隆项目（633 文件），产出 `devdocs/design/04-reference-code-map.md`（逐文件行号级定位与上游矛盾登记）。
 - **M3 真机已见取景画面（2026-12-29 16:00，相机已没电）**：重连相机后「进入取景」能显示实时画面；此前「一直等待取景帧」为轮询失败被 UI 吞掉，已由 `5be2ec7` 补错误上浮与诊断日志（首错未留存）。帧率 ≥10fps、切模式 UI 跟随、回前台不黑屏三项待充电后逐项验收。
 - **M3 取景与状态实现完成（离线全绿，2026-12-29 晚）**：协议层新增 `GetObject(0x1009)` + `0xFFFFC002` 三档 JPEG 解析（零拷贝）+ `LiveViewPoller`（33ms、队列长度 1、错误预算、可取消定时器）+ `CameraStatus`；App 新增 `LiveViewController`/`LiveViewPage`（黑底取景 + 8 项状态栏 + 生命周期暂停恢复 + 重新连接）与连接页「进入取景」入口；protocol 117、app 22 全绿；真机三项验收（≥10fps / 模式切换跟随 / 回前台不黑屏）待用户，未实测。
-- **最新 debug APK 已安装到手机（2026-12-30 15:51）**：由 `a8726c6`（M4 App 层）构建，已 `adb install -r` 到 GIA-AN00（包 `dev.fiftyni.image`，lastUpdateTime 2026-12-30 15:51:03）；`main` 与 `origin/main` 一致（已 push）。**等待用户相机充电后做真机验收**（M3 余项 + M4）。
+- **最新 debug APK 已安装到手机（2026-12-30 16:01）**：在 `a8726c6` 基础上加入「检测相机 Wi-Fi」（扫描并按 `DIRECT-xxxx:ILCE-7C` 规律匹配索尼热点，D29），已 `adb install -r` 到 GIA-AN00（`lastUpdateTime 2026-12-30 16:01:32`，新权限 `ACCESS_FINE_LOCATION` 待用户首次点按钮时授权）；`main` 与 `origin/main` 一致（已 push）。**等待用户真机验证**：Wi-Fi 检测 + M3 余项 + M4。
 - **M4 拍摄与录像实现完成（协议层 2026-12-29 + App 层 2026-12-30，离线全绿，真机未验）**：`packages/protocol/lib/src/capture/` 新增快门/录像/参数/PostView 控制器、`CaptureSession` 窄接口与属性写校验；App 新增 `CaptureController`、参数面板 `PropertyPanel`，取景页加参数/录像/快门按钮与 PostView 预览弹窗；全仓库离线回归全绿（protocol 133 / replay 9 / device 5 / app 33 / plugin 6 / Python 23）；真机未验。
 - **真机结论（实验性质，待复核）**：`0x9209 [1]` 确认带同样的 8 字节头；`SDIO_SetContentsTransferMode(2,1,0)` 被接受且 `0xD295` 变 1、触发 `0xC203`；但同一会话里 `GetStorageIDs`/`GetObjectHandles`/`GetNumObjects` 仍返回 `0x2013 StoreNotAvailable`，`DeleteObject(0xFFFFFFFF)` 探测超时 `0x2017`，`MovieRecButton` 按下/抬起均 `0x2001 OK` 但 `MovieRecordingState` 保持 0、无新事件。B2 ②③④ 尚未拿到可用结论。
 
@@ -53,7 +53,7 @@
 
 **验证现状（已更新）**：上述未提交代码已清理提交——新增 `object_info_test.dart`（3）、`diagnostics_test.dart`（8）、`camera_session_test.dart` 增 6 个；`protocol` 104 全绿，`protocol_replay` 9、`device` 5、`app` 5、`camera_platform` 2、Python 23 全绿，各包 `analyze` 无问题。证据见 `PROGRESS.md` §7 最新条。
 
-**当前手机上的 APK（已更新）**：2026-12-30 15:51 已用 `a8726c6`（M4 App 层，无 `runExperiments` 自动实验）的 debug APK 覆盖安装到 GIA-AN00（`adb install -r` 成功）；此前 12:32 的实验包已被覆盖。
+**当前手机上的 APK（已更新）**：2026-12-30 16:01 已安装含 Wi-Fi 检测修复的 debug APK（无 `runExperiments` 自动实验）到 GIA-AN00（`adb install -r` 成功）；此前 15:51 的 M4 包与 12:32 的实验包均已被覆盖。
 
 ## 3. 真机实验记录（2026-12-29 上午，未写入正式结论）
 
@@ -110,12 +110,18 @@
 - **未做 / 待真机确认**：M4 真机验收（真实拍一张含 PostView 预览；录像 10s 起停；改 3 个参数相机确认）；`RequestOneShooting` 发送值 `Down(2)`、AF 模式/区域枚举的 A7C 实值待真机确认。
 - 下一步：debug APK 已于 2026-12-30 15:51 装机（`a8726c6`）；等用户真机验收（先补 M3 三项，再做 M4），通过后进入 M5 卡内浏览与下载。
 
+## 3.8 连接体验修复：按索尼 SSID 规律检测相机热点 Wi-Fi（2026-12-30 16:00，D29）
+
+- 问题：原连接页「重新探测」只探测 `192.168.122.1:15740` 与 SSDP，手机未连相机热点时无结果，也不能列出附近 Wi-Fi；用户希望按索尼热点命名规律自动找到相机。
+- 实现：`camera_platform` Kotlin 新增 `scanWifiNetworks`/`hasWifiScanPermissions`/`requestWifiScanPermissions`（`WifiManager.startScan` + `getScanResults`，需 `ACCESS_FINE_LOCATION` 且系统定位开启；错误以 `error` 码返回）；Dart `CameraPlatform` 加 `WifiNetworkInfo`/`WifiScanOutcome`/`WifiScanError`；`CameraDiscovery.isSonyCameraSsid` 匹配 `^DIRECT-[0-9A-Za-z]{2,8}[:：](.+)$` 且机型以 `ILCE/ILCA/DSC/ZV/FX/NEX/SLT` 开头（或含 `ILCE-7C`），`rankCameraWifiNetworks` 目标机型优先、信号强优先；`ConnectionController.scanWifi()` 给出权限/定位/Wi-Fi 关闭的中文提示；连接页新增「检测相机 Wi-Fi」按钮、疑似相机热点卡片、密码弹窗，点选连接后自动 `discover` 并连接唯一端点；Manifest 补 `ACCESS_FINE_LOCATION`/`CHANGE_WIFI_STATE`。
+- 验证：离线 app 39 / camera_platform 7 / protocol 133 / replay 9 / device 5 / Python 23 全绿；新 APK 已装手机（16:01）。**真机待用户验证**：打开手机定位（并授权定位权限）→ 相机开启「使用智能手机控制」停在等待连接界面 → 点「检测相机 Wi-Fi」→ 应看到 `DIRECT-auE1:ILCE-7C` → 点选输入相机屏幕上的密码（若无密码留空）→ 连接成功后自动发现并握手。注意：Android 10+ 扫描 Wi-Fi 必须开定位服务，这是系统限制；若相机热点是隐藏网络则扫描不到，可回退「指定 Wi-Fi」手输 SSID。
+
 ## 4. 下一步建议（按优先级）
 
 **给下一位 AI 的接手清单（先做这几步）**
 
 1. `git pull`（`origin/main` 应为 `a8726c6`；若另一台机器有推送先合并）→ 读 `AGENTS.md`、`devdocs/PROGRESS.md`、本节与 §3.6/§3.7。
-2. 确认手机上的 APK：已安装 `a8726c6` 的 debug 包（2026-12-30 15:51，`dev.fiftyni.image`）。**下一步的瓶颈是真机验收，不是写代码**——等用户回传：M3 三项（≥10fps / 模式切换状态栏跟随 / 回前台不黑屏）与 M4（拍一张+PostView 预览、录像 10s 起停、改 3 个参数相机确认）。
+2. 确认手机上的 APK：已安装含 Wi-Fi 检测修复的 debug 包（2026-12-30 16:01，`dev.fiftyni.image`，见 §3.8）。**下一步的瓶颈是真机验收，不是写代码**——等用户回传：Wi-Fi 检测（能否列出并连上 `DIRECT-auE1:ILCE-7C`）、M3 三项（≥10fps / 模式切换状态栏跟随 / 回前台不黑屏）与 M4（拍一张+PostView 预览、录像 10s 起停、改 3 个参数相机确认）。
 3. 用户回传结果后：把通过/失败逐项写入 `PROGRESS.md` 的 M3/M4 行与 §7 流水（失败项先看 `adb logcat -s flutter:I` 里的 `[live]` 日志，定位后修）；`RequestOneShooting` 发 `Down(2)`、AF 模式/区域枚举 A7C 实值一并回填 `docs/`。
 4. 若暂时无法上真机：不要空等，可按本清单第 2 项核对 `GetDeviceInfo` 31 个操作码是否含 `0x923B`–`0x923E`（RemoteTransfer），或提前读 `IMPLEMENTATION_PLAN.md` M5（卡内浏览与下载）做设计预备；M5 设计需基于 M4 真机结论（`GetStorageIDs`/`GetObjectHandles` 此前是 `0x2013` 未闭环）。
 5. 改代码后按 §5 命令跑全仓库离线回归并更新 `PROGRESS.md` 指标；需要新 APK 时由当前有构建环境的机器构建（本机 `/tmp/50ni-build` 副本与缓存仍在；若换机按 §5 重建）。

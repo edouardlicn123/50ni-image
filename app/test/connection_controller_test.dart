@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:camera_platform/camera_platform.dart';
 import 'package:fifty_ni_image/data/connection_controller.dart';
 import 'package:fifty_ni_image/data/network_bridge.dart';
 import 'package:fifty_ni_image/services/camera_discovery.dart';
@@ -112,15 +113,103 @@ void main() {
       expect(bridge.bindCalls, greaterThanOrEqualTo(1));
       await events.close();
     });
+    test('scanWifi keeps Sony hotspots and reports count', () async {
+      final bridge = _FakeBridge(
+        scanNetworks: const <WifiNetworkInfo>[
+          WifiNetworkInfo(ssid: 'JH5', rssi: -40),
+          WifiNetworkInfo(ssid: 'DIRECT-auE1:ILCE-7C', rssi: -62),
+        ],
+      );
+      final controller = ConnectionController(
+        bridge: bridge,
+        discovery: _emptyDiscovery,
+        probeRunner: _okProbe,
+        externalNetworkEvents: const Stream<String>.empty(),
+      );
+      addTearDown(controller.dispose);
+
+      await controller.scanWifi();
+
+      expect(controller.wifiScanBusy, isFalse);
+      expect(controller.visibleWifiNetworks, hasLength(2));
+      expect(controller.cameraWifiNetworks.map((n) => n.ssid),
+          <String>['DIRECT-auE1:ILCE-7C']);
+      expect(controller.wifiScanMessage, contains('发现 1 个疑似相机热点'));
+      expect(bridge.scanCalls, 1);
+    });
+
+    test('scanWifi asks for location permission and explains failure',
+        () async {
+      final denied = _FakeBridge(scanPermission: false);
+      final controller = ConnectionController(
+        bridge: denied,
+        discovery: _emptyDiscovery,
+        probeRunner: _okProbe,
+        externalNetworkEvents: const Stream<String>.empty(),
+      );
+      addTearDown(controller.dispose);
+
+      await controller.scanWifi();
+      expect(controller.cameraWifiNetworks, isEmpty);
+      expect(controller.wifiScanMessage, contains('定位权限'));
+      expect(denied.scanCalls, 0);
+      expect(denied.scanPermissionRequests, 1);
+
+      final noLocation = _FakeBridge(
+        scanOutcome:
+            const WifiScanOutcome.failed(WifiScanError.locationDisabled),
+      );
+      final controller2 = ConnectionController(
+        bridge: noLocation,
+        discovery: _emptyDiscovery,
+        probeRunner: _okProbe,
+        externalNetworkEvents: const Stream<String>.empty(),
+      );
+      addTearDown(controller2.dispose);
+
+      await controller2.scanWifi();
+      expect(controller2.wifiScanMessage, contains('定位服务'));
+    });
+
+    test('scanWifi reports non-Sony visible networks without error', () async {
+      final bridge = _FakeBridge(
+        scanNetworks: const <WifiNetworkInfo>[
+          WifiNetworkInfo(ssid: 'JH5', rssi: -40),
+          WifiNetworkInfo(ssid: 'DIRECT-1234:HP DeskJet', rssi: -70),
+        ],
+      );
+      final controller = ConnectionController(
+        bridge: bridge,
+        discovery: _emptyDiscovery,
+        probeRunner: _okProbe,
+        externalNetworkEvents: const Stream<String>.empty(),
+      );
+      addTearDown(controller.dispose);
+
+      await controller.scanWifi();
+      expect(controller.cameraWifiNetworks, isEmpty);
+      expect(controller.wifiScanMessage, contains('未发现索尼相机热点'));
+      expect(controller.wifiScanMessage, contains('2 个 Wi-Fi'));
+    });
   });
 }
 
 class _FakeBridge implements NetworkBridge {
-  _FakeBridge({this.permission = true});
+  _FakeBridge({
+    this.permission = true,
+    this.scanPermission = true,
+    this.scanNetworks = const <WifiNetworkInfo>[],
+    this.scanOutcome,
+  });
 
   final bool permission;
+  final bool scanPermission;
+  final List<WifiNetworkInfo> scanNetworks;
+  final WifiScanOutcome? scanOutcome;
   int bindCalls = 0;
   int multicastCalls = 0;
+  int scanCalls = 0;
+  int scanPermissionRequests = 0;
 
   @override
   Future<bool> hasNetworkPermissions() async => permission;
@@ -153,6 +242,21 @@ class _FakeBridge implements NetworkBridge {
 
   @override
   Future<bool> releaseMulticastLock() async => true;
+
+  @override
+  Future<bool> hasWifiScanPermissions() async => scanPermission;
+
+  @override
+  Future<bool> requestWifiScanPermissions() async {
+    scanPermissionRequests++;
+    return scanPermission;
+  }
+
+  @override
+  Future<WifiScanOutcome> scanWifiNetworks() async {
+    scanCalls++;
+    return scanOutcome ?? WifiScanOutcome(networks: scanNetworks);
+  }
 
   @override
   Stream<String> get onNetworkEvent => const Stream<String>.empty();

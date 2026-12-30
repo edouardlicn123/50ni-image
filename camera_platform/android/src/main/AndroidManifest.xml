@@ -6,6 +6,10 @@
   <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
   <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
   <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+  <!-- Camera hotspot discovery: scanning visible SSIDs (pattern DIRECT-xxxx:ILCE-7C)
+       requires fine location on Android 10-12 and location services switched on. -->
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+  <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
   <!-- M2-2: WifiNetworkSpecifier on Android 13+, no location required. -->
   <uses-permission
     android:name="android.permission.NEARBY_WIFI_DEVICES"

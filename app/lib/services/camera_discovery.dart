@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:camera_platform/camera_platform.dart';
+
 /// Where a candidate camera host came from.
 enum DiscoverySource {
   /// Camera's well-known direct AP gateway (`192.168.122.1`).
@@ -166,10 +168,51 @@ class CameraDiscovery {
       if (line.substring(0, colon).trim().toLowerCase() != 'location') continue;
       final uri = Uri.tryParse(line.substring(colon + 1).trim());
       final host = uri?.host;
-      if (host != null && host.isNotEmpty && InternetAddress.tryParse(host) != null) {
+      if (host != null &&
+          host.isNotEmpty &&
+          InternetAddress.tryParse(host) != null) {
         return host;
       }
     }
     return null;
   }
+}
+
+/// Matches Sony's Wi-Fi Direct hotspot name: `DIRECT-<4 chars>:<model>`,
+/// e.g. `DIRECT-auE1:ILCE-7C`.
+final RegExp _sonyDirectSsid = RegExp(r'^DIRECT-[0-9A-Za-z]{2,8}[:：](.+)$');
+final RegExp _sonyModelPrefix =
+    RegExp(r'^(ILCE|ILCA|DSC|ZV|FX|NEX|SLT)', caseSensitive: false);
+
+/// Whether [ssid] looks like a Sony camera direct hotspot.
+///
+/// Sony cameras create a Wi-Fi Direct group named `DIRECT-xxxx:<model>`
+/// (A7C: `DIRECT-auE1:ILCE-7C`). Any `DIRECT-` name whose suffix starts with
+/// a Sony model family is treated as a camera candidate; unrelated
+/// `DIRECT-` devices (printers, TVs) are rejected.
+bool isSonyCameraSsid(String ssid) {
+  final trimmed = ssid.trim();
+  final match = _sonyDirectSsid.firstMatch(trimmed);
+  if (match == null) {
+    // Hotspot/AP modes that expose the model name without the DIRECT- prefix.
+    return trimmed.toUpperCase().contains('ILCE-7C');
+  }
+  final model = match.group(1)!.trim();
+  if (_sonyModelPrefix.hasMatch(model)) return true;
+  return model.toUpperCase().contains('ILCE-7C');
+}
+
+/// Filters [networks] to likely camera hotspots, best candidate first:
+/// target model first, then stronger signal.
+List<WifiNetworkInfo> rankCameraWifiNetworks(
+  Iterable<WifiNetworkInfo> networks,
+) {
+  final candidates = networks.where((n) => isSonyCameraSsid(n.ssid)).toList();
+  int score(WifiNetworkInfo n) {
+    final target = n.ssid.toUpperCase().contains('ILCE-7C') ? 1 : 0;
+    return target * 1000 + (n.rssi + 100).clamp(0, 100);
+  }
+
+  candidates.sort((a, b) => score(b).compareTo(score(a)));
+  return candidates;
 }

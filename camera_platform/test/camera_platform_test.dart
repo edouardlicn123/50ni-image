@@ -156,9 +156,61 @@ void main() {
         .setMockMethodCallHandler(CameraPlatform.channel, null);
   });
 
+  test('Wi-Fi scan methods forward and parse outcomes', () async {
+    final calls = <MethodCall>[];
+    Map<String, Object?> response = <String, Object?>{
+      'networks': <Map<String, Object>>[
+        <String, Object>{'ssid': 'DIRECT-auE1:ILCE-7C', 'rssi': -58},
+        <String, Object>{'ssid': 'JH5', 'rssi': -40},
+      ],
+    };
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(CameraPlatform.channel, (call) async {
+      calls.add(call);
+      switch (call.method) {
+        case 'hasWifiScanPermissions':
+          return true;
+        case 'requestWifiScanPermissions':
+          return true;
+        case 'scanWifiNetworks':
+          return response;
+      }
+      return null;
+    });
+
+    expect(await CameraPlatform.hasWifiScanPermissions(), isTrue);
+    expect(await CameraPlatform.requestWifiScanPermissions(), isTrue);
+    final outcome = await CameraPlatform.scanWifiNetworks();
+    expect(outcome.ok, isTrue);
+    expect(outcome.networks.map((n) => n.ssid),
+        <String>['DIRECT-auE1:ILCE-7C', 'JH5']);
+    expect(outcome.networks.first.rssi, -58);
+
+    response = <String, Object?>{
+      'networks': <Object>[],
+      'error': 'location_disabled',
+    };
+    final failed = await CameraPlatform.scanWifiNetworks();
+    expect(failed.error, WifiScanError.locationDisabled);
+    expect(failed.networks, isEmpty);
+    expect(
+      calls.map((c) => c.method),
+      <String>[
+        'hasWifiScanPermissions',
+        'requestWifiScanPermissions',
+        'scanWifiNetworks',
+        'scanWifiNetworks',
+      ],
+    );
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(CameraPlatform.channel, null);
+  });
+
   test('onNetworkEvent exposes event types without identifiers', () async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockStreamHandler(CameraPlatform.networkEvents, _FakeStreamHandler());
+        .setMockStreamHandler(
+            CameraPlatform.networkEvents, _FakeStreamHandler());
 
     final events = <String>[];
     final sub = CameraPlatform.onNetworkEvent.listen(events.add);
