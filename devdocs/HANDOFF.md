@@ -1,7 +1,7 @@
 # HANDOFF —— 交接文档（2026-12-30）
 
 > 面向下一位接手者（人或 AI）。先读 `AGENTS.md` 与 `devdocs/PROGRESS.md`，再读本文。
-> 本文描述**截至 2026-12-30 16:05 的现场**（含 M2/M3 真机进展与 M4 协议层 + App 层实现、最新 debug APK 已装机；早期实验代码清理记录保留在 §2）；进度真相源仍是 `devdocs/PROGRESS.md`。
+> 本文描述**截至 2026-12-30 16:50 的现场**（含 M2/M3 真机进展、M4 协议层 + App 层实现、两次 M4 真机实测与 D31 定位、最新 debug APK 已装机；早期实验代码清理记录保留在 §2）；进度真相源仍是 `devdocs/PROGRESS.md`。
 
 ## 0. 一句话现状
 
@@ -11,6 +11,7 @@
 - **参考项目代码地图**：只读检查四个浅克隆项目（633 文件），产出 `devdocs/design/04-reference-code-map.md`（逐文件行号级定位与上游矛盾登记）。
 - **M3 真机已见取景画面（2026-12-29 16:00，相机已没电）**：重连相机后「进入取景」能显示实时画面；此前「一直等待取景帧」为轮询失败被 UI 吞掉，已由 `5be2ec7` 补错误上浮与诊断日志（首错未留存）。帧率 ≥10fps、切模式 UI 跟随、回前台不黑屏三项待充电后逐项验收。
 - **M3 取景与状态实现完成（离线全绿，2026-12-29 晚）**：协议层新增 `GetObject(0x1009)` + `0xFFFFC002` 三档 JPEG 解析（零拷贝）+ `LiveViewPoller`（33ms、队列长度 1、错误预算、可取消定时器）+ `CameraStatus`；App 新增 `LiveViewController`/`LiveViewPage`（黑底取景 + 8 项状态栏 + 生命周期暂停恢复 + 重新连接）与连接页「进入取景」入口；protocol 117、app 22 全绿；真机三项验收（≥10fps / 模式切换跟随 / 回前台不黑屏）待用户，未实测。
+- **M4 真机实测未通过（2026-12-30，D31，当前最重要）**：两次真机按快门都拿到 `S2 响应 0x2001`，但相机**没有实际拍照**——第二次（16:41）用户确认：无快门声、无新照片、相机无错误提示，相机自身屏幕一直显示实时取景、期间未关机。同时 `0xD215` 始终 `0x0000`、`GetObjectInfo(0xFFFFC001)` 始终 OK+空数据（无待取预览）；取景 `GetObject(0xFFFFC002)` 自 16:41:14 起持续 `AccessDenied (0x200f)`（**按快门前已开始**，手机画面是冻结旧帧）。→ 当前首要问题不是 PostView，而是**遥控快门没生效**（与 2026-12-29 录像键“命令 OK 但无动作”同一症状）；离线测试全绿但真机未通过，详见 §3.9。
 - **最新 debug APK 已安装到手机（2026-12-30 16:01）**：在 `a8726c6` 基础上加入「检测相机 Wi-Fi」（扫描并按 `DIRECT-xxxx:ILCE-7C` 规律匹配索尼热点，D29），已 `adb install -r` 到 GIA-AN00（`lastUpdateTime 2026-12-30 16:01:32`，新权限 `ACCESS_FINE_LOCATION` 待用户首次点按钮时授权）；`main` 与 `origin/main` 一致（已 push）。**等待用户真机验证**：Wi-Fi 检测 + M3 余项 + M4。
 - **M4 拍摄与录像实现完成（协议层 2026-12-29 + App 层 2026-12-30，离线全绿，真机未验）**：`packages/protocol/lib/src/capture/` 新增快门/录像/参数/PostView 控制器、`CaptureSession` 窄接口与属性写校验；App 新增 `CaptureController`、参数面板 `PropertyPanel`，取景页加参数/录像/快门按钮与 PostView 预览弹窗；全仓库离线回归全绿（protocol 133 / replay 9 / device 5 / app 33 / plugin 6 / Python 23）；真机未验。
 - **真机结论（实验性质，待复核）**：`0x9209 [1]` 确认带同样的 8 字节头；`SDIO_SetContentsTransferMode(2,1,0)` 被接受且 `0xD295` 变 1、触发 `0xC203`；但同一会话里 `GetStorageIDs`/`GetObjectHandles`/`GetNumObjects` 仍返回 `0x2013 StoreNotAvailable`，`DeleteObject(0xFFFFFFFF)` 探测超时 `0x2017`，`MovieRecButton` 按下/抬起均 `0x2001 OK` 但 `MovieRecordingState` 保持 0、无新事件。B2 ②③④ 尚未拿到可用结论。
@@ -120,15 +121,45 @@
 
 - **修复（2026-12-30 16:30，D30）**：真机拍照后提示「已拍摄，但预览获取失败（等待 0xD215 超时）」。根因：`0xD215` 低 15 位是待取文件数量不是文件 ID，且 A7C 上不一定置 bit15；PostView 可用性应以 `GetObjectInfo(0xFFFFC001)` 为准（空闲 OK+空数据，拍完有 ObjectInfo）。已改为轮询 GetObjectInfo + 拍前快照去旧 + 分片下载，弹窗显示文件名；新 APK 已装手机（16:30），待用户复测。
 
+## 3.9 PostView 复测复盘与首要问题：遥控快门未生效（2026-12-30 16:37–16:45，D31）
+
+**真机日志（16:37 诊断包，`adb logcat --pid` 抓 `[cap]`/`[live]`；手机 GIA-AN00，相机 A7C 2.03「使用智能手机控制」模式，App 会话为 `SessionMode.ptp` = `OpenSession(1)`）**
+
+| 时间 | 日志/事实 |
+|---|---|
+| 16:41:12.891 | `[live] 取景已启动：GetObject(0xFFFFC002) 每 33ms 轮询` |
+| 16:41:14.418 起 | `[live] 取景帧失败（1/15）：GetObject：AccessDenied (0x200f)`，直到 16:43:06 每一帧都失败（间隔 2 秒截两张屏 md5 完全一致 → 手机画面是冻结旧帧） |
+| 16:41:17.584 | `[cap] 拍前 PostView 快照：无（GetObjectInfo：对象尚未生成（相机返回空数据））` |
+| 16:41:18.605 | `[cap] 快门释放完成（S2 响应 0x2001）` —— 只是控制指令被接受 |
+| 16:41:18.676 ~ 16:41:26.765 | 28 次探测 `GetObjectInfo(0xFFFFC001)` 全部 OK+空数据；`[cap] PostView 超时：探测 28 次，0xD215=0x0000` |
+| 16:43:10.942 | 相机主动断开 TCP（`SocketException: Software caused connection abort`），手机回到家里 Wi-Fi `JH5`；用户确认期间相机未关机 |
+| 用户确认 | **相机没有拍出照片**：无快门声、回放无新图、相机无错误提示；相机自身屏幕一直显示实时取景 |
+
+**结论与纠正**
+- 16:34 那次“实拍成功出片”只有控制命令响应 OK，并没有用户确认相机出片；D30 记录的“A7C 不置 `0xD215` bit15”**证据不成立**（当时根本没拍出照片，`0xD215=0x0000` 是正确状态）。`docs/spec/07` 已同步更正。
+- 当前阻塞排序：① 遥控快门不生效（最高优先，先让相机真的拍出照片）；② 取景 `GetObject(0xFFFFC002)` 长时间 `AccessDenied`（按快门前就发生，与 PostView 无关）；③ PostView；④ 录像键（2026-12-29 实验同样“命令 OK 无动作、`0xD21D` 始终 0”，**与①同症状，应一起查**）。
+- 官方 App 反编译源码（`/home/edo/imedecode/decompiled/sources/com/sony/playmemories/mobile/ptpip/`，只读事实，禁止拷代码进仓库）核对结果：
+  - 快门编码与我们一致：`SDIO_ControlDevice (0x9207)`，params `[controlCode]`（`0xD2C1` S1 / `0xD2C2` S2 / `0xD2C7` RequestOneShooting / `0xD2C8` MovieRecButton），DataOut `u16 LE`，`Down=2`、`Up=1`（`base/transaction/SDIO_ControlDevice.java`、`EnumControlValue.java`、`PtpIpClient.pressButton/releaseButton`）。
+  - 初始化：`initialization/Initializer.java` 在 `OpenSession(1)` 与 `SDIO_OpenSession [1, functionMode]`（`EnumFunctionMode.REMOTE_CONTROL_MODE=0` / `CONTENTS_TRANSFER_MODE=1`）之间按 `mIsMtpEnabled` 二选一；随后同我们一样 `SDIO_Connect(1,0,0)` → `(2,0,0)` → `SDIO_GetExtDeviceInfo(300)` → `(3,0,0)`。
+  - PostView（`postview/PostViewStream.java` 等）：完全由属性 `ShootingFileInfo (0xD215)` 变化事件驱动——`bit15=1` 才算 prepared，才发 `GetObjectInfo(-16383 = 0xFFFFC001)`；`GetPartialObject [-16383, offset, size]` 每片 512 KiB；下载完成或取消后发 `SDIO_FreeObjectHandle (0x920C)`。**官方 App 不会在 `0xD215` 未置位时轮询 GetObjectInfo**。`EnumObjectHandle` 名称：`0xFFFFC001 Still`、`0xFFFFC002 LiveView`、`0xFFFFC003 PostView`、`0xFFFFC004 CameraSettingFile`、`0xFFFFC005 FtpSettingFile`（官方 PostView 实际仍用 `-16383` 即 `0xFFFFC001` 取图）。
+- **下一步排查假设（未验证，按性价比排序）**：
+  1. **相机侧拍摄条件**：确认相机模式转盘不在视频档/S&Q、不在回放/菜单、无“无法拍摄”类提示；试相机屏幕“使用智能手机控制”等待连接界面重新连接；试在相机上把自动检视/省电等恢复默认。
+  2. **会话是否被旧连接占用/模式不对**：取景页会重新握手开会话，确认连接页探测会话已 `CloseSession` 且相机只保留一条会话；对比 `SessionMode.ptp`（`OpenSession(1)`）与官方 `SDIO_OpenSession(1,0)`（`remoteControl` 模式）分别试快门；确认无并发 `GetObject` 取景轮询阻塞控制事务（可先停取景轮询再按快门做 A/B）。
+  3. **`RequestOneShooting (0xD2C7)` 单拍路径** vs S1/S2 组合；以及先 `S1 Down` 等 AF 完成（相机屏幕对焦框变绿）再 `S2 Down` 的更长半按时间（官方 UI 半按是用户按住直到合焦，不固定 160ms）。
+  4. **事件/属性确认拍摄是否真的发生**：按快门前记录 `0xD215`、`Still Capture Mode`、`Focus Indication`，按后监听 `0xC203` 与 `0xD215` 是否变为 `0x8001`/`0x8002`。
+  5. 取景 `AccessDenied`：检查 `LiveViewPoller` 轮询与相机状态（按快门前 1.5 秒即开始拒绝），必要时对比官方 liveview 类（`liveview/`）的请求节奏/暂停恢复逻辑。
+- 16:37 装的诊断包只加了日志（`PostViewClient.snapshot/waitAndFetch onLog`、`ShootingController` 快门释放结果日志），离线 protocol 134 全绿。
+
 ## 4. 下一步建议（按优先级）
 
 **给下一位 AI 的接手清单（先做这几步）**
 
-1. `git pull`（`origin/main` 应为 `a8726c6`；若另一台机器有推送先合并）→ 读 `AGENTS.md`、`devdocs/PROGRESS.md`、本节与 §3.6/§3.7。
-2. 确认手机上的 APK：已安装含 Wi-Fi 检测修复的 debug 包（2026-12-30 16:01，`dev.fiftyni.image`，见 §3.8）。**下一步的瓶颈是真机验收，不是写代码**——等用户回传：Wi-Fi 检测（能否列出并连上 `DIRECT-auE1:ILCE-7C`）、M3 三项（≥10fps / 模式切换状态栏跟随 / 回前台不黑屏）与 M4（拍一张+PostView 预览、录像 10s 起停、改 3 个参数相机确认）。
-3. 用户回传结果后：把通过/失败逐项写入 `PROGRESS.md` 的 M3/M4 行与 §7 流水（失败项先看 `adb logcat -s flutter:I` 里的 `[live]` 日志，定位后修）；`RequestOneShooting` 发 `Down(2)`、AF 模式/区域枚举 A7C 实值一并回填 `docs/`。
-4. 若暂时无法上真机：不要空等，可按本清单第 2 项核对 `GetDeviceInfo` 31 个操作码是否含 `0x923B`–`0x923E`（RemoteTransfer），或提前读 `IMPLEMENTATION_PLAN.md` M5（卡内浏览与下载）做设计预备；M5 设计需基于 M4 真机结论（`GetStorageIDs`/`GetObjectHandles` 此前是 `0x2013` 未闭环）。
-5. 改代码后按 §5 命令跑全仓库离线回归并更新 `PROGRESS.md` 指标；需要新 APK 时由当前有构建环境的机器构建（本机 `/tmp/50ni-build` 副本与缓存仍在；若换机按 §5 重建）。
+1. `git pull`（`origin/main` 应为本次文档提交之上的最新；本次提交含 D31 诊断日志 + 文档）→ 读 `AGENTS.md`、`devdocs/PROGRESS.md`（D30/D31 与 §7 最新条）、本文 §3.7～§3.9。
+2. **当前唯一主线：查“遥控快门不生效”**（见 §3.9）。相机用户侧正常实时取景，但 `S2 响应 0x2001` 后无快门声/无照片/无错误；录像键也是同症状。先按 §3.9 假设 1→5 排查（相机拍摄条件 → 会话/模式 → `RequestOneShooting`/长半按 → 事件确认 → 取景 AccessDenied）。**不要先改 PostView**：目前没有任何一次成功拍出照片的真机样本，PostView 现象都是“没照片所以没预览”。
+3. 找到能真机拍出照片的控制序列后：① 恢复/验证 `0xD215` 事件驱动的 PostView（官方 App 事实见 §3.9：`0xD215` bit15 变化 → `GetObjectInfo(0xFFFFC001)` → `GetPartialObject` 512KiB 分片 → 完成/取消 `SDIO_FreeObjectHandle (0x920C)`；我们当前是 200ms 轮询 GetObjectInfo，可保留为兜底但应与 `0xD215` 一致）；② 再验录像 10s 起停、参数面板改 3 项；③ 回填 `docs/spec/05/07` 与 `PROGRESS.md` M4 行。
+4. 手机上的 APK：2026-12-30 16:37 debug 包（含 D31 诊断日志，`lastUpdateTime 16:37`）。`adb logcat -d --pid=$(adb shell pidof dev.fiftyni.image) | grep 'flutter :'` 可直接取 `[cap]`/`[live]` 日志（先 `adb logcat -c` 再复测更干净）。
+5. 暂时无法上真机时：不要空等——可先读官方 App 反编译中 `button/`、`liveview/`、`initialization/` 相关类核对请求级差异（只记协议事实），或做 M5 设计预备（`GetStorageIDs`/`GetObjectHandles` 此前 `0x2013` 未闭环，需等智能控制模式可用后重测）。
+6. 改代码后按 §5 命令跑全仓库离线回归并更新 `PROGRESS.md` 指标；需要新 APK 时由当前有构建环境的机器构建（本机 `/tmp/50ni-build` 副本与缓存仍在；若换机按 §5 重建）。
 
 1. ~~**先清理未提交代码并落一个可回退的提交**~~（已完成，见 PROGRESS §7）：
    - `connect_page.dart` 的 `runExperiments: true` 改回 `false` 或改成仅 debug 菜单触发（不要把自动实验留在正常连接路径）。
@@ -145,7 +176,7 @@
 3. **B3 三段抓包**（等用户按 `devdocs/capture-manual.md` 执行；笔记本热点中继），产出实测 fixture 入库。
 4. **M2 三项真机验收（① 已通过，②③ 待用户执行，回填 `PROGRESS.md` M2 行）**：安装新 debug APK（`/tmp/50ni-build/app/build/app/outputs/flutter-apk/app-debug.apk`），手机连相机热点 `DIRECT-xx:ILCE-7C`：① ✅ 打开 App 自动发现 `192.168.122.1:15740` 并握手成功（App 显示「握手成功 · 当前阶段：connected」，属性表 96 项/可写 30）；② 断开 Wi-Fi 再连回，观察是否自动重连成功；③ 拒绝 `NEARBY_WIFI_DEVICES` 权限，确认有可读降级提示且手动 IP 仍可用（本机 Android 12/SDK 31 无此权限项，可跳过或换机验证）。若发现列表未出现，可直接用「手动连接」填 `192.168.122.1`；若 SSDP 无响应，直连探测仍应工作。
 5. **M3 取景与状态**（✅ 实现完成，离线全绿；真机已确认能显示取景画面，**帧率/模式跟随/回前台待相机充电后验收**，见 §3.6）：LiveView `GetObject 0xFFFFC002` 轮询（33ms 节流、帧队列长度 1、JPEG 经 `Image.memory` 显示）、状态栏 8 项、生命周期暂停恢复；验收口径：取景 ≥10fps、相机模式切换 UI 跟随、回前台不黑屏。验收通过后进入 M4 真机验收。
-6. **M4 真机验收**（实现完成，见 §3.7）：装 debug APK 连相机，验收口径：真实拍一张（手机看到快门释放、相机出片、取景页弹出 PostView 预览）；录像 10s 起停成功且 `recording-indicator` 与相机状态一致；参数面板改 3 个参数并在相机上确认生效。同时核对 `RequestOneShooting` 发 `Down(2)` 与 AF 模式/区域枚举 A7C 实值。
+6. **M4 真机验收**（实现完成但**真机未通过**，见 §3.7 与 §3.9）：当前卡在“按快门相机不拍”，先解决快门触发；之后验收口径：真实拍一张（用户确认有快门声+回放有新图+取景页弹 PostView 预览）；录像 10s 起停成功且 `recording-indicator` 与相机状态一致；参数面板改 3 个参数并在相机上确认生效。同时核对 AF 模式/区域枚举 A7C 实值。
 
 ## 5. 环境与常用命令
 

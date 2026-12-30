@@ -129,7 +129,8 @@ class ShootingController {
         : null;
     // Remember which preview (if any) is already exposed at 0xFFFFC001 so the
     // same old object is not mistaken for the new shot afterwards.
-    final baseline = client == null ? null : await client.snapshot();
+    final baseline =
+        client == null ? null : await client.snapshot(onLog: onLog);
 
     await _control(
       ControlCode.s1Button,
@@ -198,6 +199,10 @@ class ShootingController {
     if (failure != null) {
       Error.throwWithStackTrace(failure, failureStack ?? StackTrace.current);
     }
+
+    onLog?.call(
+      '快门释放完成（S2 响应 0x${(s2Code ?? 0).toRadixString(16)}）',
+    );
 
     if (!fetchPostView) {
       return StillCaptureResult(s2ResponseCode: s2Code);

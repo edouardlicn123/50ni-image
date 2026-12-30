@@ -122,10 +122,18 @@ class PostViewClient {
 
   /// Reads the identity of the PostView currently at `0xFFFFC001`, or `null`
   /// when the camera reports none (or the probe fails). Never throws.
-  Future<PostViewIdentity?> snapshot() async {
+  Future<PostViewIdentity?> snapshot({
+    void Function(String line)? onLog,
+  }) async {
     final probe = await _probe();
     final info = probe.info;
-    return info == null ? null : PostViewIdentity.of(info);
+    if (info == null) {
+      onLog?.call('拍前 PostView 快照：无（${probe.error ?? '尚无预览'}）');
+      return null;
+    }
+    final identity = PostViewIdentity.of(info);
+    onLog?.call('拍前 PostView 快照：$identity');
+    return identity;
   }
 
   /// Polls `GetObjectInfo(0xFFFFC001)` until a preview different from [after]
@@ -143,6 +151,7 @@ class PostViewClient {
     bool? lastStale;
     CaptureException? lastDownloadError;
     var probes = 0;
+    String? loggedNote;
     while (true) {
       probes++;
       final probe = await _probe();
@@ -152,6 +161,9 @@ class PostViewClient {
           lastNote = '仍是旧预览 $after';
           lastStale = true;
         } else {
+          onLog?.call(
+            'PostView 探测 #$probes：新对象 ${PostViewIdentity.of(info)}',
+          );
           try {
             final result = await _download(info, onLog: onLog);
             onLog?.call(
@@ -170,6 +182,10 @@ class PostViewClient {
         lastNote = probe.error ?? '尚无预览';
         lastStale = null;
       }
+      if (lastNote != loggedNote || probes == 1 || probes % 10 == 0) {
+        onLog?.call('PostView 探测 #$probes：$lastNote');
+        loggedNote = lastNote;
+      }
 
       final remaining = deadline.difference(DateTime.now());
       if (remaining <= Duration.zero) break;
@@ -187,6 +203,10 @@ class PostViewClient {
     final d215 = ShootingFileInfo.fromProperties(session.properties).raw;
     final d215Text = '0x${d215.toRadixString(16).padLeft(4, '0')}';
     final staleNote = lastStale == true ? '，相机仍上报旧预览' : '';
+    onLog?.call(
+      'PostView 超时：探测 $probes 次，0xD215=$d215Text，'
+      'GetObjectInfo(0xFFFFC001)：$lastNote$staleNote',
+    );
     throw CaptureException(
       '等待新拍预览(0xD215)',
       '等待超时（${timeout.inMilliseconds}ms，探测 $probes 次）：'
