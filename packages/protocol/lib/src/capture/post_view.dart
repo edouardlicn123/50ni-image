@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'capture_session.dart';
 
 import '../model/device_property_code.dart';
 import '../packet/object_info.dart';
@@ -55,13 +56,13 @@ class PostViewClient {
     this.pollInterval = const Duration(milliseconds: 200),
     this.chunkSize = 512 * 1024,
     this.maxBytes = 4 * 1024 * 1024,
-  }) : assert(chunkSize > 0),
-       assert(maxBytes > 0);
+  })  : assert(chunkSize > 0),
+        assert(maxBytes > 0);
 
   /// Special Sony handle for the latest shot's preview image.
   static const int postViewHandle = 0xFFFFC001;
 
-  final CameraSession session;
+  final CaptureSession session;
   final Duration pollInterval;
 
   /// `GetPartialObject` step; the A7C client commonly uses 512 KiB–1 MiB.

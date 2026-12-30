@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../model/device_property_code.dart';
 import '../packet/packets.dart';
 import '../sdio/property_codec.dart';
@@ -6,6 +8,7 @@ import '../transaction/transaction_engine.dart';
 import 'capture_exception.dart';
 import 'property_watcher.dart';
 import 'shooting_controller.dart' show CaptureDelay;
+import 'capture_session.dart';
 
 /// Snapshot of the A7C movie-recording related properties.
 ///
@@ -77,7 +80,7 @@ class RecordingController {
     CaptureDelay? wait,
   }) : wait = wait ?? Future<void>.delayed;
 
-  final CameraSession session;
+  final CaptureSession session;
   final Duration buttonHold;
   final Duration buttonSettle;
   final Duration confirmTimeout;
@@ -131,8 +134,8 @@ class RecordingController {
       await _tapMovieRecButton();
       final DevicePropertySet properties;
       try {
-        properties = await PropertyWatcher(session, pollInterval: pollInterval)
-            .waitFor(
+        properties =
+            await PropertyWatcher(session, pollInterval: pollInterval).waitFor(
           predicate: (props) =>
               MovieRecordingStatus.fromProperties(props).isRecording ==
               recording,
@@ -161,7 +164,8 @@ class RecordingController {
         status: status,
       );
     } finally {
-      await sub.cancel();
+      // Cancellation takes effect synchronously (see PropertyWatcher).
+      unawaited(sub.cancel());
     }
   }
 

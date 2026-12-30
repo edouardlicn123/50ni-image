@@ -5,12 +5,12 @@ import 'package:protocol/protocol.dart';
 
 import '../services/guid_store.dart';
 
-/// Minimal read-only session surface needed by LiveView (M3).
-abstract class LiveSession {
-  Stream<CameraEvent> get events;
-  DevicePropertySet get properties;
+/// Session surface needed by LiveView (M3) and capture controls (M4).
+///
+/// Extends the protocol package's narrow [CaptureSession] so the capture
+/// controllers can run directly on a [LiveSession] (and tests can fake it).
+abstract class LiveSession implements CaptureSession {
   Future<TransactionResult> getObject(int handle);
-  Future<int> refreshProperties({bool changesOnly = true});
   Future<void> close();
 }
 
@@ -33,6 +33,33 @@ class PairingLiveSession implements LiveSession {
   @override
   Future<int> refreshProperties({bool changesOnly = true}) =>
       connection.session.refreshProperties(changesOnly: changesOnly);
+
+  @override
+  Future<TransactionResult> controlDevice(
+    int controlCode,
+    int value, {
+    int width = 2,
+    String? label,
+  }) =>
+      connection.session.controlDevice(
+        controlCode,
+        value,
+        width: width,
+        label: label,
+      );
+
+  @override
+  Future<TransactionResult> setProperty(int code, Object value) =>
+      connection.session.setProperty(code, value);
+
+  @override
+  Future<PtpObjectInfo> getObjectInfo(int handle) =>
+      connection.session.getObjectInfo(handle);
+
+  @override
+  Future<TransactionResult> getPartialObject(
+          int handle, int offset, int size) =>
+      connection.session.getPartialObject(handle, offset, size);
 
   @override
   Future<void> close() => connection.close();
@@ -91,6 +118,9 @@ class LiveViewController extends ChangeNotifier {
   final List<String> _logs = <String>[];
 
   bool get isStarting => _starting;
+
+  /// Underlying session while connected; shared with the capture controllers.
+  LiveSession? get session => _session;
   bool get isLive => _poller?.isRunning ?? false;
   bool get isConnected => _session != null;
   String? get error => _error;
@@ -117,7 +147,8 @@ class LiveViewController extends ChangeNotifier {
       _eventSub = session.events.listen(_onEvent);
       _poller = _createPoller(session);
       _poller!.start();
-      _log('取景已启动：GetObject(0xFFFFC002) 每 ${frameInterval.inMilliseconds}ms 轮询');
+      _log(
+          '取景已启动：GetObject(0xFFFFC002) 每 ${frameInterval.inMilliseconds}ms 轮询');
     } catch (e) {
       _error = '$e';
       _log('取景会话失败：$e');
@@ -136,6 +167,9 @@ class LiveViewController extends ChangeNotifier {
     await close();
     await open(host: host, port: port);
   }
+
+  /// Refreshes properties and rebuilds [status] once (used after M4 writes).
+  Future<void> refreshStatus() => _runRefresh();
 
   /// Pauses polling when the app goes to background (M3-3).
   Future<void> pause() async {

@@ -5,7 +5,7 @@
 > 外部只读参考 `/home/edo/imedecode/docs/PTP_IP_PROTOCOL.md`（协议规格）、`/home/edo/imedecode/docs/CODE_DESIGN.md`（设计参考）、
 > `/home/edo/imedecode/ptpip_enums.json`（枚举数值）。**这些外部报告不进本仓库**（clean-room 红线，见根目录 `AGENTS.md`）。
 > 本文是**可执行计划**：范围、架构、里程碑、验收标准、风险、排期。
-> 状态（2026-12-29 更新）：M0 余项等用户（B2 ②③④、B3 抓包）；M1 完成；M2/M3 实现完成（真机部分验收）；M4 协议层完成、App 层待做。进度实时状态见 `PROGRESS.md`。
+> 状态（2026-12-29 更新）：M0 余项等用户（B2 ②③④、B3 抓包）；M1 完成；M2/M3 实现完成（真机部分验收）；M4 实现完成（App 层已接入，离线全绿，真机待验）。进度实时状态见 `PROGRESS.md`。
 
 ---
 
@@ -196,7 +196,7 @@ Idle → Discovering → Handshaking(InitCommandRequest/Ack)
 
 ### M4 · 拍摄与录像（约 5 天）
 
-> 状态（2026-12-29）：**协议层 M4-1～M4-4 已实现**（`packages/protocol/lib/src/capture/`，离线全绿，决策 D27）；App 参数面板/快门/录像 UI 与真机验收待做。
+> 状态（2026-12-30）：**M4-1～M4-4 协议层与 App 层均已实现**（`packages/protocol/lib/src/capture/` + `app/lib/data/capture_controller.dart`、`app/lib/features/liveview/property_panel.dart`、取景页控件；离线全绿，决策 D27/D28）；真机验收待做。
 
 | # | 任务 |
 |---|---|

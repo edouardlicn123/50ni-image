@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../capture/capture_session.dart';
 import '../event/event_channel.dart';
 import '../packet/device_info.dart';
 import '../packet/frame.dart';
@@ -91,7 +92,7 @@ class SessionInfo {
 /// The event channel keeps running after [connect] and decoded events are
 /// delivered on [events]. [close] sends `CloseSession` (best effort) and
 /// closes both links.
-class CameraSession {
+class CameraSession implements CaptureSession {
   CameraSession({
     required this.openCommand,
     required this.openEvent,
@@ -141,12 +142,14 @@ class CameraSession {
   Stream<SessionState> get states => _stateController.stream;
 
   /// Decoded events from the camera (broadcast).
+  @override
   Stream<CameraEvent> get events => _eventController.stream;
 
   /// Ready-session details, `null` until [connect] succeeds.
   SessionInfo? get info => _info;
 
   /// Device properties loaded during init / [refreshProperties].
+  @override
   DevicePropertySet get properties => _properties;
 
   String get cameraName => _info?.cameraName ?? '';
@@ -387,6 +390,7 @@ class CameraSession {
   }
 
   /// `GetObjectInfo (0x1008)`: metadata for one object handle.
+  @override
   Future<PtpObjectInfo> getObjectInfo(int handle) async {
     final result = await executeRaw(
       opCode: OperationCode.getObjectInfo,
@@ -416,6 +420,7 @@ class CameraSession {
 
   /// `SDIO_ControlDevice (0x9207)`: presses/releases virtual camera buttons
   /// (`ControlCode` + `ControlValue`, sent as a little-endian DataOut value).
+  @override
   Future<TransactionResult> controlDevice(
     int controlCode,
     int value, {
@@ -449,6 +454,7 @@ class CameraSession {
   /// [handle] (used for PostView `0xFFFFC001` previews and media download).
   ///
   /// Returns the raw response so callers can inspect non-OK codes.
+  @override
   Future<TransactionResult> getPartialObject(
     int handle,
     int offset,
@@ -470,6 +476,7 @@ class CameraSession {
   /// Range / Enumeration constraints) and encodes the DataOut value with the
   /// record's declared data type. Returns the raw response; control writes are
   /// never retried (see `docs/spec/04-operations.md` §4).
+  @override
   Future<TransactionResult> setProperty(int code, Object value) async {
     if (_state != SessionState.ready) {
       throw SessionException(
@@ -549,6 +556,7 @@ class CameraSession {
   /// (`[0]`). Returns how many records were received and merged; the merged
   /// table is available on [properties]. Throws [SessionException] when the
   /// camera rejects the request or the payload is malformed.
+  @override
   Future<int> refreshProperties({bool changesOnly = true}) async {
     if (_state != SessionState.ready) {
       throw SessionException('SDIO_GetAllExtDevicePropInfo', '会话尚未就绪');

@@ -1,8 +1,8 @@
 import 'dart:async';
+import 'capture_session.dart';
 
 import '../event/event_channel.dart';
 import '../sdio/property_codec.dart';
-import '../session/camera_session.dart';
 import 'capture_exception.dart';
 
 /// Waits for camera state to satisfy a predicate, driven by property-change
@@ -17,7 +17,7 @@ class PropertyWatcher {
     this.pollInterval = const Duration(milliseconds: 200),
   });
 
-  final CameraSession session;
+  final CaptureSession session;
   final Duration pollInterval;
 
   /// Events that can indicate a property refresh is needed:
@@ -77,7 +77,9 @@ class PropertyWatcher {
         eventPending = false;
       }
     } finally {
-      await sub.cancel();
+      // Cancellation takes effect synchronously; do not await the returned
+      // future (it never completes under flutter_test's fake-async zone).
+      unawaited(sub.cancel());
     }
   }
 }

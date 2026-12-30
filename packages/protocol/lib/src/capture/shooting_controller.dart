@@ -3,6 +3,7 @@ import '../session/camera_session.dart';
 import '../transaction/transaction_engine.dart';
 import 'capture_exception.dart';
 import 'post_view.dart';
+import 'capture_session.dart';
 
 typedef CaptureDelay = Future<void> Function(Duration duration);
 
@@ -48,7 +49,7 @@ class ShootingController {
     CaptureDelay? wait,
   }) : wait = wait ?? Future<void>.delayed;
 
-  final CameraSession session;
+  final CaptureSession session;
 
   /// How long `S1` is held before `S2` is pressed (clamped by callers of the
   /// default; kept configurable for tests).

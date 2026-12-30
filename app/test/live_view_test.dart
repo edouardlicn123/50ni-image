@@ -93,6 +93,33 @@ class _FakeSession implements LiveSession {
   }
 
   @override
+  Future<TransactionResult> controlDevice(
+    int controlCode,
+    int value, {
+    int width = 2,
+    String? label,
+  }) async =>
+      TransactionResult(
+        transactionId: 0,
+        responseCode: ResponseCode.ok,
+        params: const <int>[],
+        data: Uint8List(0),
+      );
+
+  @override
+  Future<PtpObjectInfo> getObjectInfo(int handle) =>
+      throw UnimplementedError('live view fake does not fetch objects');
+
+  @override
+  Future<TransactionResult> getPartialObject(
+          int handle, int offset, int size) =>
+      throw UnimplementedError('live view fake does not fetch partial objects');
+
+  @override
+  Future<TransactionResult> setProperty(int code, Object value) =>
+      throw UnimplementedError('live view fake does not write properties');
+
+  @override
   Future<int> refreshProperties({bool changesOnly = true}) async {
     refreshCalls++;
     final gate = refreshGate;
@@ -141,8 +168,8 @@ void main() {
       expect(status.whiteBalanceLabel, 'AWB');
 
       final frame = await controller.frames.first.timeout(
-            const Duration(seconds: 2),
-          );
+        const Duration(seconds: 2),
+      );
       expect(frame.jpeg, _kTestJpeg);
       expect(frame.headerSize, 16);
       expect(session.getObjectCalls, greaterThan(0));

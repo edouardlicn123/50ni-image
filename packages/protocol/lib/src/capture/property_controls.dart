@@ -5,6 +5,7 @@ import '../session/camera_session.dart';
 import '../transaction/transaction_engine.dart';
 import 'capture_exception.dart';
 import 'property_watcher.dart';
+import 'capture_session.dart';
 
 /// One selectable value of a device property.
 class PropertyOption {
@@ -97,8 +98,7 @@ class PropertyWriteResult {
   final String? hint;
 
   @override
-  String toString() =>
-      'PropertyWriteResult(ok: $ok, confirmed: $confirmed, '
+  String toString() => 'PropertyWriteResult(ok: $ok, confirmed: $confirmed, '
       'code: $responseCode, message: $message)';
 }
 
@@ -110,7 +110,7 @@ class PropertyEditor {
     this.pollInterval = const Duration(milliseconds: 200),
   });
 
-  final CameraSession session;
+  final CaptureSession session;
   final Duration pollInterval;
 
   /// Describes [code] using the current cached property table, or `null` when
@@ -199,8 +199,8 @@ class PropertyEditor {
     }
 
     try {
-      final props = await PropertyWatcher(session, pollInterval: pollInterval)
-          .waitFor(
+      final props =
+          await PropertyWatcher(session, pollInterval: pollInterval).waitFor(
         predicate: (properties) =>
             _valuesEqual(properties[code]?.currentValue, value),
         timeout: confirmTimeout,
