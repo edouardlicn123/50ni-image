@@ -10,7 +10,7 @@
 | 当前里程碑 | M1 · 协议核心（**完成**）→ M2 · Flutter 外壳与连接体验（**实现完成，真机验收 1/3**）→ M3 · 取景与状态（**实现完成，真机已见取景画面，余项待验**）→ M4 · 拍摄与录像（**实现完成，离线全绿，真机未验**） |
 | 总体完成度 | 里程碑 1/8（M1 完成）；M0 2/6 任务完成（M0-4、M0-6），M0-3 工具完成待实测 fixture；M1-1～M1-6 全部完成并真机验证（M1-5 真机 96–97 项属性打印 + 真机 dump fixture）；M2-1～M2-5、M3-1～M3-3 实现完成（真机待验收）；M4-1～M4-4 协议层 + App 层实现完成（真机未验）；协议规格 `docs/spec/` 8 篇 + 抓包手册 + 参考项目评估 1 篇 + 外参笔记 1 篇 + 参考代码地图 1 篇已就绪；Dart 约 10114 行（lib，测试另约 6796 行）/ Kotlin 约 394 行；Dart 单测 186（protocol 133 / replay 9 / device 5 / app 33 / plugin 6）+ Python 23；回放 fixture 1（合成）/ 实测 0（另有真机属性 dump golden 1：`a7c_2.03_properties.bin`） |
 | 仓库 | `/media/edo/data/git/50ni-image`（branch `main`，remote `origin` = `git@github.com:edouardlicn123/50ni-image.git`） |
-| 最近一次提交 | 本次：M4 App 层接入（取景页快门/录像/参数按钮、参数面板、PostView 预览；决策 D28，见 §7 最新条）；此前 `5be2ec7` 取景错误上浮与诊断显示（真机已确认取景画面可见，见 §7 最新条）；`13b7e38` M3 取景与状态实现（协议层 LiveView 解析/轮询/状态 + App 取景页）；此前 `bc959e5` 浅克隆参考项目代码地图与真机 5GHz / 属性项数回填，此前 `b6d8ba8` 修复 M2 真机启动闪退（`NetworkCallback` 线程切主线程）、`3dcd0d0` M2 进度文档、`0262f3f` app 连接体验、`37fbf3c` camera_platform 网络底座（决策 D24） |
+| 最近一次提交 | 本次：交接收尾——`a8726c6`（M4 App 层）的 debug APK 已安装到手机（2026-12-30 15:51）并更新 HANDOFF/PROGRESS 供下一位接手（见 §7 最新条）；此前 `a8726c6` M4 App 层接入（取景页快门/录像/参数按钮、参数面板、PostView 预览；决策 D28）；此前 `5be2ec7` 取景错误上浮与诊断显示（真机已确认取景画面可见，见 §7 最新条）；`13b7e38` M3 取景与状态实现（协议层 LiveView 解析/轮询/状态 + App 取景页）；此前 `bc959e5` 浅克隆参考项目代码地图与真机 5GHz / 属性项数回填，此前 `b6d8ba8` 修复 M2 真机启动闪退（`NetworkCallback` 线程切主线程）、`3dcd0d0` M2 进度文档、`0262f3f` app 连接体验、`37fbf3c` camera_platform 网络底座（决策 D24） |
 
 ---
 
@@ -33,7 +33,7 @@
 
 ## 2. 当前焦点：M0 余项（等用户）/ M3+M4 真机验收
 
-M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / pcap 回放）推进。M4 协议层与 App 层均已实现、离线全绿；真机焦点为相机充电后做 M3 三项验收与 M4 真机验收（真实拍一张、录像 10s 起停、改 3 个参数相机确认），以及 M0 余项 B2/B3（等用户）。
+M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / pcap 回放）推进。M4 协议层与 App 层均已实现、离线全绿；**最新 debug APK（`a8726c6`）已于 2026-12-30 15:51 用 `adb install -r` 安装到手机（GIA-AN00，`dev.fiftyni.image`）**，真机焦点为相机充电后做 M3 三项验收与 M4 真机验收（真实拍一张、录像 10s 起停、改 3 个参数相机确认），以及 M0 余项 B2/B3（等用户）。交接文档 `devdocs/HANDOFF.md` 已按此刻现场更新，可直接交给下一位 AI/开发者接手。
 
 ### 2.1 M0 任务清单
 
@@ -381,6 +381,14 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 - 回归：protocol 133 / replay 9 / device 5 / app 33（+11）/ camera_platform 6 / Python 23 全绿；各包 analyze 无问题。
 - 未做真机验收（AI 不声称真机通过）：真实拍一张（PostView 预览）、录像 10s 起停、改 3 个参数相机确认；`RequestOneShooting` 发 `Down(2)`、AF 模式/区域枚举 A7C 实值仍待真机确认；M3 三项验收（帧率/模式跟随/回前台）待相机充电。
 - 下一步：构建 debug APK 交用户真机验收 M3 余项 + M4；通过后进入 M5 卡内浏览与下载。
+
+### 2026-12-30 · 交接收尾：M4 APK 装机 + 交接文档更新（供下一位 AI 接手）
+
+- 构建产物：`/tmp/50ni-build/app/build/app/outputs/flutter-apk/app-debug.apk`（由 `a8726c6` 源码构建，210,509,976 B，含 M4 App 层）。
+- 装机：`adb install -r` 成功，`dev.fiftyni.image` 的 `lastUpdateTime=2026-12-30 15:51:03`（GIA-AN00 / Android 12）；覆盖了此前 12:32 的 `runExperiments` 实验包。
+- 同步状态：工作区干净，`main = origin/main = a8726c6`（含本次文档提交后前移）。
+- 交接文档更新：`HANDOFF.md` 标题与头部时间改为 2026-12-30 16:00、§0 修正过时的测试计数（最新 `a8726c6`，Dart 186 + Python 23）并补「最新 debug APK 已装机」条目、§2「当前手机上的 APK」改为已覆盖说明、§3.7 下一步改为待真机验收、§4 新增「给下一位 AI 的接手清单」（先 `git pull` → 读文档 → 等真机验收结果 → 回填 PROGRESS/文档 → 无法上真机时的离线备选）；`PROGRESS.md` 最近提交行、§2 焦点与本条同步。
+- 交接口径：AI 不声称真机通过；M3 余项（≥10fps / 模式切换跟随 / 回前台不黑屏）与 M4 真机（拍一张含 PostView、录像 10s 起停、改 3 参数并相机确认）均待用户验收；`RequestOneShooting` 发 `Down(2)`、AF 模式/区域枚举 A7C 实值待真机确认。
 
 ## 8. 本文件的更新约定
 
