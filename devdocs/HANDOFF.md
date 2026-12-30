@@ -116,6 +116,8 @@
 - 实现：`camera_platform` Kotlin 新增 `scanWifiNetworks`/`hasWifiScanPermissions`/`requestWifiScanPermissions`（`WifiManager.startScan` + `getScanResults`，需 `ACCESS_FINE_LOCATION` 且系统定位开启；错误以 `error` 码返回）；Dart `CameraPlatform` 加 `WifiNetworkInfo`/`WifiScanOutcome`/`WifiScanError`；`CameraDiscovery.isSonyCameraSsid` 匹配 `^DIRECT-[0-9A-Za-z]{2,8}[:：](.+)$` 且机型以 `ILCE/ILCA/DSC/ZV/FX/NEX/SLT` 开头（或含 `ILCE-7C`），`rankCameraWifiNetworks` 目标机型优先、信号强优先；`ConnectionController.scanWifi()` 给出权限/定位/Wi-Fi 关闭的中文提示；连接页新增「检测相机 Wi-Fi」按钮、疑似相机热点卡片、密码弹窗，点选连接后自动 `discover` 并连接唯一端点；Manifest 补 `ACCESS_FINE_LOCATION`/`CHANGE_WIFI_STATE`。
 - 验证：离线 app 39 / camera_platform 7 / protocol 133 / replay 9 / device 5 / Python 23 全绿；新 APK 已装手机（16:01）。**真机待用户验证**：打开手机定位（并授权定位权限）→ 相机开启「使用智能手机控制」停在等待连接界面 → 点「检测相机 Wi-Fi」→ 应看到 `DIRECT-auE1:ILCE-7C` → 点选输入相机屏幕上的密码（若无密码留空）→ 连接成功后自动发现并握手。注意：Android 10+ 扫描 Wi-Fi 必须开定位服务，这是系统限制；若相机热点是隐藏网络则扫描不到，可回退「指定 Wi-Fi」手输 SSID。
 
+- **修复（2026-12-30 16:11）**：首次点「检测相机 Wi-Fi」授权定位闪退（插件权限回调 `Reply already submitted`：方法通道在异步权限请求时多回复了一次，已修，Android 13+ `NEARBY_WIFI_DEVICES` 同样受益）；选热点输密码后红屏 `_dependents.isEmpty`（`LoginDialog` 的 `TextEditingController` 在对话框退场动画结束前被 dispose，已改为 StatefulWidget 在 State.dispose 释放）。新 APK 已装手机（16:11），待用户复测「检测相机 Wi-Fi → 选热点 → 输密码 → 握手」。
+
 ## 4. 下一步建议（按优先级）
 
 **给下一位 AI 的接手清单（先做这几步）**

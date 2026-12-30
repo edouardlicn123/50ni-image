@@ -112,45 +112,14 @@ class _ConnectPageState extends State<ConnectPage> with WidgetsBindingObserver {
   }
 
   Future<void> _showJoinDialog(String ssid) async {
-    final passwordController = TextEditingController();
-    final confirmed = await showDialog<bool>(
+    // The dialog owns its TextEditingController and disposes it in State.dispose,
+    // i.e. after the route's exit animation has fully removed the TextField.
+    final password = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(tr('连接相机 Wi-Fi')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Text(ssid, style: Theme.of(dialogContext).textTheme.titleSmall),
-            const SizedBox(height: 8),
-            TextField(
-              controller: passwordController,
-              obscureText: true,
-              decoration: InputDecoration(
-                labelText: tr('密码（可选）'),
-                helperText: tr('相机屏幕显示的密码；无密码留空'),
-                border: const OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(tr('取消')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(tr('连接 Wi-Fi')),
-          ),
-        ],
-      ),
+      builder: (_) => _JoinWifiDialog(ssid: ssid),
     );
-    final password =
-        passwordController.text.isEmpty ? null : passwordController.text;
-    passwordController.dispose();
-    if (confirmed != true || !mounted) return;
-    await _joinAndConnect(ssid, password);
+    if (password == null || !mounted) return;
+    await _joinAndConnect(ssid, password.isEmpty ? null : password);
   }
 
   String _signalLabel(int rssi) {
@@ -494,5 +463,59 @@ class _ConnectPageState extends State<ConnectPage> with WidgetsBindingObserver {
       case DiscoverySource.manual:
         return tr('手动输入');
     }
+  }
+}
+
+class _JoinWifiDialog extends StatefulWidget {
+  const _JoinWifiDialog({required this.ssid});
+
+  final String ssid;
+
+  @override
+  State<_JoinWifiDialog> createState() => _JoinWifiDialogState();
+}
+
+class _JoinWifiDialogState extends State<_JoinWifiDialog> {
+  final TextEditingController _passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(tr('连接相机 Wi-Fi')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(widget.ssid, style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _passwordController,
+            obscureText: true,
+            decoration: InputDecoration(
+              labelText: tr('密码（可选）'),
+              helperText: tr('相机屏幕显示的密码；无密码留空'),
+              border: const OutlineInputBorder(),
+            ),
+          ),
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop<String>(),
+          child: Text(tr('取消')),
+        ),
+        FilledButton(
+          onPressed: () =>
+              Navigator.of(context).pop<String>(_passwordController.text),
+          child: Text(tr('连接 Wi-Fi')),
+        ),
+      ],
+    );
   }
 }

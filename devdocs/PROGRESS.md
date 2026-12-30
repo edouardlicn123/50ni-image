@@ -399,6 +399,13 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 - UI：连接页加「检测相机 Wi-Fi」按钮、检测到的相机热点卡片（SSID + 信号强弱）、密码弹窗（可选，提示相机屏幕密码）、连接后自动发现并连接首个端点；空发现文案与 10 条中英词条更新。
 - 验证：离线回归 app 39（+6：SSID 匹配 1、排序过滤 1、scanWifi 3、widget 1）/ camera_platform 7（+1）/ protocol 133 / replay 9 / device 5 / Python 23 全绿，analyze 无问题；debug APK 构建并 `adb install -r` 到手机（`lastUpdateTime=2026-12-30 16:01:32`）。真机验证待用户（AI 不声称通过）：开启定位权限与定位服务 → 相机进「使用智能手机控制」等待连接界面 → 点「检测相机 Wi-Fi」应列出 `DIRECT-auE1:ILCE-7C` → 点选输密码（若有无密码则留空）→ 连接成功后自动发现并握手。
 
+### 2026-12-30 · 修复 Wi-Fi 检测权限回调崩溃与密码弹窗红屏
+
+- 现象：真机首次点「检测相机 Wi-Fi」授权定位后 App 闪退；重新打开后选热点输密码连接时出现红屏 `framework.dart: '_dependents.isEmpty': is not true`。
+- 根因 1（闪退）：`CameraPlatformPlugin.onMethodCall` 中 `"requestNetworkPermissions" -> result.success(requestNetworkPermissions(result))` / `"requestWifiScanPermissions" -> result.success(...)` 在需要弹权限框时（方法返回 false 走异步回调）仍立即 `result.success(false)`，随后 `onRequestPermissionsResult` 再次 `result.success(allGranted)` → `IllegalStateException: Reply already submitted`（logcat crash buffer 已确认，`CameraPlatformPlugin.kt:451`）。隐藏问题：Android 13+ 首次请求 `NEARBY_WIFI_DEVICES` 同样会触发。修复：仅当方法同步返回 true 时才在这里回复；异步路径交给权限回调。
+- 根因 2（红屏）：`_showJoinDialog` 在 `await showDialog` 返回后立即 `passwordController.dispose()`，此时对话框退场动画尚未结束、`TextField` 仍在树上，路由销毁阶段访问已释放控制器引发框架解挂异常（红屏）。修复：抽出 `_JoinWifiDialog` StatefulWidget，由 State.dispose 在路由移除后释放控制器。
+- 验证：`flutter analyze` 无问题；app 39 / camera_platform 7 离线测试全绿；重建 debug APK 并 `adb install -r`（`lastUpdateTime=2026-12-30 16:11:12`，定位权限已授予）；真机复测待用户。
+
 ## 8. 本文件的更新约定
 
 - 每次任务完成：改 §1 对应里程碑「状态/完成度/证据」，在 §7 末尾追加一条（`### YYYY-MM-DD · 标题` + 结论/证据/下一步）。

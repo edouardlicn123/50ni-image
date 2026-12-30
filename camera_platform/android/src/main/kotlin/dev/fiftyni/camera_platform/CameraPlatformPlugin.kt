@@ -120,9 +120,15 @@ class CameraPlatformPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
             "acquireMulticastLock" -> result.success(acquireMulticastLock())
             "releaseMulticastLock" -> result.success(releaseMulticastLock())
             "hasNetworkPermissions" -> result.success(hasNetworkPermissions())
-            "requestNetworkPermissions" -> result.success(requestNetworkPermissions(result))
+            // These may answer asynchronously from onRequestPermissionsResult;
+            // only reply here when no permission dialog was needed.
+            "requestNetworkPermissions" -> {
+                if (requestNetworkPermissions(result)) result.success(true)
+            }
             "hasWifiScanPermissions" -> result.success(hasWifiScanPermissions())
-            "requestWifiScanPermissions" -> result.success(requestWifiScanPermissions(result))
+            "requestWifiScanPermissions" -> {
+                if (requestWifiScanPermissions(result)) result.success(true)
+            }
             "scanWifiNetworks" -> scanWifiNetworks(result)
             else -> result.notImplemented()
         }
