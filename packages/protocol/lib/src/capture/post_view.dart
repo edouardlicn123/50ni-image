@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'capture_session.dart';
 
 import '../model/device_property_code.dart';
 import '../packet/object_info.dart';
@@ -8,21 +7,29 @@ import '../sdio/property_codec.dart';
 import '../session/camera_session.dart';
 import '../transaction/transaction_engine.dart';
 import 'capture_exception.dart';
-import 'property_watcher.dart';
+import 'capture_session.dart';
 
-/// Decoded `ShootingFileInfo (0xD215)` value:
-/// bit 15 = PostView ready, bits 0..14 = file ID.
+/// Decoded `ShootingFileInfo (0xD215)` value.
+///
+/// Bit 15 (`0x8000`) is set once a finished shot is waiting to be read; bits
+/// 0..14 hold how many files are waiting (RAW+JPEG counts as one shot that
+/// yields two files). `0` means idle; a non-zero value without bit 15 means a
+/// shot is still being processed.
 class ShootingFileInfo {
   const ShootingFileInfo(this.raw);
 
   final int raw;
 
   static const int readyBit = 0x8000;
-  static const int fileIdMask = 0x7FFF;
+  static const int pendingMask = 0x7FFF;
 
   bool get isReady => (raw & readyBit) != 0;
 
-  int get fileId => raw & fileIdMask;
+  /// Number of files waiting in camera memory (valid when [isReady]).
+  int get pendingCount => raw & pendingMask;
+
+  /// A shot is in progress but not ready to read yet.
+  bool get isProcessing => raw != 0 && !isReady;
 
   static ShootingFileInfo fromProperties(DevicePropertySet properties) =>
       ShootingFileInfo(
@@ -30,17 +37,47 @@ class ShootingFileInfo {
       );
 }
 
-/// A fetched PostView preview (`GetObject 0xFFFFC001` via
-/// `GetObjectInfo` + `GetPartialObject`).
+/// Identity of the PostView object currently exposed at handle `0xFFFFC001`.
+///
+/// Used to tell a freshly shot preview apart from the previous one that may
+/// still sit behind the same handle.
+class PostViewIdentity {
+  const PostViewIdentity({
+    required this.filename,
+    required this.size,
+    required this.modificationDate,
+  });
+
+  final String filename;
+  final int size;
+  final String modificationDate;
+
+  static PostViewIdentity of(PtpObjectInfo info) => PostViewIdentity(
+        filename: info.filename,
+        size: info.objectCompressedSize,
+        modificationDate: info.modificationDate,
+      );
+
+  bool matches(PtpObjectInfo info) =>
+      filename == info.filename &&
+      size == info.objectCompressedSize &&
+      modificationDate == info.modificationDate;
+
+  @override
+  String toString() => '$filename ($size B)';
+}
+
+/// A fetched PostView preview (`GetObjectInfo` + `GetPartialObject` on
+/// `0xFFFFC001`).
 class PostViewResult {
   const PostViewResult({
-    required this.fileId,
+    required this.filename,
     required this.jpeg,
     required this.declaredBytes,
   });
 
-  /// File ID from `ShootingFileInfo` bits 0..14.
-  final int fileId;
+  /// Filename reported by `GetObjectInfo (0xFFFFC001)` (e.g. `DSC01234.JPG`).
+  final String filename;
 
   /// JPEG bytes of the preview.
   final Uint8List jpeg;
@@ -49,7 +86,19 @@ class PostViewResult {
   final int declaredBytes;
 }
 
+class _InfoProbe {
+  const _InfoProbe(this.info, this.error);
+
+  final PtpObjectInfo? info;
+  final String? error;
+}
+
 /// Fetches the newest PostView preview after a still capture (M4-4).
+///
+/// The A7C reports `GetObjectInfo(0xFFFFC001)` as `OK` with empty data while
+/// no shot is waiting, and returns the real `ObjectInfo` once a shot has been
+/// written. Polling that probe directly is more reliable than waiting for
+/// `0xD215 ShootingFileInfo`, which is only read for diagnostics here.
 class PostViewClient {
   PostViewClient(
     this.session, {
@@ -65,85 +114,122 @@ class PostViewClient {
   final CaptureSession session;
   final Duration pollInterval;
 
-  /// `GetPartialObject` step; the A7C client commonly uses 512 KiB–1 MiB.
+  /// `GetPartialObject` step; the A7C client commonly uses 1 MiB.
   final int chunkSize;
 
   /// Safety upper bound for one preview (a PostView JPEG is ~0.6–0.9 MB).
   final int maxBytes;
 
-  /// Waits for `0xD215 ShootingFileInfo` to report a new ready file ID and
-  /// downloads its preview.
-  ///
-  /// Pass [afterFileId] with the file ID observed before the shutter press so
-  /// a stale ready flag from the previous shot is not mistaken for the new
-  /// one. When `null`, any ready file ID is accepted.
-  Future<PostViewResult> waitAndFetch({
-    int? afterFileId,
-    Duration timeout = const Duration(seconds: 8),
-  }) async {
-    final watcher = PropertyWatcher(session, pollInterval: pollInterval);
-    final DevicePropertySet props;
-    try {
-      props = await watcher.waitFor(
-        predicate: (properties) {
-          final info = ShootingFileInfo.fromProperties(properties);
-          return info.isReady &&
-              (afterFileId == null || info.fileId != afterFileId);
-        },
-        timeout: timeout,
-        stage: '等待新拍预览(0xD215)',
-        timeoutHint: '未检测到新照片：确认相机已成功拍摄并写入存储卡，'
-            '且相机未处于回放/菜单状态。',
-      );
-    } on CaptureException {
-      rethrow;
-    } on SessionException catch (e) {
-      throw CaptureException(
-        '等待新拍预览(0xD215)',
-        e.message,
-        code: e.code,
-        hint: captureFailureHint(e.code, context: '新拍预览'),
-      );
-    }
-    final info = ShootingFileInfo.fromProperties(props);
-    return fetchPreview(info.fileId);
+  /// Reads the identity of the PostView currently at `0xFFFFC001`, or `null`
+  /// when the camera reports none (or the probe fails). Never throws.
+  Future<PostViewIdentity?> snapshot() async {
+    final probe = await _probe();
+    final info = probe.info;
+    return info == null ? null : PostViewIdentity.of(info);
   }
 
-  /// Downloads the preview for [fileId] using `GetObjectInfo (0xFFFFC001)` for
-  /// the size followed by chunked `GetPartialObject (0x101B)` reads.
-  Future<PostViewResult> fetchPreview(int fileId) async {
-    final PtpObjectInfo info;
-    try {
-      info = await session.getObjectInfo(postViewHandle);
-    } on SessionException catch (e) {
-      throw CaptureException(
-        'GetObjectInfo(0xFFFFC001)',
-        e.message,
-        code: e.code,
-        hint: captureFailureHint(e.code, context: '新拍预览'),
-      );
-    } on TransactionException catch (e) {
-      throw CaptureException(
-        'GetObjectInfo(0xFFFFC001)',
-        e.message,
-        code: e.code,
-        hint: captureFailureHint(e.code, context: '新拍预览'),
+  /// Polls `GetObjectInfo(0xFFFFC001)` until a preview different from [after]
+  /// appears, then downloads it with chunked `GetPartialObject (0x101B)`.
+  ///
+  /// Pass [after] with the identity observed before the shutter press so a
+  /// stale preview from an earlier shot is not returned.
+  Future<PostViewResult> waitAndFetch({
+    PostViewIdentity? after,
+    Duration timeout = const Duration(seconds: 8),
+    void Function(String line)? onLog,
+  }) async {
+    final deadline = DateTime.now().add(timeout);
+    var lastNote = '尚未探测';
+    bool? lastStale;
+    CaptureException? lastDownloadError;
+    var probes = 0;
+    while (true) {
+      probes++;
+      final probe = await _probe();
+      final info = probe.info;
+      if (info != null) {
+        if (after != null && after.matches(info)) {
+          lastNote = '仍是旧预览 $after';
+          lastStale = true;
+        } else {
+          try {
+            final result = await _download(info, onLog: onLog);
+            onLog?.call(
+              'PostView 获取成功：${result.filename} '
+              '${result.jpeg.length} 字节（探测 $probes 次）',
+            );
+            return result;
+          } on CaptureException catch (e) {
+            lastDownloadError = e;
+            lastNote = '下载失败：${e.message}';
+            lastStale = null;
+            onLog?.call('PostView 下载失败（第 $probes 次）：${e.message}');
+          }
+        }
+      } else {
+        lastNote = probe.error ?? '尚无预览';
+        lastStale = null;
+      }
+
+      final remaining = deadline.difference(DateTime.now());
+      if (remaining <= Duration.zero) break;
+      await Future<void>.delayed(
+        remaining < pollInterval ? remaining : pollInterval,
       );
     }
 
+    // One last property refresh so the error text shows the latest 0xD215.
+    try {
+      await session.refreshProperties(changesOnly: true);
+    } catch (_) {
+      // Diagnostics only; the timeout below is the real result.
+    }
+    final d215 = ShootingFileInfo.fromProperties(session.properties).raw;
+    final d215Text = '0x${d215.toRadixString(16).padLeft(4, '0')}';
+    final staleNote = lastStale == true ? '，相机仍上报旧预览' : '';
+    throw CaptureException(
+      '等待新拍预览(0xD215)',
+      '等待超时（${timeout.inMilliseconds}ms，探测 $probes 次）：'
+          '0xD215=$d215Text，GetObjectInfo(0xFFFFC001)：$lastNote$staleNote',
+      code: lastDownloadError?.code,
+      hint: '未取到新照片预览：请确认相机确实拍出了照片（有快门声，回放可见新图），'
+          '拍摄格式为 JPEG 或 RAW+JPEG；若卡已满、相机在回放/菜单中或'
+          '存储卡写入较慢，可稍后重试。',
+    );
+  }
+
+  Future<_InfoProbe> _probe() async {
+    try {
+      final info = await session.getObjectInfo(postViewHandle);
+      if (info.objectCompressedSize <= 0) {
+        return const _InfoProbe(null, '相机返回空对象（大小为 0）');
+      }
+      return _InfoProbe(info, null);
+    } on SessionException catch (e) {
+      return _InfoProbe(null, e.toString());
+    } on TransactionException catch (e) {
+      return _InfoProbe(null, e.toString());
+    }
+  }
+
+  Future<PostViewResult> _download(
+    PtpObjectInfo info, {
+    void Function(String line)? onLog,
+  }) async {
     final size = info.objectCompressedSize;
     if (size <= 0) {
       throw CaptureException(
         'GetObjectInfo(0xFFFFC001)',
-        '相机上报预览大小为 $size 字节',
+        '相机上报预览大小为 $size 字节（${info.filename}）',
         hint: '相机可能尚未生成预览图，请稍后重试。',
       );
     }
     if (size > maxBytes) {
       throw CaptureException(
         'GetObjectInfo(0xFFFFC001)',
-        '预览大小 $size 字节超过上限 $maxBytes 字节',
-        hint: '可调大 maxBytes 或改用分片下载。',
+        '预览 ${info.filename}（${info.formatName}）大小 $size 字节'
+            '超过上限 $maxBytes 字节',
+        hint: '相机可能设为 RAW 格式：预览可能不可用，可改为 JPEG 或 RAW+JPEG。',
       );
     }
 
@@ -183,19 +269,37 @@ class PostViewClient {
         );
       }
       if (result.data.isEmpty) {
+        if (builder.isNotEmpty) {
+          // Camera sometimes reports a declared size a byte or two larger
+          // than the actual data; keep what was read.
+          onLog?.call(
+            'GetPartialObject 提前结束：已读 ${builder.length}/$size 字节',
+          );
+          break;
+        }
         throw CaptureException(
           'GetPartialObject(0x101B)',
-          '偏移 $offset 返回 0 字节（已读 ${builder.length}/$size）',
-          hint: '相机提前结束传输，请重新连接后重试。',
+          '偏移 $offset 返回 0 字节（已读 0/$size）',
+          hint: '相机可能还在写入预览，稍后重试。',
         );
       }
       builder.add(result.data);
       offset += result.data.length;
     }
 
+    final bytes = builder.takeBytes();
+    if (bytes.length < 2 || bytes[0] != 0xFF || bytes[1] != 0xD8) {
+      throw CaptureException(
+        'GetPartialObject(0x101B)',
+        '预览不是 JPEG（${info.filename}，${info.formatName}，'
+            '${bytes.length} 字节）',
+        hint: '相机可能保存为 RAW 格式，或返回了其他对象；'
+            '请改用 JPEG/RAW+JPEG 拍摄。',
+      );
+    }
     return PostViewResult(
-      fileId: fileId,
-      jpeg: builder.takeBytes(),
+      filename: info.filename,
+      jpeg: bytes,
       declaredBytes: size,
     );
   }

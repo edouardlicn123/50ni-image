@@ -74,13 +74,14 @@ void main() {
         if (code == ControlCode.s2Button && value == ControlValue.buttonDown) {
           session.updateProperty(
             DevicePropCode.shootingFileInfo,
-            0x8000 | 0x0123,
+            0x8001,
           );
+          // The PostView object appears only once the shot is taken.
+          session.objectInfos[PostViewClient.postViewHandle] =
+              postViewObjectInfo(kTestJpeg.length);
+          session.partialPayloads[PostViewClient.postViewHandle] = kTestJpeg;
         }
       };
-      session.objectInfos[PostViewClient.postViewHandle] =
-          postViewObjectInfo(kTestJpeg.length);
-      session.partialPayloads[PostViewClient.postViewHandle] = kTestJpeg;
       final capture = _fastCapture(session);
       addTearDown(capture.dispose);
 
@@ -89,7 +90,7 @@ void main() {
       expect(capture.captureFailed, isFalse);
       expect(capture.isCapturing, isFalse);
       expect(capture.postView, isNotNull);
-      expect(capture.postView!.fileId, 0x0123);
+      expect(capture.postView!.filename, 'postview.jpg');
       expect(capture.postView!.jpeg, kTestJpeg);
       expect(capture.captureMessage, contains('已拍摄'));
       expect(
@@ -311,13 +312,13 @@ void main() {
         if (code == ControlCode.s2Button && value == ControlValue.buttonDown) {
           session.updateProperty(
             DevicePropCode.shootingFileInfo,
-            0x8000 | 0x0042,
+            0x8001,
           );
+          session.objectInfos[PostViewClient.postViewHandle] =
+              postViewObjectInfo(kTestJpeg.length);
+          session.partialPayloads[PostViewClient.postViewHandle] = kTestJpeg;
         }
       };
-      session.objectInfos[PostViewClient.postViewHandle] =
-          postViewObjectInfo(kTestJpeg.length);
-      session.partialPayloads[PostViewClient.postViewHandle] = kTestJpeg;
       final controller = await pumpPage(tester, session);
 
       expect(find.byKey(_shutterKey), findsOneWidget);
@@ -334,7 +335,7 @@ void main() {
       expect(find.byKey(const ValueKey<String>('post-view-dialog')),
           findsOneWidget);
       expect(find.text('拍摄预览'), findsOneWidget);
-      expect(find.textContaining('文件 ID 66 · 1 KB'), findsOneWidget);
+      expect(find.textContaining('postview.jpg · 1 KB'), findsOneWidget);
       expect(find.byType(Image), findsNWidgets(2));
 
       await tester.tap(find.text('关闭'));

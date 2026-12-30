@@ -40,7 +40,11 @@ class CaptureController extends ChangeNotifier {
     ShootingController? shooting,
     RecordingController? recording,
     PropertyEditor? editor,
-  })  : shooting = shooting ?? ShootingController(session),
+  })  : shooting = shooting ??
+            ShootingController(
+              session,
+              onLog: (line) => debugPrint('[cap] $line'),
+            ),
         recording = recording ?? RecordingController(session),
         editor = editor ?? PropertyEditor(session);
 

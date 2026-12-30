@@ -45,13 +45,13 @@
 
 ## 2. PostView（新拍照片预览 / 最新一张）
 
-- 触发：`ShootingFileInfo (0xD215)`；`bit15 (0x8000)` 表示准备好，`bits0..14` 为文件 ID。
+- 状态：`ShootingFileInfo (0xD215)` `bit15 (0x8000)` 表示有拍完待取的文件，`bits0..14` 为待取文件数（不是文件 ID；`0` 空闲，非 0 且无 bit15 表示处理中）。
+- **可用性判定以 `GetObjectInfo(0xFFFFC001)` 为准**：相机空闲（本会话没有新拍文件）时返回 `0x2001 OK` + **空数据**；拍完后返回真实 `ObjectInfo`（含文件名/大小/格式）。`0xD215` 在部分机身/模式下更新不可靠（A7C 实测 8 秒内未置 bit15），客户端应轮询 `GetObjectInfo(0xFFFFC001)`，并对比拍前快照（文件名+大小+修改时间）避免把上一张旧预览当成新拍。
 - 流程：
 
 ```
-GetObjectInfo [0xFFFFC001]                   → 文件名/大小/格式
+GetObjectInfo [0xFFFFC001]                   → 空 = 尚未生成；否则得到文件名/大小/格式
 GetPartialObject [0xFFFFC001, offset, size]  → 分片拉取（A7C 客户端步长 1 MB；常见 512 KB）
-SDIO_FreeObjectHandle (0x920C)               → 释放句柄
 ```
 
 - 写入本地后可按需写 EXIF GPS 等信息（用户可选）。

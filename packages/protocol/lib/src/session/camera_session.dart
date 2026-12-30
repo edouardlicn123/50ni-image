@@ -399,6 +399,11 @@ class CameraSession implements CaptureSession {
       label: 'GetObjectInfo(0x1008,$handle)',
     );
     _expectOk('GetObjectInfo', result);
+    if (result.data.isEmpty) {
+      // Sony answers `GetObjectInfo(0xFFFFC001)` with OK + no data while no
+      // shot is waiting; treat it as a missing object rather than a parse error.
+      throw SessionException('GetObjectInfo', '对象尚未生成（相机返回空数据）');
+    }
     try {
       return PtpObjectInfo.decode(result.data);
     } on ProtocolFormatException catch (e) {

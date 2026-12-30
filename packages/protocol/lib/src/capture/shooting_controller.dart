@@ -46,6 +46,7 @@ class ShootingController {
     this.postViewPollInterval = const Duration(milliseconds: 200),
     this.postViewChunkSize = 512 * 1024,
     this.postViewMaxBytes = 4 * 1024 * 1024,
+    this.onLog,
     CaptureDelay? wait,
   }) : wait = wait ?? Future<void>.delayed;
 
@@ -68,6 +69,9 @@ class ShootingController {
   final Duration postViewPollInterval;
   final int postViewChunkSize;
   final int postViewMaxBytes;
+
+  /// Optional diagnostic log sink (PostView probes, chunk warnings).
+  final void Function(String line)? onLog;
   final CaptureDelay wait;
 
   /// Presses the shutter half-way (`S1Button` Down).
@@ -115,7 +119,17 @@ class ShootingController {
     bool fetchPostView = true,
     Duration? postViewTimeout,
   }) async {
-    final baseline = ShootingFileInfo.fromProperties(session.properties);
+    final PostViewClient? client = fetchPostView
+        ? PostViewClient(
+            session,
+            pollInterval: postViewPollInterval,
+            chunkSize: postViewChunkSize,
+            maxBytes: postViewMaxBytes,
+          )
+        : null;
+    // Remember which preview (if any) is already exposed at 0xFFFFC001 so the
+    // same old object is not mistaken for the new shot afterwards.
+    final baseline = client == null ? null : await client.snapshot();
 
     await _control(
       ControlCode.s1Button,
@@ -190,15 +204,10 @@ class ShootingController {
     }
 
     try {
-      final client = PostViewClient(
-        session,
-        pollInterval: postViewPollInterval,
-        chunkSize: postViewChunkSize,
-        maxBytes: postViewMaxBytes,
-      );
-      final postView = await client.waitAndFetch(
-        afterFileId: baseline.isReady ? baseline.fileId : null,
+      final postView = await client!.waitAndFetch(
+        after: baseline,
         timeout: postViewTimeout ?? this.postViewTimeout,
+        onLog: onLog,
       );
       return StillCaptureResult(
         s2ResponseCode: s2Code,

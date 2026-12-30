@@ -83,8 +83,7 @@ final Uint8List _jpeg = Uint8List.fromList(
 
 void main() {
   group('ShootingController (M4-1)', () {
-    test('captureStill runs S1 down -> S2 down/up -> S1 up in order',
-        () async {
+    test('captureStill runs S1 down -> S2 down/up -> S1 up in order', () async {
       final camera = FakeCamera();
       final session = await _connect(camera);
       final waits = <Duration>[];
@@ -99,9 +98,7 @@ void main() {
       expect(result.postView, isNull);
       expect(result.postViewError, isNull);
       expect(
-        camera.controlCalls
-            .map((c) => (c.controlCode, c.value))
-            .toList(),
+        camera.controlCalls.map((c) => (c.controlCode, c.value)).toList(),
         <(int, int?)>[
           (ControlCode.s1Button, ControlValue.buttonDown),
           (ControlCode.s2Button, ControlValue.buttonDown),
@@ -153,9 +150,7 @@ void main() {
       );
 
       expect(
-        camera.controlAttempts
-            .map((c) => (c.controlCode, c.value))
-            .toList(),
+        camera.controlAttempts.map((c) => (c.controlCode, c.value)).toList(),
         <(int, int?)>[
           (ControlCode.s1Button, ControlValue.buttonDown),
           (ControlCode.s2Button, ControlValue.buttonDown),
@@ -183,9 +178,7 @@ void main() {
 
       expect(one.isOk, isTrue);
       expect(
-        camera.controlCalls
-            .map((c) => (c.controlCode, c.value))
-            .toList(),
+        camera.controlCalls.map((c) => (c.controlCode, c.value)).toList(),
         <(int, int?)>[
           (ControlCode.s1Button, ControlValue.buttonDown),
           (ControlCode.s1Button, ControlValue.buttonUp),
@@ -195,8 +188,9 @@ void main() {
       await session.close();
     });
 
-    test('captureStill downloads PostView in chunks and reports fileId',
-        () async {
+    test(
+        'captureStill downloads PostView via GetObjectInfo(0xFFFFC001) '
+        'without relying on 0xD215', () async {
       late FakeCamera camera;
       final infoBytes = _encodeProps(<DevicePropertyRecord>[
         _shootingFileInfoRecord(0),
@@ -204,32 +198,21 @@ void main() {
       camera = FakeCamera(
         propertyDatasetBytes: infoBytes,
         incrementalPropertyDatasetBytes: infoBytes,
-        objectInfos: <int, Uint8List>{
-          PostViewClient.postViewHandle:
-              _postViewObjectInfo(_jpeg.length).encode(),
-        },
         objectPayloads: <int, Uint8List>{
           PostViewClient.postViewHandle: _jpeg,
         },
         onControl: (controlCode, value) {
           if (controlCode == ControlCode.s2Button &&
               value == ControlValue.buttonUp) {
-            final updated = _encodeProps(<DevicePropertyRecord>[
-              _shootingFileInfoRecord(ShootingFileInfo.readyBit | 7),
-            ]);
-            camera.propertyDatasetBytes = updated;
-            camera.incrementalPropertyDatasetBytes = updated;
-            camera.emitEvent(
-              CameraEvent(
-                code: EventCode.sdieObjectPropChanged,
-                transactionId: 0xFFFFFFFF,
-                params: const <int>[0],
-              ),
-            );
+            // Like the A7C: the object only appears at 0xFFFFC001 after the
+            // shutter; 0xD215 is never marked ready in this test.
+            camera.objectInfos[PostViewClient.postViewHandle] =
+                _postViewObjectInfo(_jpeg.length).encode();
           }
         },
       );
       final session = await _connect(camera);
+      final logs = <String>[];
       final controller = ShootingController(
         session,
         wait: (_) async {},
@@ -237,6 +220,7 @@ void main() {
         postViewMaxBytes: 64,
         postViewPollInterval: const Duration(milliseconds: 5),
         postViewTimeout: const Duration(milliseconds: 500),
+        onLog: logs.add,
       );
 
       final result = await controller.captureStill();
@@ -244,9 +228,10 @@ void main() {
       expect(result.s2ResponseCode, ResponseCode.ok);
       expect(result.postViewError, isNull);
       expect(result.postView, isNotNull);
-      expect(result.postView!.fileId, 7);
+      expect(result.postView!.filename, 'DSC00001.JPG');
       expect(result.postView!.declaredBytes, _jpeg.length);
       expect(result.postView!.jpeg, _jpeg);
+      expect(logs.join('\n'), contains('PostView 获取成功'));
       expect(
         camera.partialObjectCalls
             .map((c) => (c.handle, c.offset, c.size))
@@ -260,7 +245,7 @@ void main() {
       await session.close();
     });
 
-    test('PostView timeout keeps the capture result and reports error',
+    test('PostView timeout keeps the capture result and reports details',
         () async {
       final infoBytes = _encodeProps(<DevicePropertyRecord>[
         _shootingFileInfoRecord(0),
@@ -282,6 +267,41 @@ void main() {
       expect(result.s2ResponseCode, ResponseCode.ok);
       expect(result.postView, isNull);
       expect(result.postViewError, contains('等待新拍预览(0xD215)'));
+      expect(result.postViewError, contains('0xD215=0x0000'));
+      expect(result.postViewError, contains('0xFFFFC001'));
+      await session.close();
+    });
+
+    test('PostView ignores a stale preview already present before the shot',
+        () async {
+      final infoBytes = _encodeProps(<DevicePropertyRecord>[
+        _shootingFileInfoRecord(0),
+      ]);
+      final staleInfo = _postViewObjectInfo(_jpeg.length);
+      final camera = FakeCamera(
+        propertyDatasetBytes: infoBytes,
+        incrementalPropertyDatasetBytes: infoBytes,
+        objectInfos: <int, Uint8List>{
+          PostViewClient.postViewHandle: staleInfo.encode(),
+        },
+        objectPayloads: <int, Uint8List>{
+          PostViewClient.postViewHandle: _jpeg,
+        },
+      );
+      final session = await _connect(camera);
+      final controller = ShootingController(
+        session,
+        wait: (_) async {},
+        postViewPollInterval: const Duration(milliseconds: 5),
+        postViewTimeout: const Duration(milliseconds: 60),
+      );
+
+      final result = await controller.captureStill();
+
+      expect(result.s2ResponseCode, ResponseCode.ok);
+      expect(result.postView, isNull);
+      expect(result.postViewError, contains('仍是旧预览'));
+      expect(result.postViewError, contains('DSC00001.JPG'));
       await session.close();
     });
   });
@@ -333,9 +353,7 @@ void main() {
       expect(change.confirmedByEvent, isTrue);
       expect(change.status.recordingSeconds, 12);
       expect(
-        camera.controlCalls
-            .map((c) => (c.controlCode, c.value))
-            .toList(),
+        camera.controlCalls.map((c) => (c.controlCode, c.value)).toList(),
         <(int, int?)>[
           (ControlCode.movieRecButton, ControlValue.buttonDown),
           (ControlCode.movieRecButton, ControlValue.buttonUp),
@@ -482,8 +500,7 @@ void main() {
       expect(ev.currentLabel, '0.0 EV');
       expect(ev.options, hasLength(31));
 
-      final wb =
-          PropertyControl.describe(props, DevicePropCode.whiteBalance)!;
+      final wb = PropertyControl.describe(props, DevicePropCode.whiteBalance)!;
       expect(wb.currentLabel, 'AWB');
       expect(wb.options, hasLength(15));
 
@@ -674,8 +691,7 @@ void main() {
         session.setProperty(0xD2FF, 1),
         throwsA(
           isA<SessionException>()
-              .having((e) => e.stage, 'stage',
-                  'SDIO_SetExtDevicePropValue')
+              .having((e) => e.stage, 'stage', 'SDIO_SetExtDevicePropValue')
               .having((e) => e.message, 'message', contains('未上报')),
         ),
       );

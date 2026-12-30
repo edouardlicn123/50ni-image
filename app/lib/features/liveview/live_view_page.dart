@@ -425,7 +425,7 @@ class _PostViewDialog extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            '文件 ID ${postView.fileId} · $sizeLabel',
+            '${postView.filename} · $sizeLabel',
             style: theme.textTheme.bodySmall,
           ),
         ],

@@ -118,6 +118,8 @@
 
 - **修复（2026-12-30 16:11）**：首次点「检测相机 Wi-Fi」授权定位闪退（插件权限回调 `Reply already submitted`：方法通道在异步权限请求时多回复了一次，已修，Android 13+ `NEARBY_WIFI_DEVICES` 同样受益）；选热点输密码后红屏 `_dependents.isEmpty`（`_JoinWifiDialog` 的 `TextEditingController` 在对话框退场动画结束前被 dispose，已改为 StatefulWidget 在 State.dispose 释放）。新 APK 已装手机（16:11），待用户复测「检测相机 Wi-Fi → 选热点 → 输密码 → 握手」。
 
+- **修复（2026-12-30 16:30，D30）**：真机拍照后提示「已拍摄，但预览获取失败（等待 0xD215 超时）」。根因：`0xD215` 低 15 位是待取文件数量不是文件 ID，且 A7C 上不一定置 bit15；PostView 可用性应以 `GetObjectInfo(0xFFFFC001)` 为准（空闲 OK+空数据，拍完有 ObjectInfo）。已改为轮询 GetObjectInfo + 拍前快照去旧 + 分片下载，弹窗显示文件名；新 APK 已装手机（16:30），待用户复测。
+
 ## 4. 下一步建议（按优先级）
 
 **给下一位 AI 的接手清单（先做这几步）**

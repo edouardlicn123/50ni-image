@@ -103,7 +103,7 @@
 | 码 | 名称 | 说明 |
 |---|---|---|
 | `0xD20E` | Battery Level Indicator | 电量 |
-| `0xD215` | Shooting File Info | PostView：`bit15` 就绪，`bits0..14` 文件 ID |
+| `0xD215` | Shooting File Info | 待取文件状态：`bit15` 就绪，`bits0..14` 为待取文件数（RAW+JPEG 算 1 次拍摄产出 2 个文件）；`0` 空闲，非 0 且无 bit15 表示相机仍在处理 |
 | `0xD221` | LiveView Status | 取景开关/可用状态 |
 | `0xD278` | LiveView URL | HTTP LiveView 流地址 |
 | `0xD295` | Contents Transfer Enable Status | 内容传输模式是否生效 |
