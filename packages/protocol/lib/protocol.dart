@@ -10,6 +10,7 @@ library;
 
 export 'src/capture/capture_exception.dart';
 export 'src/capture/capture_session.dart';
+export 'src/capture/no_shot_diagnosis.dart';
 export 'src/capture/post_view.dart';
 export 'src/capture/property_controls.dart';
 export 'src/capture/property_watcher.dart';

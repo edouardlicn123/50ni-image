@@ -81,6 +81,285 @@ final Uint8List _jpeg = Uint8List.fromList(
   <int>[0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4, 5, 6, 0xFF, 0xD9],
 );
 
+DevicePropertyRecord _focusRecord(int value) => DevicePropertyRecord(
+      code: DevicePropCode.focusIndication,
+      dataType: PropertyDataType.uint8,
+      getSet: PropertyGetSet.read,
+      isEnable: PropertyEnableStatus.enabled,
+      defaultValue: 0,
+      currentValue: value,
+    );
+
+/// [CaptureSession] stub that scripts the focus indication, so the focus
+/// gate can be tested without a camera.
+class _FocusSession implements CaptureSession {
+  _FocusSession(this.focusValues) {
+    // The cached table already carries the first scripted value, exactly like
+    // a live session whose property table was refreshed a moment ago.
+    final cached = focusValues.isEmpty ? 0 : (focusValues.first ?? 0);
+    _properties.merge(<DevicePropertyRecord>[_focusRecord(cached)]);
+  }
+
+  /// Focus value reported by each successive property refresh; the last entry
+  /// repeats.
+  final List<int?> focusValues;
+
+  final DevicePropertySet _properties =
+      DevicePropertySet(<DevicePropertyRecord>[_focusRecord(0)]);
+
+  int _refreshCount = 0;
+  int _tid = 0;
+
+  int get refreshCount => _refreshCount;
+
+  @override
+  DevicePropertySet get properties => _properties;
+
+  @override
+  Stream<CameraEvent> get events => const Stream<CameraEvent>.empty();
+
+  @override
+  Future<int> refreshProperties({bool changesOnly = true}) async {
+    final index = _refreshCount < focusValues.length
+        ? _refreshCount
+        : focusValues.length - 1;
+    final value = focusValues[index];
+    _refreshCount++;
+    if (value != null) {
+      _properties.merge(<DevicePropertyRecord>[_focusRecord(value)]);
+    }
+    return 1;
+  }
+
+  @override
+  Future<TransactionResult> controlDevice(
+    int controlCode,
+    int value, {
+    int width = 2,
+    String? label,
+  }) async {
+    return TransactionResult(
+      transactionId: ++_tid,
+      responseCode: ResponseCode.ok,
+      params: const <int>[],
+      data: Uint8List(0),
+    );
+  }
+
+  @override
+  Future<TransactionResult> setProperty(int code, Object value) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<PtpObjectInfo> getObjectInfo(int handle) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<TransactionResult> getPartialObject(
+    int handle,
+    int offset,
+    int size,
+  ) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<TransactionResult> freeObjectHandle() async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<TransactionResult> setContentsTransferMode({
+    int mode = 0,
+    int selectType = 2,
+    int additionalInfo = 0,
+  }) async {
+    return TransactionResult(
+      transactionId: ++_tid,
+      responseCode: ResponseCode.ok,
+      params: const <int>[],
+      data: Uint8List(0),
+    );
+  }
+}
+
+DevicePropertyRecord _stateRecord(int code, int value) => DevicePropertyRecord(
+      code: code,
+      dataType: PropertyDataType.uint16,
+      getSet: PropertyGetSet.read,
+      isEnable: PropertyEnableStatus.enabled,
+      defaultValue: value,
+      currentValue: value,
+    );
+
+/// [CaptureSession] stub that scripts the camera-side state which decides
+/// whether the body really took the picture.
+class _StateSession implements CaptureSession {
+  _StateSession({
+    this.focus = 2,
+    this.contentsTransfer,
+    this.remoteRestriction,
+    this.disable,
+    this.remainingShots,
+    this.remainingShotsAfterShot,
+    this.shootingFileInfoAfterShot,
+    this.recording,
+    this.exposureProgram,
+  }) {
+    _set(DevicePropCode.focusIndication, focus);
+    _properties.merge(<DevicePropertyRecord>[_shootingFileInfoRecord(0)]);
+    final transfer = contentsTransfer;
+    if (transfer != null) {
+      _set(DevicePropCode.contentsTransferEnableStatus, transfer);
+    }
+    final restriction = remoteRestriction;
+    if (restriction != null) {
+      _set(DevicePropCode.remoteControlRestrictionStatus, restriction);
+    }
+    final disabled = disable;
+    if (disabled != null) {
+      _set(DevicePropCode.disableIndication, disabled);
+    }
+    final shots = remainingShots;
+    if (shots != null) {
+      _set(DevicePropCode.mediaSlot1RemainingNumberShots, shots);
+    }
+    final state = recording;
+    if (state != null) {
+      _set(DevicePropCode.movieRecordingState, state);
+    }
+    final program = exposureProgram;
+    if (program != null) {
+      _set(DevicePropCode.exposureProgramMode, program);
+    }
+  }
+
+  int focus;
+  int? contentsTransfer;
+  int? remoteRestriction;
+  int? disable;
+  int? remainingShots;
+
+  /// Counter value after the shutter was released. `null` keeps the camera
+  /// at [remainingShots], which means the body took no picture.
+  int? remainingShotsAfterShot;
+
+  /// `0xD215 shootingFileInfo` raw value after the shutter was released;
+  /// bit15 (`0x8000`) means a shot file is ready.
+  int? shootingFileInfoAfterShot;
+
+  /// `0xD21D movieRecordingState`.
+  int? recording;
+
+  /// `0x500E exposureProgramMode`.
+  int? exposureProgram;
+
+  /// Set once the shutter sequence completed.
+  bool shot = false;
+
+  /// `SDIO_SetContentsTransferMode (0x9212)` calls as `[mode, selectType,
+  /// additionalInfo]`.
+  final List<List<int>> contentsTransferCalls = <List<int>>[];
+
+  /// Control codes in arrival order.
+  final List<int> controlCodes = <int>[];
+
+  /// `changesOnly` argument of every `refreshProperties` call in order.
+  final List<bool> refreshChangesOnly = <bool>[];
+
+  final DevicePropertySet _properties = DevicePropertySet();
+  int _tid = 0;
+
+  void _set(int code, int value) {
+    _properties.merge(<DevicePropertyRecord>[_stateRecord(code, value)]);
+  }
+
+  @override
+  DevicePropertySet get properties => _properties;
+
+  @override
+  Stream<CameraEvent> get events => const Stream<CameraEvent>.empty();
+
+  @override
+  Future<int> refreshProperties({bool changesOnly = true}) async {
+    refreshChangesOnly.add(changesOnly);
+    if (shot && remainingShotsAfterShot != null) {
+      _set(
+        DevicePropCode.mediaSlot1RemainingNumberShots,
+        remainingShotsAfterShot!,
+      );
+    }
+    if (shot && shootingFileInfoAfterShot != null) {
+      _properties
+          .merge(<DevicePropertyRecord>[_shootingFileInfoRecord(shootingFileInfoAfterShot!)]);
+    }
+    return _properties.length;
+  }
+
+  @override
+  Future<TransactionResult> controlDevice(
+    int controlCode,
+    int value, {
+    int width = 2,
+    String? label,
+  }) async {
+    controlCodes.add(controlCode);
+    if (controlCode == ControlCode.s2Button &&
+        value == ControlValue.buttonUp) {
+      shot = true;
+    }
+    return TransactionResult(
+      transactionId: ++_tid,
+      responseCode: ResponseCode.ok,
+      params: const <int>[],
+      data: Uint8List(0),
+    );
+  }
+
+  @override
+  Future<TransactionResult> setContentsTransferMode({
+    int mode = 0,
+    int selectType = 2,
+    int additionalInfo = 0,
+  }) async {
+    contentsTransferCalls.add(<int>[mode, selectType, additionalInfo]);
+    contentsTransfer = mode == 1 ? 1 : 0;
+    _set(DevicePropCode.contentsTransferEnableStatus, contentsTransfer!);
+    return TransactionResult(
+      transactionId: ++_tid,
+      responseCode: ResponseCode.ok,
+      params: const <int>[],
+      data: Uint8List(0),
+    );
+  }
+
+  @override
+  Future<TransactionResult> setProperty(int code, Object value) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<PtpObjectInfo> getObjectInfo(int handle) async =>
+      throw SessionException(
+        'GetObjectInfo',
+        '未找到对象 0x${handle.toRadixString(16)}',
+        code: 0x2009,
+      );
+
+  @override
+  Future<TransactionResult> getPartialObject(
+    int handle,
+    int offset,
+    int size,
+  ) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<TransactionResult> freeObjectHandle() async =>
+      throw UnimplementedError();
+}
+
 void main() {
   group('ShootingController (M4-1)', () {
     test('captureStill runs S1 down -> S2 down/up -> S1 up in order', () async {
@@ -115,16 +394,89 @@ void main() {
           _dataOutU16(1),
         ],
       );
+      // 固定的 900 ms 盲等已被合焦门控取代：现在最多等 220 ms 起、
+      // 每 110 ms 轮询一次 0xD213。
       expect(
-        waits,
+        waits.every((d) => d <= const Duration(milliseconds: 220)),
+        isTrue,
+        reason: '不应再有固定的长盲等，实际：$waits',
+      );
+      expect(
+        waits.sublist(waits.length - 3),
         <Duration>[
-          const Duration(milliseconds: 160),
           const Duration(milliseconds: 80),
           const Duration(milliseconds: 40),
           const Duration(milliseconds: 60),
         ],
       );
       await session.close();
+    });
+
+    test('合焦门控：相机报告已合焦时直接按下 S2，不做固定盲等', () async {
+      final session = _FocusSession(<int?>[2]);
+      final waits = <Duration>[];
+      final controller = ShootingController(
+        session,
+        wait: (duration) async => waits.add(duration),
+        // 打开日志才会跑拍后诊断刷新；此时刷新次数应为 1（仅诊断），
+        // 证明合焦门控本身一次属性都没读。
+        onLog: (_) {},
+      );
+
+      final result = await controller.captureStill(fetchPostView: false);
+
+      expect(result.s2ResponseCode, ResponseCode.ok);
+      expect(
+        session.refreshCount,
+        1,
+        reason: '合焦门控没有再读属性，只有拍后诊断刷新了一次',
+      );
+      expect(
+        waits,
+        <Duration>[
+          const Duration(milliseconds: 80),
+          const Duration(milliseconds: 40),
+          const Duration(milliseconds: 60),
+        ],
+      );
+    });
+
+    test('合焦门控：未合焦时轮询 0xD213，命中后立即继续', () async {
+      final session = _FocusSession(<int?>[3, 2]);
+      final waits = <Duration>[];
+      final controller = ShootingController(
+        session,
+        wait: (duration) async => waits.add(duration),
+      );
+
+      final result = await controller.captureStill(fetchPostView: false);
+
+      expect(result.s2ResponseCode, ResponseCode.ok);
+      expect(session.refreshCount, 2);
+      expect(waits.first, const Duration(milliseconds: 220));
+      expect(
+        waits.contains(const Duration(milliseconds: 900)),
+        isFalse,
+        reason: '不应回到固定盲等',
+      );
+    });
+
+    test('合焦门控：始终不合焦时也在上限内继续按下快门', () async {
+      final session = _FocusSession(<int?>[3]);
+      final waits = <Duration>[];
+      final controller = ShootingController(
+        session,
+        wait: (duration) async => waits.add(duration),
+      );
+
+      final result = await controller.captureStill(fetchPostView: false);
+
+      expect(result.s2ResponseCode, ResponseCode.ok);
+      expect(session.refreshCount, lessThanOrEqualTo(4));
+      expect(
+        waits.every((d) => d <= const Duration(milliseconds: 220)),
+        isTrue,
+      );
     });
 
     test('S2 rejection still releases S2 and S1 and reports a hint', () async {
@@ -232,6 +584,8 @@ void main() {
       expect(result.postView!.declaredBytes, _jpeg.length);
       expect(result.postView!.jpeg, _jpeg);
       expect(logs.join('\n'), contains('PostView 获取成功'));
+      expect(logs.join('\n'), contains('PostView 句柄已释放（0x920C）'));
+      expect(camera.operations, contains(SdioOperationCode.sdioFreeObjectHandle));
       expect(
         camera.partialObjectCalls
             .map((c) => (c.handle, c.offset, c.size))
@@ -260,6 +614,7 @@ void main() {
         wait: (_) async {},
         postViewPollInterval: const Duration(milliseconds: 5),
         postViewTimeout: const Duration(milliseconds: 60),
+        fallbackRequestOneShooting: false,
       );
 
       final result = await controller.captureStill();
@@ -269,6 +624,97 @@ void main() {
       expect(result.postViewError, contains('等待新拍预览(0xD215)'));
       expect(result.postViewError, contains('0xD215=0x0000'));
       expect(result.postViewError, contains('0xFFFFC001'));
+      expect(camera.operations, contains(SdioOperationCode.sdioFreeObjectHandle));
+      await session.close();
+    });
+
+    test('PostView succeeds even when 0x920C release is rejected', () async {
+      late FakeCamera camera;
+      final infoBytes = _encodeProps(<DevicePropertyRecord>[
+        _shootingFileInfoRecord(0),
+      ]);
+      camera = FakeCamera(
+        propertyDatasetBytes: infoBytes,
+        incrementalPropertyDatasetBytes: infoBytes,
+        rejections: <int, int>{
+          SdioOperationCode.sdioFreeObjectHandle: 0x2005,
+        },
+        objectPayloads: <int, Uint8List>{
+          PostViewClient.postViewHandle: _jpeg,
+        },
+        onControl: (controlCode, value) {
+          if (controlCode == ControlCode.s2Button &&
+              value == ControlValue.buttonUp) {
+            camera.objectInfos[PostViewClient.postViewHandle] =
+                _postViewObjectInfo(_jpeg.length).encode();
+          }
+        },
+      );
+      final session = await _connect(camera);
+      final logs = <String>[];
+      final controller = ShootingController(
+        session,
+        wait: (_) async {},
+        postViewChunkSize: 4,
+        postViewMaxBytes: 64,
+        postViewPollInterval: const Duration(milliseconds: 5),
+        postViewTimeout: const Duration(milliseconds: 500),
+        onLog: logs.add,
+      );
+
+      final result = await controller.captureStill();
+
+      expect(result.postViewError, isNull);
+      expect(result.postView?.jpeg, _jpeg);
+      expect(logs.join('\n'), contains('PostView 句柄释放被拒（0x920C）'));
+      await session.close();
+    });
+
+    test('falls back to RequestOneShooting when S1/S2 yields no preview',
+        () async {
+      late FakeCamera camera;
+      final infoBytes = _encodeProps(<DevicePropertyRecord>[
+        _shootingFileInfoRecord(0),
+      ]);
+      camera = FakeCamera(
+        propertyDatasetBytes: infoBytes,
+        incrementalPropertyDatasetBytes: infoBytes,
+        objectPayloads: <int, Uint8List>{
+          PostViewClient.postViewHandle: _jpeg,
+        },
+        onControl: (controlCode, value) {
+          if (controlCode == ControlCode.requestOneShooting &&
+              value == ControlValue.buttonUp) {
+            camera.objectInfos[PostViewClient.postViewHandle] =
+                _postViewObjectInfo(_jpeg.length).encode();
+          }
+        },
+      );
+      final session = await _connect(camera);
+      final logs = <String>[];
+      final controller = ShootingController(
+        session,
+        wait: (_) async {},
+        postViewChunkSize: 4,
+        postViewMaxBytes: 64,
+        postViewPollInterval: const Duration(milliseconds: 5),
+        postViewTimeout: const Duration(milliseconds: 60),
+        onLog: logs.add,
+      );
+
+      final result = await controller.captureStill();
+
+      expect(result.postViewError, isNull);
+      expect(result.postView?.jpeg, _jpeg);
+      expect(logs.join('\n'), contains('RequestOneShooting(0xD2C7) 备选触发'));
+      expect(
+        camera.controlCalls.any(
+          (c) =>
+              c.controlCode == ControlCode.requestOneShooting &&
+              c.value == ControlValue.buttonDown,
+        ),
+        isTrue,
+      );
       await session.close();
     });
 
@@ -294,6 +740,7 @@ void main() {
         wait: (_) async {},
         postViewPollInterval: const Duration(milliseconds: 5),
         postViewTimeout: const Duration(milliseconds: 60),
+        fallbackRequestOneShooting: false,
       );
 
       final result = await controller.captureStill();
@@ -303,6 +750,194 @@ void main() {
       expect(result.postViewError, contains('仍是旧预览'));
       expect(result.postViewError, contains('DSC00001.JPG'));
       await session.close();
+    });
+    test('拍摄前发现内容传送模式（0xD295=1）时自动关闭，机身恢复可拍摄',
+        () async {
+      final session = _StateSession(contentsTransfer: 1);
+      final logs = <String>[];
+      final controller = ShootingController(
+        session,
+        wait: (_) async {},
+        onLog: logs.add,
+      );
+
+      await controller.captureStill(fetchPostView: false);
+
+      expect(
+        session.contentsTransferCalls,
+        <List<int>>[
+          <int>[0, 2, 0],
+        ],
+      );
+      expect(logs.join('\n'), contains('已关闭内容传送模式'));
+    });
+
+    test('剩余张数未变说明机身没出片，按相机状态给出可读原因', () async {
+      final session = _StateSession(
+        focus: 1,
+        remainingShots: 100,
+      );
+      final controller = ShootingController(
+        session,
+        wait: (_) async {},
+        shotConfirmTimeout: const Duration(milliseconds: 60),
+        shotPollInterval: const Duration(milliseconds: 5),
+        fallbackRequestOneShooting: false,
+      );
+
+      final result = await controller.captureStill();
+
+      expect(result.shotConfirmed, isFalse);
+      expect(result.noShot, isNotNull);
+      expect(result.noShot!.reason, NoShotReason.notFocused);
+      expect(result.postViewError, contains('未出片'));
+      expect(result.postViewError, contains('未确认合焦'));
+      expect(result.noShot!.details, contains('剩余张数未变'));
+    });
+
+    test('机身限制遥控拍摄或禁用操作时给出对应原因', () async {
+      final restricted = _StateSession(
+        focus: 2,
+        remoteRestriction: 1,
+        remainingShots: 100,
+      );
+      final restrictedController = ShootingController(
+        restricted,
+        wait: (_) async {},
+        shotConfirmTimeout: const Duration(milliseconds: 60),
+        shotPollInterval: const Duration(milliseconds: 5),
+        fallbackRequestOneShooting: false,
+      );
+
+      final restrictedResult = await restrictedController.captureStill();
+
+      expect(
+        restrictedResult.noShot?.reason,
+        NoShotReason.remoteControlRestricted,
+      );
+
+      final disabled = _StateSession(
+        focus: 2,
+        disable: 1,
+        remainingShots: 100,
+      );
+      final disabledController = ShootingController(
+        disabled,
+        wait: (_) async {},
+        shotConfirmTimeout: const Duration(milliseconds: 60),
+        shotPollInterval: const Duration(milliseconds: 5),
+        fallbackRequestOneShooting: false,
+      );
+
+      final disabledResult = await disabledController.captureStill();
+
+      expect(disabledResult.noShot?.reason, NoShotReason.disabledByCamera);
+    });
+
+    test('相机正在录像时直接失败，不按快门（机身不响应静态快门）', () async {
+      final session = _StateSession(
+        focus: 2,
+        recording: 1,
+        exposureProgram: 0x78053,
+        remainingShots: 0,
+      );
+      final logs = <String>[];
+      final controller = ShootingController(
+        session,
+        wait: (_) async {},
+        onLog: logs.add,
+      );
+
+      final result = await controller.captureStill();
+
+      expect(session.controlCodes, isEmpty);
+      expect(result.noShot?.reason, NoShotReason.cameraRecording);
+      expect(result.postViewError, contains('正在录像'));
+      expect(logs.join('\n'), contains('相机正在录像，未按下快门'));
+    });
+
+    test('剩余张数下降说明机身已出片：不再补发第二次触发', () async {
+      final session = _StateSession(
+        focus: 2,
+        remainingShots: 100,
+        remainingShotsAfterShot: 99,
+      );
+      final controller = ShootingController(
+        session,
+        wait: (_) async {},
+        shotConfirmTimeout: const Duration(milliseconds: 200),
+        shotPollInterval: const Duration(milliseconds: 5),
+        postViewTimeout: const Duration(milliseconds: 60),
+      );
+
+      final result = await controller.captureStill();
+
+      expect(result.shotConfirmed, isTrue);
+      expect(result.noShot, isNull);
+      expect(result.postViewError, contains('已出片'));
+      expect(
+        session.controlCodes.contains(ControlCode.requestOneShooting),
+        isFalse,
+      );
+    });
+
+    test('0xD215 bit15 就绪即确认出片：剩余张数未变也不补发触发', () async {
+      final session = _StateSession(
+        focus: 2,
+        remainingShots: 100,
+        shootingFileInfoAfterShot: 0x8001,
+      );
+      final events = <String>[];
+      final controller = ShootingController(
+        session,
+        wait: (_) async {},
+        shotConfirmTimeout: const Duration(milliseconds: 200),
+        shotPollInterval: const Duration(milliseconds: 5),
+        postViewTimeout: const Duration(milliseconds: 60),
+        onShutterReleased: () => events.add('shutter'),
+        onShotConfirmed: () => events.add('confirmed'),
+      );
+
+      final result = await controller.captureStill();
+
+      expect(result.shotConfirmed, isTrue);
+      expect(result.noShot, isNull);
+      expect(events, <String>['shutter', 'confirmed']);
+      expect(result.postViewError, contains('已出片'));
+      expect(
+        session.controlCodes.contains(ControlCode.requestOneShooting),
+        isFalse,
+      );
+      // 首探必须读全表，否则只报增量属性的机身会漏掉 0xD215 / 0xD249。
+      expect(session.refreshChangesOnly.first, isFalse);
+    });
+
+    test('机身明确禁用拍摄时不补发 RequestOneShooting，也不报已拍摄', () async {
+      final session = _StateSession(
+        focus: 2,
+        disable: 1,
+        remainingShots: 100,
+      );
+      var confirmed = false;
+      final controller = ShootingController(
+        session,
+        wait: (_) async {},
+        shotConfirmTimeout: const Duration(milliseconds: 60),
+        shotPollInterval: const Duration(milliseconds: 5),
+        onShotConfirmed: () => confirmed = true,
+      );
+
+      final result = await controller.captureStill();
+
+      expect(result.shotConfirmed, isFalse);
+      expect(result.noShot?.reason, NoShotReason.disabledByCamera);
+      expect(confirmed, isFalse);
+      expect(
+        session.controlCodes.contains(ControlCode.requestOneShooting),
+        isFalse,
+        reason: '机身已明确拒绝拍摄时不得再触发一次',
+      );
+      expect(session.refreshChangesOnly.first, isFalse);
     });
   });
 

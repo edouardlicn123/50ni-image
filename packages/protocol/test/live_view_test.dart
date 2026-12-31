@@ -190,6 +190,53 @@ void main() {
       );
     });
 
+    test('shouldFetch gate skips requests without consuming error budget',
+        () async {
+      var allowed = false;
+      var call = 0;
+      final poller = LiveViewPoller(
+        fetchPayload: () async {
+          call++;
+          return _sonyFrame(_jpeg());
+        },
+        shouldFetch: () => allowed,
+        interval: const Duration(milliseconds: 1),
+        maxConsecutiveErrors: 2,
+      );
+      poller.start();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(call, 0);
+      expect(poller.consecutiveErrors, 0);
+      allowed = true;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await poller.dispose();
+      expect(call, greaterThanOrEqualTo(1));
+      expect(poller.consecutiveErrors, 0);
+    });
+
+    test('transient errors back off without consuming the error budget',
+        () async {
+      var call = 0;
+      final poller = LiveViewPoller(
+        fetchPayload: () async {
+          call++;
+          if (call <= 2) throw ProtocolFormatException('camera busy');
+          return _sonyFrame(_jpeg());
+        },
+        isTransientError: (e) => e is ProtocolFormatException,
+        interval: const Duration(milliseconds: 1),
+        transientBackoff: const Duration(milliseconds: 5),
+        maxConsecutiveErrors: 2,
+      );
+      poller.start();
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(poller.isRunning, isTrue);
+      expect(poller.consecutiveErrors, 0);
+      expect(poller.frameCount, greaterThanOrEqualTo(1));
+      await poller.dispose();
+      expect(call, greaterThanOrEqualTo(3));
+    });
+
     test('stop then start does not spawn a second concurrent loop', () async {
       var inFlight = 0;
       var maxConcurrent = 0;

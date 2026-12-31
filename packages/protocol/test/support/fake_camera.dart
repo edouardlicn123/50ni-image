@@ -345,7 +345,8 @@ class FakeCamera {
         op == OperationCode.getStorageIds ||
         op == OperationCode.getObjectHandles ||
         op == SdioOperationCode.sdioControlDevice ||
-        op == SdioOperationCode.sdioSetContentsTransferMode) {
+        op == SdioOperationCode.sdioSetContentsTransferMode ||
+        op == SdioOperationCode.sdioFreeObjectHandle) {
       code = ResponseCode.ok;
     } else if (op == SdioOperationCode.sdioSetExtDevicePropValue) {
       final propCode = req.params.isEmpty ? 0 : req.params[0];

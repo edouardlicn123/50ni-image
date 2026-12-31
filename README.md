@@ -10,6 +10,7 @@ V1 唯一目标机型：**ILCE-7C（A7C）**；后续机型靠能力探测与 `D
 - 状态：**M1 协议核心完成（真机 2.03 验证）**；M2 连接体验已实现（真机验收 1/3）；M3 取景与状态已实现（真机已确认能显示取景画面，帧率/模式跟随/回前台待验）；M4 拍摄与录像已实现（离线全绿，真机待验）；M0 余 B2 ②③④ / B3 抓包等用户配合 → 详见 [devdocs/PROGRESS.md](devdocs/PROGRESS.md)
 - 技术栈：Flutter 3.x（Dart 3.6）· 纯 Dart 协议层（零第三方依赖）· `camera_platform` 薄 Kotlin 插件（系统胶水）· UI 基座复用 `phonekit`
 - 上游分析参考（只读外部目录，不进本仓库）：`/home/edo/imedecode/`（IEM 7.8.6 逆向分析）
+- **协议事实库（2026-12-31 已迁出）**：`G:\git\sony-camera-protocol` —— 12 篇按功能性质分类的协议文档、完整码表、`INDEX.md` 主题速查与 `CODE_MAP.md` 代码地图；本仓库不再保留 `docs/spec/` 与 Sony 官方 PDF 转写，规则见 [AGENTS.md](AGENTS.md) §7.3
 - 外部参考项目（只读；SonyCompanion / a7c_custom_lut / a7c-lut-studio 为 GPL-3.0 开源，仅借协议事实/思路；sevensee 仅公开文档）：[docs/REFERENCE_PROJECTS.md](docs/REFERENCE_PROJECTS.md)
 - UI 共享库：`/media/edo/data/git/phonekit`（本地 Flutter package）
 
@@ -26,7 +27,7 @@ V1 唯一目标机型：**ILCE-7C（A7C）**；后续机型靠能力探测与 `D
 | [docs/OPEN_SOURCE_APP_PLAN.md](docs/OPEN_SOURCE_APP_PLAN.md) | 立项准备清单：路线选择（PTP/IP vs WebAPI vs CrSDK）、准备项、拍板记录 |
 | [docs/A7C_CAPABILITY.md](docs/A7C_CAPABILITY.md) | A7C 单机能力边界：能做什么、三模式互斥、M0 实机验证清单 |
 | [docs/REFERENCE_PROJECTS.md](docs/REFERENCE_PROJECTS.md) | 参考项目评估：SonyCompanion / a7c_custom_lut / a7c-lut-studio（GPL-3.0）/ sevensee（仅文档）与可借鉴点、待核实清单 |
-| [docs/spec/README.md](docs/spec/README.md) | 协议规格（脱敏改写）：分包/发现、握手、事务、操作码、属性、事件与控制码、LiveView 与媒体 |
+| `G:\git\sony-camera-protocol` | **协议事实库（2026-12-31 迁出）**：12 篇分类协议文档 + 完整码表附录；先读其 `INDEX.md`（主题速查直达章节），来源对照见 `CODE_MAP.md`，贡献者名单见其 `README.md` |
 | [devdocs/capture-manual.md](devdocs/capture-manual.md) | 抓包与实机验证操作手册（B6）：组网、三段抓包、脱敏转 fixture、4 项验证记录 |
 | [docs/README.md](docs/README.md) / [devdocs/README.md](devdocs/README.md) | 两个文档目录的定位与索引 |
 
@@ -49,7 +50,7 @@ V1 唯一目标机型：**ILCE-7C（A7C）**；后续机型靠能力探测与 `D
 50ni-image/
 ├── AGENTS.md         # 协作/AI 工作指引与红线
 ├── README.md
-├── docs/             # 对外文档：决策、能力评估、脱敏协议规格（spec/）
+├── docs/             # 对外文档：决策、能力评估、参考项目评估（协议规格已迁出至 G:\git\sony-camera-protocol）
 ├── devdocs/          # 开发内部文档：实施计划、进度、设计笔记、抓包手册
 ├── packages/         # 纯 Dart：protocol（零第三方依赖）/ protocol_replay / device
 ├── camera_platform/  # 本地 Flutter 插件（Kotlin）：网络绑定、前台 Service、MediaStore、USB MTP

@@ -302,6 +302,15 @@ class TransactionEngine {
                 'tid=${response.transactionId}'
                 '${response.params.isEmpty ? '' : ' params=${response.params}'}');
             if (response.transactionId != tid) {
+              // A response from an earlier timed-out transaction can arrive
+              // late on the single command channel. Skipping old tids prevents
+              // one timeout from cascading into permanent tid desync for every
+              // subsequent transaction (including shutter controls).
+              if (response.transactionId > 0 && response.transactionId < tid) {
+                _log('← [cmd] 忽略迟到的旧事务响应 $label '
+                    'tid=${response.transactionId}（当前 $tid）');
+                continue;
+              }
               throw TransactionException(
                 TransactionErrorKind.protocol,
                 '$label 响应 tid 不匹配：期望 $tid，实际 ${response.transactionId}',
@@ -328,6 +337,11 @@ class TransactionEngine {
             _log('← [cmd] StartData tid=${start.transactionId} '
                 'total=${start.totalDataLength}B');
             if (start.transactionId != tid) {
+              if (start.transactionId > 0 && start.transactionId < tid) {
+                _log('← [cmd] 忽略迟到的旧事务 StartData '
+                    'tid=${start.transactionId}（当前 $tid）');
+                continue;
+              }
               throw _wrongTid(label, tid, start.transactionId);
             }
             declaredTotal = start.totalDataLength;
@@ -337,6 +351,11 @@ class TransactionEngine {
             _log('← [cmd] ${packetTypeName(frame.type)} '
                 'tid=${chunk.transactionId} ${chunk.data.length}B');
             if (chunk.transactionId != tid) {
+              if (chunk.transactionId > 0 && chunk.transactionId < tid) {
+                _log('← [cmd] 忽略迟到的旧事务数据帧 '
+                    'tid=${chunk.transactionId}（当前 $tid）');
+                continue;
+              }
               throw _wrongTid(label, tid, chunk.transactionId);
             }
             data.add(chunk.data);

@@ -17,15 +17,23 @@ const ValueKey<String> _recordKey = ValueKey<String>('record-button');
 const ValueKey<String> _paramsKey = ValueKey<String>('open-params');
 
 /// Builds a [CaptureController] with zero delays and short confirm timeouts.
-CaptureController _fastCapture(FakeCaptureSession session) {
+CaptureController _fastCapture(
+  FakeCaptureSession session, {
+  ExclusiveRunner? runExclusive,
+}) {
   return CaptureController(
     session,
+    runExclusive: runExclusive,
     shooting: ShootingController(
       session,
       wait: (_) async {},
       postViewPollInterval: const Duration(milliseconds: 5),
       postViewTimeout: const Duration(milliseconds: 300),
       postViewChunkSize: 64,
+      // The remaining-shot counter never moves in these fakes, so the
+      // confirmation window must be short.
+      shotConfirmTimeout: const Duration(milliseconds: 60),
+      shotPollInterval: const Duration(milliseconds: 5),
     ),
     recording: RecordingController(
       session,
@@ -65,8 +73,95 @@ DevicePropertySet _panelProps() => DevicePropertySet(<DevicePropertyRecord>[
       ),
     ]);
 
+/// Stands in for a sequence stuck on dead PTP transactions (camera Wi-Fi lost).
+Future<T> _neverRun<T>(Future<T> Function() action) => Completer<T>().future;
+
 void main() {
   group('CaptureController (M4 app layer)', () {
+    test('快门释放后立即回报「已拍摄」，不等预览下载', () async {
+      final session = FakeCaptureSession(
+        properties: DevicePropertySet(<DevicePropertyRecord>[
+          // 已合焦：合焦门控走缓存快路径，不会拖慢这次拍摄。
+          intProp(DevicePropCode.focusIndication, 2),
+        ]),
+      );
+      // 预览对象只有快门之后才出现，和真机一致。
+      session.onControl = (code, value) {
+        if (code == ControlCode.s2Button && value == ControlValue.buttonUp) {
+          session.objectInfos[PostViewClient.postViewHandle] =
+              postViewObjectInfo(kTestJpeg.length);
+          session.partialPayloads[PostViewClient.postViewHandle] = kTestJpeg;
+        }
+      };
+      final messages = <String>[];
+      final capture = CaptureController(session);
+      capture.addListener(() {
+        final message = capture.captureMessage;
+        if (message != null) messages.add(message);
+      });
+      addTearDown(capture.dispose);
+
+      await capture.captureStill();
+
+      expect(messages, contains('已拍摄 · 正在取预览…'));
+      expect(capture.postView, isNotNull);
+      expect(capture.captureMessage, contains('已拍摄'));
+    });
+
+    test('三阶段反馈：快门已发出 → 确认出片 → 已拍摄，且诊断日志可收集',
+        () async {
+      final session = FakeCaptureSession(
+        properties: DevicePropertySet(<DevicePropertyRecord>[
+          intProp(DevicePropCode.focusIndication, 2),
+        ]),
+      );
+      session.onControl = (code, value) {
+        if (code == ControlCode.s2Button && value == ControlValue.buttonUp) {
+          session.objectInfos[PostViewClient.postViewHandle] =
+              postViewObjectInfo(kTestJpeg.length);
+          session.partialPayloads[PostViewClient.postViewHandle] = kTestJpeg;
+        }
+      };
+      final sink = <String>[];
+      final messages = <String>[];
+      final capture = CaptureController(session, onCaptureLog: sink.add);
+      capture.addListener(() {
+        final message = capture.captureMessage;
+        if (message != null) messages.add(message);
+      });
+      addTearDown(capture.dispose);
+
+      await capture.captureStill();
+
+      expect(messages.first, '快门已发出 · 正在确认出片…',
+          reason: '0x2001 OK 不得提前报「已拍摄」，实际：$messages');
+      expect(messages, contains('已拍摄 · 正在取预览…'));
+      expect(messages.indexOf('快门已发出 · 正在确认出片…'),
+          lessThan(messages.indexOf('已拍摄 · 正在取预览…')));
+      expect(capture.captureLogs, isNotEmpty);
+      expect(capture.captureLogs.first, startsWith('[cap] '));
+      expect(sink, isNotEmpty);
+      expect(sink.first, startsWith('[cap] '));
+    });
+
+    test('captureStill settles with a link hint when the sequence stalls',
+        () async {
+      final session = FakeCaptureSession(properties: _panelProps());
+      final capture = CaptureController(
+        session,
+        captureTimeout: const Duration(milliseconds: 20),
+        runExclusive: _neverRun,
+      );
+      addTearDown(capture.dispose);
+
+      await capture.captureStill();
+
+      expect(capture.isCapturing, isFalse);
+      expect(capture.captureFailed, isTrue);
+      expect(capture.captureMessage, contains('拍摄超时'));
+      expect(capture.captureMessage, contains('相机网络'));
+      expect(session.controlCalls, isEmpty);
+    });
     test('captureStill runs S1/S2 sequence and holds the PostView preview',
         () async {
       final session = FakeCaptureSession(properties: _panelProps());
@@ -107,6 +202,33 @@ void main() {
 
       capture.dismissPostView();
       expect(capture.postView, isNull);
+    });
+
+    test('runExclusive wraps shutter and recording control sequences',
+        () async {
+      final session = FakeCaptureSession(properties: _panelProps());
+      var pauses = 0;
+      var resumes = 0;
+      final capture = _fastCapture(
+        session,
+        runExclusive: <T>(Future<T> Function() action) async {
+          pauses++;
+          try {
+            return await action();
+          } finally {
+            resumes++;
+          }
+        },
+      );
+      addTearDown(capture.dispose);
+
+      await capture.captureStill();
+      expect(pauses, 1);
+      expect(resumes, 1);
+
+      await capture.toggleRecording();
+      expect(pauses, 2);
+      expect(resumes, 2);
     });
 
     test(
@@ -262,6 +384,110 @@ void main() {
       expect(result!.ok, isFalse);
       expect(result.responseCode, 0x200F);
       expect(propertyWriteResultText(result), contains('相机拒绝'));
+    });
+
+    test('未出片时按相机状态给出可执行原因，而不是笼统报错', () async {
+      final session = FakeCaptureSession(
+        properties: DevicePropertySet(<DevicePropertyRecord>[
+          // 0xD213 = 1：机身没有报告合焦。
+          intProp(DevicePropCode.focusIndication, 1),
+          intProp(DevicePropCode.mediaSlot1RemainingNumberShots, 1809),
+        ]),
+      );
+      final capture = CaptureController(
+        session,
+        shooting: ShootingController(
+          session,
+          wait: (_) async {},
+          shotConfirmTimeout: const Duration(milliseconds: 60),
+          shotPollInterval: const Duration(milliseconds: 5),
+          fallbackRequestOneShooting: false,
+          postViewTimeout: const Duration(milliseconds: 60),
+        ),
+      );
+      addTearDown(capture.dispose);
+
+      await capture.captureStill();
+
+      expect(capture.captureFailed, isTrue);
+      expect(capture.captureMessage, contains('拍照失败'));
+      expect(capture.captureMessage, contains('未确认合焦'));
+      expect(capture.captureMessage, contains('对焦'));
+    });
+
+    test('拍照前自动停止录像：录像中机身不响应静态快门', () async {
+      final session = FakeCaptureSession(
+        properties: DevicePropertySet(<DevicePropertyRecord>[
+          intProp(DevicePropCode.focusIndication, 2),
+          rangeProp(DevicePropCode.movieRecordingState,
+              min: 0, max: 2, current: 1),
+        ]),
+      );
+      session.onControl = (code, value) {
+        if (code == ControlCode.movieRecButton &&
+            value == ControlValue.buttonDown) {
+          session.updateProperty(DevicePropCode.movieRecordingState, 0);
+        }
+        if (code == ControlCode.s2Button &&
+            value == ControlValue.buttonUp) {
+          session.objectInfos[PostViewClient.postViewHandle] =
+              postViewObjectInfo(kTestJpeg.length);
+          session.partialPayloads[PostViewClient.postViewHandle] = kTestJpeg;
+        }
+      };
+      final capture = CaptureController(
+        session,
+        shooting: ShootingController(
+          session,
+          wait: (_) async {},
+          postViewPollInterval: const Duration(milliseconds: 5),
+          postViewTimeout: const Duration(milliseconds: 300),
+          postViewChunkSize: 64,
+          shotConfirmTimeout: const Duration(milliseconds: 60),
+          shotPollInterval: const Duration(milliseconds: 5),
+        ),
+        recording: RecordingController(
+          session,
+          wait: (_) async {},
+          pollInterval: const Duration(milliseconds: 5),
+          confirmTimeout: const Duration(milliseconds: 300),
+        ),
+      );
+      addTearDown(capture.dispose);
+
+      await capture.captureStill();
+
+      expect(
+        session.controlCalls.map((c) => c.code),
+        contains(ControlCode.movieRecButton),
+      );
+      expect(capture.postView, isNotNull);
+      expect(capture.captureMessage, contains('已拍摄'));
+    });
+
+    test('相机处于内容传送模式时拍摄前自动退出，快门恢复可用', () async {
+      final session = FakeCaptureSession(
+        properties: DevicePropertySet(<DevicePropertyRecord>[
+          intProp(DevicePropCode.focusIndication, 2),
+          intProp(DevicePropCode.contentsTransferEnableStatus, 1),
+        ]),
+      );
+      final capture = CaptureController(
+        session,
+        shooting: ShootingController(
+          session,
+          wait: (_) async {},
+          fallbackRequestOneShooting: false,
+          postViewTimeout: const Duration(milliseconds: 60),
+        ),
+      );
+      addTearDown(capture.dispose);
+
+      await capture.captureStill();
+
+      expect(session.contentsTransferCalls, hasLength(1));
+      expect(session.contentsTransferCalls.single.mode, 0);
+      expect(session.contentsTransferCalls.single.selectType, 2);
     });
   });
 

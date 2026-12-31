@@ -102,8 +102,8 @@ class _InfoProbe {
 class PostViewClient {
   PostViewClient(
     this.session, {
-    this.pollInterval = const Duration(milliseconds: 200),
-    this.chunkSize = 512 * 1024,
+    this.pollInterval = const Duration(milliseconds: 100),
+    this.chunkSize = 1024 * 1024,
     this.maxBytes = 4 * 1024 * 1024,
   })  : assert(chunkSize > 0),
         assert(maxBytes > 0);
@@ -115,6 +115,9 @@ class PostViewClient {
   final Duration pollInterval;
 
   /// `GetPartialObject` step; the A7C client commonly uses 1 MiB.
+  ///
+  /// A PostView JPEG is roughly 0.6–0.9 MB, so 1 MiB chunks mean a single
+  /// round trip instead of two.
   final int chunkSize;
 
   /// Safety upper bound for one preview (a PostView JPEG is ~0.6–0.9 MB).
@@ -166,11 +169,12 @@ class PostViewClient {
           );
           try {
             final result = await _download(info, onLog: onLog);
-            onLog?.call(
-              'PostView 获取成功：${result.filename} '
-              '${result.jpeg.length} 字节（探测 $probes 次）',
-            );
-            return result;
+          onLog?.call(
+            'PostView 获取成功：${result.filename} '
+            '${result.jpeg.length} 字节（探测 $probes 次）',
+          );
+          await _releaseHandle(onLog);
+          return result;
           } on CaptureException catch (e) {
             lastDownloadError = e;
             lastNote = '下载失败：${e.message}';
@@ -194,6 +198,10 @@ class PostViewClient {
       );
     }
 
+    // Release any held temporary handle before giving up, so a later shot is
+    // not blocked by a stale PostView object.
+    await _releaseHandle(onLog);
+
     // One last property refresh so the error text shows the latest 0xD215.
     try {
       await session.refreshProperties(changesOnly: true);
@@ -216,6 +224,56 @@ class PostViewClient {
           '拍摄格式为 JPEG 或 RAW+JPEG；若卡已满、相机在回放/菜单中或'
           '存储卡写入较慢，可稍后重试。',
     );
+  }
+
+  /// Probes `0xFFFFC001` once and downloads the preview when it differs
+  /// from [after].
+  ///
+  /// Returns `null` when there is no new preview yet. Used to confirm a
+  /// shot without waiting for the whole poll loop.
+  Future<PostViewResult?> probeOnce({
+    PostViewIdentity? after,
+    void Function(String line)? onLog,
+  }) async {
+    final probe = await _probe();
+    final info = probe.info;
+    if (info == null) {
+      onLog?.call('PostView 单次探测：无新预览（${probe.error ?? '尚无预览'}）');
+      return null;
+    }
+    if (after != null && after.matches(info)) {
+      onLog?.call('PostView 单次探测：仍是旧预览 $after');
+      return null;
+    }
+    try {
+      final result = await _download(info, onLog: onLog);
+      onLog?.call(
+        'PostView 获取成功：${result.filename} ${result.jpeg.length} 字节',
+      );
+      await _releaseHandle(onLog);
+      return result;
+    } on CaptureException catch (e) {
+      onLog?.call('PostView 下载失败：${e.message}');
+      return null;
+    }
+  }
+
+  /// Releases the temporary PostView object handle via `SDIO_FreeObjectHandle
+  /// (0x920C)`, matching the official app's PostViewStream. Never throws: a
+  /// camera that has no preview held may answer with an error, which must not
+  /// turn a successful capture into a failure.
+  Future<void> _releaseHandle(void Function(String line)? onLog) async {
+    try {
+      final result = await session.freeObjectHandle();
+      onLog?.call(
+        result.isOk
+            ? 'PostView 句柄已释放（0x920C）'
+            : 'PostView 句柄释放被拒（0x920C）：'
+                '${result.responseName}（0x${result.responseCode.toRadixString(16)}）',
+      );
+    } catch (e) {
+      onLog?.call('PostView 句柄释放异常（0x920C）：$e');
+    }
   }
 
   Future<_InfoProbe> _probe() async {
@@ -254,6 +312,7 @@ class PostViewClient {
     }
 
     final builder = BytesBuilder(copy: false);
+    final download = Stopwatch()..start();
     var offset = 0;
     while (offset < size) {
       final request = math.min(chunkSize, size - offset);
@@ -308,6 +367,10 @@ class PostViewClient {
     }
 
     final bytes = builder.takeBytes();
+    onLog?.call(
+      'PostView 下载：${bytes.length} 字节，${download.elapsedMilliseconds} ms'
+      '（${offset ~/ chunkSize + 1} 段）',
+    );
     if (bytes.length < 2 || bytes[0] != 0xFF || bytes[1] != 0xD8) {
       throw CaptureException(
         'GetPartialObject(0x101B)',

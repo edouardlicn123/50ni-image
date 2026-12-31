@@ -20,7 +20,7 @@
 |---|---|---|---|---|---|---|
 | **M0** | 验证与回放底座 | 3 天 | **进行中**（部分阻塞：实机项等用户；离线部分已完成） | 2/6 任务完成（M0-4、M0-6）；M0-3 工具完成、实测 fixture 待 B3 | 4 项实机验证有结论；3 组抓包并转出 fixture；回放引擎重放一次完整握手（`dart test`）；LICENSE 就位 + Flutter 工程骨架 | M0-4 `9fbcf89`；M0-6 `e848d81` + `e098a1b`（debug APK 已装到 GIA-AN00 / Android 12 启动通过）；M0-3 `0ca8de7`；docs/spec + 抓包手册见本次提交；见 §2 |
 | M1 | 协议核心 | 5 天 | **完成** | 6/6 任务完成（M1-1～M1-6 全部实现并真机验证） | 回放全流程通过；单测 ≥ 40（已达 87）；真机探测屏连上并打印设备信息 + 属性表（2.03 实测 97 项）+ 收到事件（已通过） | `packages/protocol`：`packet/*` 编解码、`SocketTransport`、`FrameChannel`、`TransactionEngine`、`EventChannel`/`Handshake`/`CameraSession`（事件泵、SDIO 初始化状态机、`DeviceInfo` 解码、属性表拉取 `0x9209` 与 `refreshProperties`）、`session/guid_store.dart`（`GuidStore`/`MemoryGuidStore`/hex 解析与掩码）、`session/pairing.dart`（`PairingIdentity`/`Pairing`/`PairingGuidance`/`PairingRequiredException`）；`sdio/property_codec.dart` + `model/device_property_code.dart`；`packages/device` 的 `A7cProfile`/`CameraCapabilities`；App `services/guid_store.dart` + `camera_platform` SharedPreferences；全部真机 2.03 通过；`0x9209` 实测 8B 头 + 97 条（`GetSet=1` 48、可写 31），真机 dump 脱敏为 `packages/protocol/test/fixtures/a7c_2.03_properties.bin`；见 §7 2026-12-29 M1 收尾条 |
-| M2 | Flutter 外壳与连接体验 | 4 天 | **待验收**（实现完成，真机 1/3 通过） | 5/5 任务实现（M2-1～M2-5），1/3 真机验收项 | 自动发现并连上；断 Wi-Fi 重连成功；权限拒绝有可读提示 | 依赖 M1；离线全绿（Dart 145 + Python 23）+ debug APK 构建通过；① 自动发现并握手成功已实测（App 显示「握手成功 · 当前阶段：connected」，原厂 P2P 热点 5GHz/5825MHz）；② 断 Wi‑Fi 重连、③ 权限拒绝降级待用户按 `HANDOFF.md` 验收（Android 12/SDK31 下 `NEARBY_WIFI_DEVICES` 不适用） |
+| M2 | Flutter 外壳与连接体验 | 4 天 | **待验收**（连接体验重设计已实施、离线全绿；真机 1/3 通过 + 重设计 7 条待验） | 5/5 任务实现（M2-1～M2-5）+ M2-6 重设计已实现（D32），1/3 真机验收项 + 重设计 7 条待验 | 自动发现并连上；断 Wi-Fi 重连成功；权限拒绝有可读提示 | 依赖 M1；离线全绿（Dart 145 + Python 23）+ debug APK 构建通过；① 自动发现并握手成功已实测（App 显示「握手成功 · 当前阶段：connected」，原厂 P2P 热点 5GHz/5825MHz）；② 断 Wi‑Fi 重连、③ 权限拒绝降级待用户按 `HANDOFF.md` 验收（Android 12/SDK31 下 `NEARBY_WIFI_DEVICES` 不适用） |
 | M3 | 取景与状态 | 3 天 | **部分验收**（真机已见取景画面，帧率/模式跟随/回前台待相机充电后验） | 3/3 任务实现（M3-1～M3-3） | 取景 ≥ 10fps；相机模式切换 UI 跟随；回前台不黑屏 | 依赖 M2；`packages/protocol`：`liveview/live_view.dart`（三档 JPEG 解析 + 零拷贝视图）、`liveview/live_view_poller.dart`（33ms 节流、队列长度 1 合并、连续错误预算、可取消延时 Timer 防暂停残留）、`liveview/camera_status.dart`（8 项状态标签 + 曝光/快门格式化）、`CameraSession.getObject(0x1009)`、`OperationCode.getObject`；`app`：`data/live_view_controller.dart`（持久会话 `LiveSession`、`0xC203`/`0x4006` 合并刷新、pause/resume/close/reconnect）、`features/liveview/live_view_page.dart`（黑底取景 + 状态栏 8 chip + 生命周期）、连接页「进入取景」入口、l10n 6 条；测试：protocol +13（`live_view_test.dart` 12 + 轮询器并发回归 1，共 117）、app +7（`live_view_test.dart` 5 controller + 2 widget，共 22）+ widget_test 断言「进入取景」；**真机 ≥10fps 与模式切换待用户验收** |
 | M4 | 拍摄与录像 | 5 天 | **实现完成，待真机验收** | 协议层 4/4 + App 层完成（取景页控件/参数面板/PostView 预览，离线测试 11 个） | 真实拍照成功；录像 10s 起停事件一致；改 3 个参数相机确认 | 依赖 M3；`packages/protocol`：`capture/shooting_controller.dart`（S1↓ 160ms → S2↓ 80ms → S2↑ → 40ms → S1↑ → 60ms settle，失败也释放、`RequestOneShooting`）、`capture/recording_controller.dart`（`MovieRecButton` 80/80ms 点按 + `0xD21D` 事件/轮询确认、`0xD261` 时长）、`capture/property_controls.dart`（`PropertyControl`/`PropertyEditor` 能力探测、可选值与范围校验、`0x9205` 写后确认）、`capture/post_view.dart`（`ShootingFileInfo 0xD215` 等待 + `GetObjectInfo(0xFFFFC001)` + `GetPartialObject(0x101B)` 分片）、`capture/property_watcher.dart`（事件唤醒 + 200ms 轮询兜底）、`capture/capture_exception.dart`（阶段/响应码/排障提示）；`CameraSession.setProperty/getPartialObject`、`DevicePropertyRecord` 写校验与可选值；测试 `capture_test.dart` 16 个（协议 133）；**App 参数面板/快门/录像 UI 已接入（离线全绿），真机未验** |
 | M5 | 卡内浏览与下载（智能控制） | 5 天 | 未开始 | 0% | 浏览 100+ 项不崩；下 JPEG+视频成功；杀进程可续传 | 依赖 M4；结论受 M0-1 影响 |
@@ -34,6 +34,8 @@
 ## 2. 当前焦点：M0 余项（等用户）/ M3+M4 真机验收
 
 M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / pcap 回放）推进。M4 协议层与 App 层均已实现、离线全绿；**最新 debug APK（`a8726c6`）已于 2026-12-30 15:51 用 `adb install -r` 安装到手机（GIA-AN00，`dev.fiftyni.image`）**，真机焦点为相机充电后做 M3 三项验收与 M4 真机验收（真实拍一张、录像 10s 起停、改 3 个参数相机确认），以及 M0 余项 B2/B3（等用户）。交接文档 `devdocs/HANDOFF.md` 已按此刻现场更新，可直接交给下一位 AI/开发者接手。
+
+**2026-12-31 新增焦点 · 连接体验重设计待真机验收**：`devdocs/design/05-connection-experience-redesign.md` 的 §5.1–§5.6 与 §6 界面规格已一次做完（决策 D32），新 debug APK 已构建并**装机**（2026-12-31 12:15 `adb install -r` 到 GIA-AN00，`lastUpdateTime 2026-12-31 12:15:40`；启动无崩溃，收起态/展开态/菜单三项界面已在真机目视确认）。真机焦点：`design/05` §9 的 7 条验收清单（点「连接」一次成功 / 故意输错密码自动重输 / 不点系统确认框等超时后密码仍在 / 重启 App 密码仍在 / 菜单「忘记相机密码」生效且无提示 / 5 分钟内确认框不反复弹 / 启动默认收起）。其中「认证失败广播能否在荣耀 Android 12 收到」仍为 **C 待实测**，收不到则自动走「同 SSID 连续第 2 次失败按密码错处理」的兜底，行为不变。
 
 ### 2.1 M0 任务清单
 
@@ -66,6 +68,8 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | B4 | 构建环境：JDK 17（`~/opt/jdk-17`）、Android SDK（`~/android-sdk`）、Gradle 8.9 缓存、Flutter 3.27（`~/flutter`）都在本机，只是不在 PATH | 不阻碍；设置 `JAVA_HOME`/`ANDROID_HOME`/`PATH` 即可 | 已查清并打通：① 本机 fd 级时间戳调用（`futimes*`/`futimens`）被限制返回 EPERM，Gradle `Files.copy(COPY_ATTRIBUTES)` 会失败 → 用 `LD_PRELOAD` shim 覆盖 `futimes`/`futimesat`/`futimens` 为 no-op；② `/media` 为 FUSE（aapt2 写入受限）→ 在 `/tmp` 的仓库副本构建（`/tmp/50ni-build`，`phonekit` 软链为兄弟目录）；`adb` 在 `~/android-sdk/platform-tools/adb`，手机 GIA-AN00（Android 12 / SDK 31 / arm64）已安装并启动骨架 APK |
 | B5 | 包名 / `applicationId` 未定 | 建工程需先有占位值 | 暂用 **`dev.fiftyni.image`**（D12）；注意原建议 `dev.50ni.image` 不合法（Android `applicationId` 每一段必须以字母开头）。定稿待用户确认 |
 | B6 | 抓包操作手册 | 用户执行 B3 的前置 | **已完成**：`devdocs/capture-manual.md`（组网、三段抓包、脱敏转 fixture、4 项实机验证、回填清单、速查命令） |
+| B8 | FAQ 页、设置页与教程的真机验收（见 `design/06` §6.2、`design/08` §4.2） | 底栏三项及顺序 / FAQ 默认折叠与教程可读性 / 设置页忘记密码与主题切换 / 按教程第 1 步后能否保持 ≥5 min 不掉线 | **部分完成**：三横线菜单三项顺序「主页 / 设置 / 常见问题」曾于 2026-12-31 23:57 装机后真机目视 + `uiautomator dump` 确认（y=132/276/420），但**2027-01-01 D39 已改为底部导航栏，该条需按新形态复验**（见 `design/08` §4.2 共 5 条）；其余 4 条等用户执行。离线全绿（app 72），教程里第 1/3/4 步均标「待验证」 |
+| B7 | 路 3 分级恢复的 5 项真机验收（见 `design/05` §14.7） | 静默登记 / 无弹框回连 / 耗尽跳设置页是否真的有效 | **已实测（2026-12-31 23:21–23:30，GIA-AN00）**：① 静默登记 `status=0`（部分成立，但 `dumpsys wifi` 中 App 名下 suggestion 显示为 `DI1776D531` 而非相机热点，存疑）；② 无弹框回连 **失败**（`getConfiguredNetworks not allowed for uid=10244`，三级阶梯直接落到 specifier 并弹 `NetworkRequestDialogActivity`）；③ `enableNetwork` 路径 **不可用**；④ 耗尽跳设置页 **未生效**（App 在后台，`Background activity start ... result: 102`）；⑤ 取景自动恢复 **未验证**（`startNetworkWatcher.onLost` 依赖 `getNetworkCapabilities` 判断，网络已丢时返回 null，未发出 `lost`，Dart 仍显示 `connected`）。详见 §7 末条流水 |
 
 ---
 
@@ -103,6 +107,23 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | D28 | 2026-12-30 | **M4 App 层接入（离线全绿，真机未验）**：协议层抽取窄接口 `CaptureSession`（`CaptureSession` 由 `CameraSession implements`，`ShootingController`/`RecordingController`/`PropertyEditor`/`PostViewClient`/`PropertyWatcher` 改依赖接口），App `LiveSession` 扩展为 `implements CaptureSession` 并暴露 `LiveViewController.session` 与 `refreshStatus()`；新增 `CaptureController`（封装三控制器，状态/错误/PostView 结果，`writeProperty` 后用 `refreshStatus()` 同步状态栏）与 `PropertyPanel`（`PropertyControl.describe` 列出 8 项参数与可选值，点选走 `PropertyEditor.write` 0x9205 并显示确认/失败结果）；取景页新增底部控制条（参数按钮、录像按钮+录像中指示、快门按钮）与 PostView 预览弹窗，会话重连后自动重建 CaptureController；`PropertyWatcher`/`RecordingController` 的广播订阅取消改为 `unawaited(sub.cancel())`（测试假异步区中 await cancel 永不完成，取消本身同步生效）；补 `test/support/fake_capture_session.dart` 与 `capture_controller_test.dart` 11 个测试（app 22→33） | 全仓库离线回归：protocol 133 / replay 9 / device 5 / app 33 / camera_platform 6 / Python 23 全绿，analyze 无问题 |
 | D29 | 2026-12-30 | **连接体验修复：按索尼 SSID 规律检测相机热点 Wi-Fi**：Android 插件新增 `scanWifiNetworks`（`WifiManager.startScan` + `getScanResults`，需 `ACCESS_FINE_LOCATION` 且系统定位开启；返回 `{networks:[{ssid,rssi}], error?}`，错误码 `permission_denied`/`location_disabled`/`wifi_disabled`）与 `hasWifiScanPermissions`/`requestWifiScanPermissions`（独立权限流，不放进入口 `runtimePermissions`，手动 IP 仍可在拒绝权限时使用）；Dart `CameraPlatform` 新增 `WifiNetworkInfo`/`WifiScanOutcome`/`WifiScanError`；`CameraDiscovery.isSonyCameraSsid`（正则 `^DIRECT-[0-9A-Za-z]{2,8}[:：](.+)$` + 索尼机型前缀 `ILCE/ILCA/DSC/ZV/FX/NEX/SLT`，兼容裸 `ILCE-7C`）与 `rankCameraWifiNetworks`（目标机型优先、信号强优先）；`ConnectionController.scanWifi()` 维护 `cameraWifiNetworks`/`visibleWifiNetworks`/`wifiScanMessage`/`wifiScanBusy` 并给出中文失败提示（定位权限/定位服务/Wi-Fi 未开）；连接页新增「检测相机 Wi-Fi」按钮（`scan-wifi-button`）、疑似相机热点卡片列表与密码弹窗，点选连接后自动 `discover` 并连接唯一端点；l10n 补 10 词条；Manifest 补 `ACCESS_FINE_LOCATION`/`CHANGE_WIFI_STATE`；测试：app +6（39）、camera_platform +1（7） | `camera_platform/.../CameraPlatformPlugin.kt`、`camera_platform/lib/camera_platform.dart`、`app/lib/services/camera_discovery.dart`、`app/lib/data/{network_bridge,connection_controller}.dart`、`app/lib/features/connect/connect_page.dart`、`app/test/*`、`camera_platform/test/*`；离线全绿 |
 | D30 | 2026-12-30 | **修复 PostView 获取失败（真机首测 D29 后）**：真机拍照后提示「已拍摄，但预览获取失败：等待新拍预览(0xD215): 等待超时（8000ms）」；结合参考实现核实 ①`0xD215` 语义为「待取文件状态」（bit15 就绪、bits0..14 为待取文件数，不是文件 ID），②A7C 空闲时 `GetObjectInfo(0xFFFFC001)` 返回 OK+空数据、拍完后返回真实 `ObjectInfo`，`0xD215` 在部分机身不是可靠的完成信号。改为：`PostViewClient` 直接每 200ms 探测 `GetObjectInfo(0xFFFFC001)`，拍前 `snapshot()` 记录旧预览身份（文件名+大小+修改时间）避免误取旧图，出现新对象即 `GetPartialObject(0x101B)` 分片下载；`0xD215` 仅用于超时报错里的诊断信息；`CameraSession.getObjectInfo` 空数据改抛「对象尚未生成」；下载容错（声明大小偏大 1–2 字节时提前结束、JPEG SOI 校验、RAW 过大提示）；`ShootingController` 支持 `onLog`（App 默认 `[cap]` 输出到 logcat）；PostView 结果改为 `filename` 取代 `fileId`，预览弹窗显示文件名+大小 | protocol 134（+1 新增旧预览不误取测试）、app 39 全绿；APK 16:30 已装手机 |
+| D31 | 2026-12-30 | **M4 真机遥控快门未生效（回填自 `HANDOFF.md` §3.9）**：两次真机按快门都拿到 `S2 响应 0x2001`（命令层 OK），但相机**无快门声、无新照片、机身无报错**；`0xD215` 恒 `0x0000`、`GetObjectInfo(0xFFFFC001)` 恒 OK+空数据；取景 `GetObject(0xFFFFC002)` 自按下前已持续 `AccessDenied (0x200f)`（画面为冻结旧帧）。→ 首要问题不是 PostView，而是**遥控快门未生效**（与录像键「命令 OK 但无动作」同症状）；离线全绿但真机未通过 | `devdocs/HANDOFF.md` §3.9（2026-12-30 16:37–16:45 真机日志） |
+| D32 | 2026-12-31 | **连接体验修复与连接界面重设计（`design/05` 一次做完）**：原生层新增 supplicant 认证失败广播（`authError` / `attempts` / `reason=auth_failed`）、旧键 `suggestion_ssid`/`suggestion_password` → `wifi_password:<ssid>` 首次读取迁移、双键清除、重抢由固定 1.5 s 改 1.5→3→6→12→24 s 退避（上限 30 s）并在达上限后发 `reacquire_exhausted`、同一时刻只允许一个 join 在飞；Dart 侧「输入即保存」、确证密码错自动要求重输（同 SSID 连续第 2 次失败兜底）、`probeCamera` 改真一键（唯一相机热点自动 join → 链路就绪轮询 → 握手）、切网/回前台清 `endpoints`/`selected`、重连前校验当前 SSID；UI 按 §6 重排（默认收起状态条 + 右上角三横线菜单 + 圆角矩形上列 + 常显热点列表 + 统一长条「连接」键），删除「在系统设置登记一次」整条调用链 | `devdocs/design/05-connection-experience-redesign.md`；离线全绿（app 63 / plugin 15），真机 7 条清单待用户 |
+| D33 | 2026-12-31 | **路 3「不弹框恢复」**：不追求阻止 ROM 切网（决策链为 `HwAutoConnectManager` + `WifiNetworkSelector` + `connectFromUser=false`，App 无法干预），改为连上后静默 `addNetworkSuggestions` 登记候选 + 掉线分级恢复（① 观察窗口内系统自己回连→`bindProcessToNetwork`+`camera_ready`；② `tryEnableSavedNetwork` 静默回连再观察 2 s；③ 最后才 `WifiNetworkSpecifier`）+ 5 次耗尽后一次性跳普通 WLAN 设置页并发 `reacquire_exhausted`；Dart 侧新增该事件的可执行状态文案；不加回「系统登记一次」UI、`bindSocket` 由 `bindProcessToNetwork` 覆盖、不动系统设置键 | `design/05` §14、`design/03` 检索留痕；离线全绿（app 66 / plugin 15 / protocol 139 / replay 9 / device 5），`flutter build apk --debug` 通过；真机 5 条待用户（B7） |
+
+| D34 | 2026-12-31 | **连接稳定性改为文档兜底：三横线菜单加 FAQ + 教程**（用户新指派，不做路 1 系统设置改动、不改路 3 恢复逻辑）：`PopupMenuButton` 不支持嵌二级菜单，故「子菜单」实现为菜单第二项「常见问题」→ `Navigator.push` 进只读 `FaqPage` → 页内问题列表 + 展开式教程；教程母本为 `design/06` §4，含现象、ROM 选网成因与真机证据、5 步操作（**明确区分已实测有效 / 已实测单独不够 / 待验证**）、已知做不到的事、验证步骤与进阶 adb 只读核对；长正文暂仅中文、短标签走 l10n。`design/05` §6.1 菜单规格与 `devdocs/README.md` 索引同步修订 | `design/06`（新）、`app/lib/features/faq/faq_page.dart`（新）、`connect_page.dart`、`l10n/tables.dart`、`widget_test.dart`、`design/03` 留痕、`devdocs/README.md`、`design/05` §6.1；离线全绿（app 67 / plugin 15 / protocol 139 / replay 9 / device 5），真机验收待用户 |
+
+| D35 | 2026-12-31 | **菜单定稿为三项 + 设置页**：用户明确 FAQ 保持「一个页面 + 答案折叠、点击打开」，菜单再加「设置」与「主页」（后者为正式名称），并把「忘记相机密码」**移入设置页**；设置页另加「主题设置」。最终菜单 = 常见问题 / 设置 / 主页；`home` 用 `Navigator.popUntil(route.isFirst)`，在连接页为无操作。主题设置复用 phonekit `AppTheme.presets`（6 配色）与 `ThemeController.apply()`，**不调用** `pickTheme`（其 `_ThemeDots` 63px→58px 溢出，离线测试复现 6 个 RenderFlex 异常），改自绘无圆点 bottom sheet、不动 UI 基座；设置页忘记密码用 `Future<void> Function()` 回调注入，不依赖 `data/` | `app/lib/features/settings/settings_page.dart`（新）、`connect_page.dart`、`l10n/tables.dart`、`widget_test.dart`、`design/06` §3/§5/§6、`design/05` §6.1、`devdocs/README.md`、`design/03` 留痕；离线全绿（app 69 / plugin 15 / protocol 139 / replay 9 / device 5），真机验收待用户（B8） |
+
+| D36 | 2026-12-31 | **菜单顺序调整**：用户要求「主页在上、设置居中、常见问题最后」，故 `itemBuilder` 顺序由 `faq / settings / home` 改为 `home / settings / faq`；`_onMenuSelected` 三分支逻辑不变，只改显示顺序。测试新增 `widgetList<PopupMenuItem<String>>` 的 value 顺序断言 `['home','settings','faq']`。构建 debug APK 并装机（`lastUpdateTime 2026-12-31 23:56:46`），真机 `uiautomator dump` 与截图确认顺序正确 | `connect_page.dart`、`widget_test.dart`、`design/06` §3.2.1/§3.3/§5.3/§6.2、`design/05` §6.1、`devdocs/README.md`、`design/03` 留痕；`flutter analyze` 无问题、app 69/69、`flutter build apk --debug` 通过并装机，真机菜单顺序已确认 |
+| D37 | 2027-01-01 | **真机两个问题（①需要点两次才能发现相机 ②连不上）的取证与修复**：①**`DI1776D531` 的定性更正**——`dumpsys wifi` 显示它是框架给本 App 网络请求起的**内部 configKey**（`configKey=DI1776D531 uid=10244 name=dev.fiftyni.image`），相机热点真实 SSID 仍是 `DIRECT-auE1:ILCE-7C`（`mUserApprovedAccessPointMap` 与 `NETWORK_CONNECTION_EVENT "DIRECT-auE1:ILCE-7C"WPA_PSK` 两处互证），故 D33 真机验收里「suggestion 显示为 DI1776D531 而非相机热点，存疑」**不是 SSID 不匹配**；②**扫描缓存会过期十分钟**——`cmd wifi list-scan-results` 的条目 `Age(sec)=613`，被限流的 `startScan()` 原样返回这份陈旧缓存，原生扫描因此改为**轮询式**（400 ms × 15 次，结果集一变化就提前返回），并让扫描结果附带 BSSID、连上后记住相机 BSSID；③**一次点按即可发起连接**——`probeCamera` 在**扫描为空**时改用**已记住的相机 SSID** 直接发起 specifier 请求（系统自己会去找 AP），不再要求先扫到热点；④**密码框关闭输入法自动更正/联想并加「显示密码」开关**（真机出现过相机密码 `fUp6t9me` 被存成 `fUp6T9me`）；⑤此刻相机 BSSID `76:7a:90:0c:cf:81` **不在任何扫描结果里**，当前无法连上属物理环境（相机热点未广播） | `devdocs/design/05` §15；离线全绿（app 71 / plugin 16 / protocol 139 / replay 9 / device 5），`flutter build apk --debug` 通过并装机，真机复测待用户 |
+| D38 | 2027-01-01 | **拍摄时延预算与提速**：用户反馈「拍摄照片的速度太慢了」，本轮把一次拍摄拆成分段预算再逐段消掉与「拍到」无关的固定开销：①**固定 900 ms 半按盲等改为合焦门控**（`design/03` D31 条目早有结论但代码未实施）——缓存 `0xD213 ∈ {2,5,6}`（官方枚举 2/5/6 与参考实现一致）即立刻按 S2，否则等 220 ms 后每 110 ms 读一次 `0xD213`，上限 600 ms / 4 次探测，**只会更快不会更慢**；②拍后诊断属性刷新后置到预览取回之后，不与预览下载抢命令通道；③PostView 探测间隔 200→100 ms、下载分片 512 KB→1 MiB；④**两阶段反馈**：快门释放即回调，App 立刻显示「已拍摄 · 正在取预览…」，预览到手再补「已拍摄 · 预览 N KB」；⑤新增分段耗时埋点 `[cap] 拍摄时序：合计 N ms（…）`，以后「慢」有据可查 | `devdocs/design/07-capture-latency-budget.md`；离线全绿（app 72 / protocol 142 / camera_platform 16 / replay 9 / device 5），`flutter build apk --debug` 通过并装机（00:33:03），真机分段耗时待用户实测 |
+
+| D39 | 2027-01-01 | **三横线菜单改为底部导航栏（D39）**：用户要求「将三横线菜单改为底部按钮」，在「A 连接页底部三按钮条」与「B 全 App 底部标签栏」两案中**选定 B**。新增 `app/lib/home_shell.dart`（`HomeShell`：全 App **唯一** `Scaffold` + 标题随栏目变 + `IndexedStack` + Material 3 `NavigationBar` 三目的地「主页 / 设置 / 常见问题」；壳持有 `ConnectionController` 并实现「忘记相机密码」回调）；`app.dart` 的 `home` 改为 `HomeShell`；`ConnectPage`/`SettingsPage`/`FaqPage` 去掉各自 `Scaffold` 与标题栏、降级为栏目内容（连接页同时移除三横线菜单与 `_onMenuSelected`）。**关键取舍**：三个栏目各带 `Scaffold` 会让 `ScaffoldMessenger` 把 snack bar 投给最后注册的 `Scaffold`（`IndexedStack` 会同时建出三个）→ 提示会落进不可见的 FAQ 栏目，故改为壳内唯一 `Scaffold`；连接栏目必须常驻（切走再回来不重跑探测），设置/FAQ 惰性构建；取景页仍是 push 的独立 route，底栏不出现 | `devdocs/design/08-bottom-navigation-shell.md`（结构规格与真机验收清单） |
+
+| D40 | 2027-01-01 | **系统确认框被关掉时快速失败**：用户反馈「点探测相机，失败后卡住」。取证：01:05:20 系统确认框（`com.android.settings/.wifi.NetworkRequestDialogActivity`）弹出、01:05:21 被关掉（无任何关联动作）、01:06:20 才报 `join timeout`——**框架在用户取消时不回调 `onUnavailable()`，App 空等满 60 s 且界面全灰**；超时文案还让用户去点一个**根本不存在的「连接」按钮**（弹框在相机没开机时写「找不到设备」+「取消/重试」）。改动：Dart `joinWifi` 用 `Future.any` 与「取消信号」赛跑，信号由 `onAppResumed()` 触发（回前台 = 确认框被关），`joinCancelGrace` 默认 6 s 后复查手机是否已在相机热点（不误杀正在关联的正常连接）；取消**不算失败**（不清密码、不弹重输框、不计失败次数）；原生把「截止时间到且热点可见」单独报 `timeout`；Dart 超时文案改为「系统确认框未确认或相机无响应」，等待中/失败文案补「提示找不到设备时请先让相机开机」 | `devdocs/design/05-connection-experience-redesign.md` §16（真机时间线与验证） |
+| D41 | 2027-01-01 | **拍照出错的定位与修复**：用户要求「写一个详细的计划，然后执行」，先取证再改代码。两层成因：①机身侧 S1/S2 回 `0x2001 OK` 但常不出片，须以 `0xD215` bit15 / `0xD249` 剩余张数为出片判据（D31/D38），且 `0xD295=1` 等状态会禁快门；②未提交代码 5 处缺陷会放大/伪装报错（暂停只停帧轮询未停 3.5s 保活与 `0xC203` 刷新、`onShutterReleased` 提前报「已拍摄」、`_confirmShot` 首探未强制全表且未读 `0xD215`、会话默认 `SessionMode.remoteControl` 偏离 A7C 2.03 实测 `OpenSession(1)`、状态值被 UI 3 行截断且 `[cap]` 被 ROM 吞）。改动：`pause(exclusive: true)` 抑制保活与事件刷新并在 `resume()` 补一次；三阶段反馈「快门已发出 · 正在确认出片…」→「已拍摄 · 正在取预览…」→预览完成；`0xD215`/`0xD249` 任一确认出片，首探 `changesOnly: false`，机身有阻塞态时不补发 `RequestOneShooting(0xD2C7)`；会话默认回 `SessionMode.ptp`；错误文案状态值前置 + `[cap]` 进 `CaptureController.captureLogs` / `LiveViewController.logs` 并在失败时屏幕显示最后一行 | `devdocs/design/09-capture-failure-diagnosis-and-fix.md`（详细计划）、`design/03` 检索留痕、`devdocs/README.md`；离线全绿（app 80 / protocol 149 / camera_platform 16 / replay 9 / device 5 / Python 23），`flutter build apk --debug` 通过并 `adb install -r` 装机（`lastUpdateTime 2027-01-01 02:18:34`）；真机清单待用户回填（§7） |
+| D42 | 2027-01-01 | **相机连接设置页、50ni 顶栏与红/绿灯状态芯片**：用户先要计划、随后拍板「方案 A：底栏 4 项目（主页日后用于图片浏览）」并澄清「相机名称 = 日后手机端手工输入的用户备注名，与相机 `DeviceInfo.model` 无关」。改动：`home_shell.dart` 顶栏改壳级自绘（左上角 `50ni` + 紧邻 `ConnectionStatusChip`，复用 `phonekit` 配色不改基座），底栏 4 目的地「主页/相机/设置/常见问题」，原 `ConnectPage` 搬入「相机」页、主页改轻量概览并预留图片浏览区；新增 `connection_status_chip.dart`（红/绿灯 + 单行省略号名称 + 预留 `onSettingsTap`）；`ConnectionController` 新增 `cameraDisplayName`（V1 null）、`isCameraConnected`、`connectionLabel` 与 `reconnectLastCamera()`（直连记住的相机 SSID，跳过扫描，沿用 D37/D40 机制）；`l10n/tables.dart` 补短标签 | `devdocs/design/10-home-shell-and-connection-indicator.md`（详细计划与真机清单）、`design/03` 索引留痕、`devdocs/README.md`；`flutter analyze` 无问题、`flutter test` app **85/85** 全绿（新增状态灯/换 Wi-Fi 用例），`flutter build apk --debug` 通过并装机（`lastUpdateTime 2027-01-01 02:53:27`，启动无崩溃）；真机 5 条验收待用户回填（§7） |
 
 ---
 
@@ -125,7 +146,7 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 | 指标 | 当前 | M1 目标 | M5 目标 |
 |---|---|---|---|
 | 代码行数（Dart + Kotlin，不含生成） | Dart 约 10486（lib）+ 约 7043（test）+ Kotlin 约 505（含 `camera_platform` 插件） | — | — |
-| 单测数 | Dart 175（protocol 133 / protocol_replay 9 / device 5 / app 22 / plugin 6）+ Python 23（`tools/`） | ≥ 40（Dart）+ tools 保持全绿 | — |
+| 单测数 | Dart 231（protocol 139 / protocol_replay 9 / device 5 / app 63 / plugin 15）+ Python 23（`tools/`） | ≥ 40（Dart）+ tools 保持全绿 | — |
 | 回放 fixture 数 | 1（合成 `synthetic_handshake`）/ 实测 0（等 B3）；另 golden：真机属性 dump `a7c_2.03_properties.bin` | 3（实测）+ 合成 | — |
 | 回放用例数 | 1 条完整握手回放（`replay_handshake_test.dart`，另含拆帧/乱序/错误 opCode/截断 4 条边界用例） | ≥ 1/opcode（用到的） | — |
 | 版本 tag | 无 | `v0.1.0` | `v0.4.0` |
@@ -413,6 +434,302 @@ M0 是**唯一需要真相机**的阶段；其余开发可离线（假相机 / p
 - 根因：PostView 等待逻辑把 `0xD215` bit15 当唯一就绪信号；核实参考资料（sony-camera-ptp、wiredraw A7C 会话分析等）后确认：`0xD215` 低 15 位是待取文件**数量**而非文件 ID，且在 A7C 上未必及时置 bit15；A7C 的可用性信号是 `GetObjectInfo(0xFFFFC001)`（空闲 OK+空数据，拍完返回真实 ObjectInfo），下载用 `GetPartialObject(0x101B)` 分片（IED 1 MB 步进）。
 - 修复：`post_view.dart` 重写等待逻辑——每 200ms 探测 `GetObjectInfo(0xFFFFC001)`，拍前 `snapshot()` 旧预览身份，出现新对象即分片下载；超时报错携带探测次数、`0xD215` 最新值、最后一次探测结果（空数据/错误/仍是旧预览/下载失败原因），App 端 `[cap]` 日志输出到 logcat；`ShootingController` 在按快门前取基线、支持 `onLog`；`CameraSession.getObjectInfo` 空数据不再当解析失败；下载容错（提前结束容忍、JPEG 校验、RAW 超限提示）；`PostViewResult.fileId` → `filename`，弹窗显示 `文件名 · 大小`。
 - 验证：protocol 134（新增「旧预览不误取」测试）/ app 39 全绿，analyze 无问题；debug APK 16:30 已装机。真机复测待用户（AI 不声称通过）：拍照后应弹出预览对话框（显示 `DSC0xxxx.JPG · xxx KB` 与缩略图）；若仍失败，把界面报错或 `adb logcat -s flutter:I | grep '\[cap\]'` 发回即可定位。
+
+### 2026-12-30 · D31 官方 App 请求级核对与快门修复首版（离线回归全绿，待真机验收）
+
+- 背景：用户截图与 D31 现场一致（M 档静物、1809 张、正常取景画面、`0xD215=0x0000`、探测 28 次无预览 → 相机未出片）；外部只读参考目录已在 Windows 迁至 `G:\git\imedecode/`（另 `G:\git\phonekit` 与四个参考项目同级）。
+- 官方 App（IED 7.8.6，`G:\git\imedecode/decompiled/sources/...`，只读协议事实，未拷代码）核对结论：
+  - `Initializer.execute` 按 `mIsMtpEnabled` 二选一：`true` → `SDIO_OpenSession(0x9210, [1, functionMode])`（`0=REMOTE_CONTROL_MODE`），`false` → `OpenSession(0x1002, [1])`；`mIsMtpEnabled` 来自 `did.xml` 的 `MediaServerSupport == ENABLE`（`PtpIpCamera` 构造）。
+  - 快门编码与我们一致：`SDIO_ControlDevice(0x9207, [controlCode])` + DataOut `u16 LE`（`Down=2`/`Up=1`），`StillShootMode` 在 ActionUp 时直接连发 `S2 Down → S2 Up → S1 Up`（无人为延时）；SonyCompanion 亦用 `160/80/40/60ms` 同序列 → 编码/时序不是首要嫌疑。
+  - 官方遥控主画面走 **HTTP 连续流**（`mLiveviewUrl` → `LiveViewDownloader` / `ChunkedPermanentEeImageDownloader`），PTP `LiveViewStream`/`LiveViewGetter`（`GetObject 0xFFFFC002`）已实现但遥控模式并未启动；若启用须受 `0xD221 LiveViewStatus == 1` 门控且同时仅一条在途请求（`addUniqueOperation`）。
+  - `DevicePropertyUpdater` 监听全部事件并用 `0x9209 [1]` 增量刷新；`PostViewStream` 仅在 `0xD215 bit15` 置位时拉 `GetObjectInfo(0xFFFFC001)`，完成/取消发 `SDIO_FreeObjectHandle(0x920C)`。
+- 代码修改（首版，未声称真机通过）：
+  - `packages/protocol/lib/src/liveview/live_view_poller.dart` 增 `shouldFetch` 门控（不满足时等待 interval，不消耗错误预算），`test/live_view_test.dart` 补 1 用例。
+  - `app/lib/data/live_view_controller.dart`：`socketSessionOpener` 默认改用 `SessionMode.remoteControl`（`SDIO_OpenSession(1,0)`）并在 `SessionException` 时回退 `ptp`；轮询器按 `0xD221 == 1` 门控；新增 `runWithPollingPaused<T>`。
+  - `app/lib/data/capture_controller.dart` 增 `ExclusiveRunner? runExclusive`，包裹快门/录像控制序列；无 PostView 时文案改为「快门指令已发出，但未确认相机出片」，不再误报「已拍摄」；`live_view_page.dart` 默认工厂接入暂停钩子；`test/capture_controller_test.dart` 补 1 用例。
+  - `docs/spec/07` §2 撤回 D30 错误结论，改为官方 `0xD215` 事件驱动事实。
+- 验证状态：离线回归全绿（见下一条流水），debug APK 已构建，待真机验收：① `SDIO_OpenSession(1,0)` 能否握手并与快门生效；② 暂停轮询后按快门是否出片；③ `0xD215`/PostView 是否随出片置位。
+
+### 2026-12-30 · Windows 本机工具链就绪与离线回归 / debug APK 构建
+
+- Flutter `3.27.0`（Dart `3.6.0`，与 `AGENTS.md` §8 一致）已装到 `G:\git\flutter`（腾讯镜像多线程下载，SHA256 与官方发布表一致）；另保留 `G:\git\flutter-3.50.4` 供参考，但 3.50.4 会将 `material.dart` 标为 deprecated 并造成 lockfile 漂移，项目回归以 3.27.0 为准。
+- Android SDK `C:\Users\edo\android-sdk`：platforms 34/35/36、build-tools 28.0.3/34.0.0/35.0.0、platform-tools 37.0.3，licenses 已接受；JDK 17 `C:\Program Files\Microsoft\jdk-17.0.14.7-hotspot`；用户级 PATH / `FLUTTER_ROOT` / `ANDROID_HOME` / `JAVA_HOME` / `FLUTTER_STORAGE_BASE_URL` / `PUB_HOSTED_URL` 已配置。
+- Gradle 8.9 发行包从华为镜像补齐到 wrapper 缓存（腾讯镜像 `gradle-8.9-all.zip` 返回反爬 JS 页）；`C:\Users\edo\.gradle\init.gradle` 在 settings 级注入国内 Maven 镜像（Flutter included build 为 `FAIL_ON_PROJECT_REPOS`，不能在项目级加仓库），未改动任何项目构建脚本。
+- 回归：`protocol` 135/135、`app` 40/40，`dart analyze`/`flutter analyze` 均无问题；`flutter build apk --debug` 成功产出 `app/build/app/outputs/flutter-apk/app-debug.apk`（184 MB）。`app/pubspec.lock` 因国内 pub 镜像产生的 URL 漂移已还原，工作区仅保留 D31 修复相关改动。
+- 真机：`adb devices` 已见 `ALHUVB2308002589`，当前 `unauthorized`，待用户允许 USB 调试后装机并按上述三项验 D31。
+
+### 2026-12-30 · D31 第二轮真机日志：事务 tid 失步雪崩与取景退避修复
+
+- 现象：`SDIO_OpenSession(1,0)` 被 A7C 拒绝（`OperationNotSupported`）后自动回退 `OpenSession(1)` 正常；33ms 高频 `GetObject(0xFFFFC002)` 多次 `AccessDenied (0x200f)` 并出现一次 5s 超时，随后相机迟到的旧 tid 响应（173/174/175…）打中后续每一条事务，连锁报「响应 tid 不匹配：期望 176，实际 173」，S1 半按被误判 `0x2004`，取景轮询 15 次失败停止。快门指令实际并未执行到，非快门编码/时序问题。
+- 修复：`TransactionEngine` 跳过 `tid < 当前 tid` 的迟到旧事务响应与数据帧（未来 tid 仍严格报错）；`LiveViewPoller` 增瞬态错误退避（200ms），`AccessDenied`/超时/旧 tid 错位不消耗致命错误预算；`LiveViewController` 取景轮询 33ms → 66ms 并将迟到/错位诊断输出到 logcat；补 2 个离线用例。
+- 验证：`protocol` 137/137、`app` 40/40，`dart analyze`/`flutter analyze` 无问题；debug APK 已装机并重启 App，待用户再次按快门复测。
+
+### 2026-12-30 · 连接页「重新探测」与「检测相机 Wi-Fi」合并为一键探测
+
+- 现场：用户反馈两项都找不到相机。adb 实证：手机连在家用 Wi-Fi `he`（192.168.2.209），`cmd wifi list-scan-results` 为空，系统中只有 `DIRECT-auE1:ILCE-7C` 的历史配置（12-29 连过），即相机当前未发热点；同时 Android 对已连接 SSID 不会出现在扫描结果中，原先「已连相机热点却点检测 Wi-Fi」会误报未发现。
+- 改动：`ConnectionController.probeCamera()` 合并 prepare + discover + scanWifi（先在当前链路探测，未果再扫热点），空结果给出「开启『使用智能手机控制』并停在等待连接界面」提示；连接页两按钮合并为「一键探测相机」（`probe-camera-button`），保留「指定 Wi-Fi」手动入口；中英词条与提示同步；`CameraPlatformPlugin.scanWifiNetworks` 改为 `startScan()` 成功后等待 `SCAN_WAIT_MS=1500ms` 再读结果，避免旧缓存掩盖刚开启的相机热点（仅在扫描被节流时回退缓存）。
+- 验证：`app` 44/44（+4 个一键探测用例）、`camera_platform` 7/7，analyze 无问题；debug APK 已重建并装机，待真机确认相机开启热点后一键探测与 D31 快门复测。
+
+### 2026-12-30 · D31 真机突破：首张出片成功，定位连续拍摄卡在漏发 `SDIO_FreeObjectHandle (0x920C)`
+
+- 真机日志：tid 失步已消失，S1/S2 全链路返回 `0x2001`；第一张 `PostView 探测 #5` 拿到 `DSC08082.JPG (635909 B)` 并下载成功，相机剩余张数 `1808 → 1807`。紧接着第二张 `S2 响应 0x2001` 但 35 次探测 `GetObjectInfo(0xFFFFC001)` 全空、`0xD215=0x0000`，相机内确实没有第二张（剩余张数未再变化）。
+- 官方 App 核对（`imedecode` 只读）：`PostViewStream` 由 `0xD215` bit15 事件驱动，`GetObjectInfo(0xFFFFC001)` → `GetPartialObject` 下载完成后**必发 `SDIO_FreeObjectHandle (0x920C)`**（无参数、无 DataOut，见 `FreeObjectHandleState.java`）释放临时对象句柄，之后才允许下一张 PostView 生成；我方此前取完 PostView 未释放句柄，导致第一张成功后第二张卡死。
+- 修复：`SdioOperationCode.sdioFreeObjectHandle = 0x920C`、`CaptureSession.freeObjectHandle()` 与 `CameraSession` 实现；`PostViewClient` 在预览下载成功与探测超时后均调用 `_releaseHandle`（容错：相机拒绝/异常仅记日志，不影响拍摄结果）；补 3 处离线断言与 1 个「0x920C 被拒仍成功」用例。
+- 验证：`protocol` 138/138、`app` 44/44，`dart analyze`/`flutter analyze` 无问题；debug APK 已重建装机，待真机连续拍摄两张确认（重点看日志是否出现 `PostView 句柄已释放（0x920C）`、第二张是否出片）。
+
+### 2026-12-30 · D31 修正：`0x920C` 假设被真机证伪，转长半按 + `RequestOneShooting` 备选触发 + 状态诊断
+
+- 真机复测：`0x920C` 返回 OK（`PostView 句柄已释放`），但连第一张也未出片（剩余张数仍 1807，35 次探测全空、`0xD215=0x0000`），故上一条「漏发 0x920C 导致连续拍摄卡死」的结论**不成立**；`0x920C` 保留为与官方对齐的正确清理步骤，但不再是根因假设。
+- 新假设：官方 `StillShootMode` 是按住 S1 直到抬手（无人为延时），我方固定 160ms 半按可能在 AF 未合焦时即发 S2，导致相机接受事务（`0x2001`）但不执行拍摄，表现为时好时坏；此外需排除相机端已不在「使用智能手机控制」可拍摄状态。
+- 改动：`ShootingController.halfPressHold` 160ms → 900ms；S2 释放后主动 `refreshProperties(changesOnly: true)` 并输出 `focusIndication(0xD213)` / `shootingFileInfo(0xD215)` / `disableIndication(0xD21A)` / `liveViewStatus(0xD221)` / `operatingMode(0xD228)` / `mediaSlot1Status(0xD248)` / `remoteControlRestrictionStatus(0xD264)` 诊断行；S1/S2 无预览时自动补发一次 `RequestOneShooting(0xD2C7)` Down/Up 并再探测 6s（可用 `fallbackRequestOneShooting: false` 关闭）；+1 离线用例。
+- 验证：`protocol` 139/139、`app` 44/44，analyze 无问题；debug APK 已构建装机，待真机复测并读回诊断行。
+
+### 2026-12-30 · 连接体验：Wi-Fi 静默连接 + 密码记忆（免 Android 系统确认框）
+
+- 用户要求：① 连接相机 Wi-Fi 不再出现 Android 系统「是否连接到此网络」二次确认；② 记住 Wi-Fi 密码，下次优先使用，失败再询问。
+- 原生 `CameraPlatformPlugin.kt`：`requestCameraNetwork` 改为三级路径——当前已连目标 SSID 直接绑定 → Android 10+ `WifiNetworkSuggestion` 静默连接（最多等 8s，无系统确认弹窗，首次可能仅发被动通知）→ 超时/不可用时 `removeNetworkSuggestions` 并回退 `WifiNetworkSpecifier`（系统确认框兜底）。新增 `readWifiPassword` / `saveWifiPassword` / `clearWifiPassword`，以 `wifi_password:<SSID>` 存入既有 `SharedPreferences`。
+- App 层：`CameraPlatform` 暴露密码存取；新增 `WifiPasswordStore` 与 `CameraPlatformWifiPasswordStore`（无通道时优雅降级）；`ConnectionController.joinWifi` 成功后保存密码（开放网络存空串，区别于未记录的 `null`），提供 `readWifiPassword`/`forgetWifiPassword`；`ConnectPage._connectToWifi` 有记录密码时直接连接、不弹任何确认框，连接失败则清除旧密码并弹窗重新询问；中英提示词条同步。
+- 验证：`camera_platform` 8/8、`app` 47/47（共 +3 用例），analyze 无问题；debug APK 已构建覆盖安装并重启 App，待真机验证静默连接是否完全避开系统确认框（首次添加 suggestion 时 Android 可能只发被动通知，而非阻塞对话框）。
+
+### 2026-12-30 · 连接体验修正：彻底移除 Android 系统确认框（`WifiNetworkSuggestion` 静默假设被证伪）
+
+- 真机反馈：荣耀 Android 12（SDK 31）上点热点后下方仍弹出系统询问。`adb shell dumpsys wifi` 实证 `mUserApprovalSuggestionAppUiUserReaction: is_dialog: true / user_action: 1,3` —— `addNetworkSuggestions` 本身会弹一次性批准对话框；且上一版 8s 超时 `removeNetworkSuggestions` 后回退 `WifiNetworkSpecifier`，又弹第二个底部确认框，形成双重弹窗。
+- 改动：`CameraPlatformPlugin.kt` 彻底删除 `requestViaSpecifier`（连带 `requestCallback` / `releaseRequestCallback`）；`requestCameraNetwork` 改为 ① 已连目标 SSID 直接绑定 → ② `tryEnableSavedNetwork` 复用系统已保存配置（`configuredNetworks` + `enableNetwork`，静默；系统内已有 `DIRECT-auE1:ILCE-7C` NetId 9）→ ③ 仅当 ② 失败时 `registerSuggestionOnce` 注册一次 suggestion 且**不再超时移除**（避免反复触发批准对话框），用 `suggestion_ssid` / `suggestion_password` 持久化 → ④ 250ms 轮询 `currentWifiSsid()` 直到 `timeoutMs`，超时只返回 false，永不请求系统对话框。新增 `Log.d("CameraPlatform", "camera wifi: …")` 路径诊断。
+- Dart 层：`CameraPlatform.requestCameraNetwork` 文档对齐；`ConnectionController.joinWifi` 失败文案改为「未能自动连接相机 Wi-Fi：请确认相机热点已开启，或在系统 Wi-Fi 设置中选择该热点后重试」。
+- 验证：`camera_platform` 8/8、`app` 47/47，analyze 无问题；`flutter build apk --debug` 成功（Kotlin 编译通过），APK 已覆盖安装并重启。真机待验：开相机热点 → 点「一键探测相机」→ 点热点，确认下方系统询问不再出现；`adb logcat -s CameraPlatform` 可读 `savedEnabled` / `suggestionAdded` / `connected` 路径，`dumpsys wifi` 的 `is_dialog` 计数（基线 2 条）不应再增加。
+
+### 2026-12-30 · 连接回归：「热点已开启」提示误导，根因是 suggestion 只注册一次的短路
+
+- 用户反馈「连不上，提示确认热点已开启，但实际上已经开启了」。真机取证：`run-as` 读到 App prefs 为 `suggestion_ssid=DIRECT-auE1:ILCE-7C` / `suggestion_password=fUp6T9me`，且**无 `wifi_password:` 键**（说明 `joinWifi` 从未成功）；`dumpsys wifi` 里 `WifiNetworkSuggestionsManager` 的活跃 suggestion 却是 `SSID=DI1776D531`（wpa2-psk，`cuid=1000` 的旧系统配置 NetId 9），`configKey="DIRECT-auE1:ILCE-7C"` 在 `23:47` 反复 `NETWORK_SELECTION_DISABLED_BY_WRONG_PASSWORD` / `REASON_WRONG_PASSWORD`，`00:14` 的连接尝试 `AUTHENTICATION_FAILURE_EVENT` 后回落到家里 Wi-Fi `he`。新版 APK 装机后的时段**完全没有 Wi-Fi 状态机事件**，即 `registerSuggestionOnce` 因 prefs 未变直接返回 false，App 一次 `addNetworkSuggestions` 都没调用，只空等 20s 超时 → 误报「确认热点已开启」。
+- 改动（`CameraPlatformPlugin.kt`）：`registerSuggestionOnce` 改为 `refreshSuggestion`，**每次** `requestCameraNetwork` 都 `addNetworkSuggestions` 覆盖该 App 的 suggestion 集合（Android 12 的一次性批准是 per-app，重复 add 不会重新弹框；remove 全部或回退 specifier 才会），随后 `startScan()` 触发系统 nominator 重新评估；超时用 `isSsidVisible` 区分 `hotspot_missing`（热点不可见）与 `join_failed`（热点可见但没切过去，多为密码/旧配置）。日志输出 `savedEnabled` / `suggestionStatus` / `visible` / `current`。
+- Dart 层：`requestCameraNetwork` 返回 `CameraNetworkJoinOutcome`（`ok` + `WifiJoinFailure`），兼容旧版 bool 返回；`ConnectionController` 记录 `lastWifiJoinFailure`，`join_failed` 时主动清除已存密码，失败文案按原因分流（不再一律让用户去开热点）；`ConnectPage._joinAndConnect` 在 `join_failed` 时清密码并弹框重问密码，弹框文案改为「连接失败，请重新输入相机屏幕上显示的密码」。
+- 验证：`camera_platform` 9/9（+1 reason 映射用例）、`app` 47/47、`protocol` 139/139，`flutter analyze` 无问题；`flutter build apk --debug` 成功，APK 已覆盖安装（00:55）并重启 App，无崩溃。真机待验：开热点 → 点「一键探测相机」→ 点热点（必要时输密码），观察 `adb logcat -s CameraPlatform` 是否出现 `suggestionStatus=0` 与 `connected`，以及 `dumpsys wifi` 的 suggestion 是否变成 `DIRECT-auE1:ILCE-7C`。
+
+### 2026-12-30 · 协作规则：功能开发前先查参考项目经验
+
+- 用户要求「在 agent 里加入每个功能开发前，优先从其它参考项目查找经验」，已写入 `AGENTS.md`：§5 工作流程新增步骤 2（先检索参考项目、命中或未命中都要留痕，且纳入 DoD），后续步骤顺延；新增 §7.2 列出 Windows 工作区实际只读目录（`G:\git\imedecode`、`SonyCompanion`、`a7c_custom_lut`、`a7c-lut-studio`、`sevensee`、`phonekit`）与建议检索顺序；§9 补「不要跳过检索直接凭猜测从零设计」。
+- 仍受 §2.1 clean-room 与 §7.1 GPL-3.0 红线约束：只借协议事实与思路、不复制源码/资源/注释，`sevensee` 等许可未核实的项目不得引入 `docs/spec/`。纯文档规则变更，无代码/测试影响。
+
+### 2026-12-30 · 按新规则做参考项目定向检索：D31 快门找到可落地答案
+
+- 用户要求「基于上面出现过的问题，在这些项目中寻找是否有答案」，按 `AGENTS.md` §5 步骤 2 检索 `G:\git\{imedecode,SonyCompanion,a7c-lut-studio,a7c_custom_lut,sevensee,phonekit}`，结论留痕 `devdocs/design/03-external-reference-notes.md` 新增「针对已出现问题的定向检索」一节（问题 × 来源 × 事实 × 核实状态）。
+- **命中且三方一致**：D31「S2 0x2001 但不出片」应按 `focusIndication(0xD213)` 等合焦而非固定半按延时 —— SC `SonyRemoteSession.pulseS1FocusLocked`（S1 Down 后 220ms + 每 110ms 读 `0x9209`，命中 2/5/6 抬 S1，上限 650ms）与官方 `EnumFocusIndication` 枚举（2=AF-S 合焦锁定 / 5=AF-C 跟踪 / 6=AF-C 合焦）、`StillShootMode`（ActionDown 按住 S1、ActionUp 发 S2 并释放）一致；本仓库现为 `halfPressHold=900ms` 盲等，S2 后已打印 `0xD213` 诊断行但未用于决策。另有 `0x9212` 会让机身进入「导入中」并禁用快门（SC 文档），列为真机排查项。
+- **部分命中**：SC 单线程 actor + 15 次错误预算、ALS `onUnavailable` 区分密码/热点/取消授权，与本仓库 `TransactionEngine`/`LiveViewPoller`/`hotspot_missing`+`join_failed` 分流思路独立一致。ALS `ACTION_WIFI_ADD_NETWORKS`（一次性系统保存后 `enableNetwork` 静默复用）与扫码 `W01:`/`WIFI:` 直给密码为候选；ALS 明确不持久化 Wi-Fi 密码，与用户要求相反，登记为隐私对照。
+- **未命中**：tid 迟到响应雪崩（参考项目无显式旧 tid 忽略逻辑）、Wi-Fi「完全无系统确认框」（SC/ALS 均用 `WifiNetworkSpecifier` 并接受确认框）。纯检索与文档留痕，未改任何代码/测试；是否实施 `0xD213` 门控待用户决定。
+
+### 2026-12-30 · 攻坚计划 + Wi-Fi「输入密码仍连不上」根因与一次性入网兜底
+
+- 用户要求「先写一个计划，然后现在有个问题，我输入了 wifi 密码还是连不上相机」。计划写入 `devdocs/IMPLEMENTATION_PLAN.md` §11（不修订 M0–M7 冻结范围）：§11.1 按新规则留痕来源与核实状态，§11.2 排 P0 连接阻塞 → P1 D31 合焦门控 → P2 `0x9212` 机身锁 → P3 诊断可观测性 → P4 真机回归，§11.3 记诊断证据。
+- **根因（真机取证）**：`dumpsys wifi` 显示 `current SSID(s): {iface=wlan0, ssid="he"}`；扫描结果含 `"DIRECT-auE1:ILCE-7C"` 但 `ConnectAttempt: 0`；`01:02:16` 新增 `configKey="DIRECT-auE1:ILCE-7C"WPA_PSK_dev.fiftyni.image--1--1`（`refreshSuggestion` 已执行、用户密码已送达系统），但 `WifiClientModeImpl` 在 01:02 后无任何 `CMD_START_CONNECT`。结论：**不是密码错、不是热点没开**，是 Android 12 的 `WifiNetworkSuggestion` 只是候选，系统不愿从有互联网的家 Wi-Fi 切到无互联网相机热点；参考项目 ALS/SC 用 `WifiNetworkSpecifier`（弹确认框）正为此。另发现荣耀 ROM 吞第三方 `Log.d`（`CameraPlatform` tag 全 buffer 0 条），故把诊断字段随 `joinOutcome.detail` 回传 Dart 并显示在失败文案。
+- **改动**：`CameraPlatformPlugin.kt` 新增 `openWifiAddNetworks`（`ACTION_WIFI_ADD_NETWORKS` 一次性系统入网，失败回退 `ACTION_WIFI_SETTINGS`）、`joinOutcome` 加 `detail`；`camera_platform.dart`/`network_bridge.dart`/`connection_controller.dart`/`connect_page.dart` 逐层透传，失败弹框新增「在系统设置登记一次」入口（默认静默路径不变、无每次确认框）；`app/lib/l10n/tables.dart` 补英文。实测本机 `Settings$WifiAddActivity` 为 `exported=false`，`am start` 抛 `SecurityException ... not exported from uid 1000`，故实际走 Wi-Fi 设置页、由用户手动选一次热点，之后系统按普通已保存网络自动连回。
+- 回归：`camera_platform` 11/11、`app` 49/49、`protocol` 139/139，`flutter analyze` 无问题；debug APK 于 17:35 构建并两次覆盖安装（末次 01:36 设备时间），已启动无崩溃。**待用户实机确认**：开热点 → 点热点 → 输入密码 → 若仍连不上，点「在系统设置登记一次」在系统 Wi-Fi 设置里选一次热点并输密码 → 返回点「一键探测相机」。之后才进行 P1（0xD213 合焦门控）。
+
+### 2026-12-30 · 用户接受系统确认框，恢复 `WifiNetworkSpecifier` 主路径
+
+- 用户复测反馈「不行，还是连不上，你恢复 WifiNetworkSpecifier试试」。`01:42:14` 系统日志显示 App 触发 `ACTION_WIFI_ADD_NETWORKS` 被 `Permission Denial ... not exported from uid 1000` 拒绝（回退 Wi-Fi 设置页后用户停留 18s 返回），`dumpsys wifi` 当前 `current SSID` 仍为 `he`；静默路径与一次性入网引导两条均告失败，故此前的「无系统确认框」取舍被用户主动放弃。
+- 按 `AGENTS.md` §5 步骤 2 检索并留痕：SC `requestWifiDirectNetwork`（`addTransportType(WIFI)` + `removeCapability(INTERNET)` + `setNetworkSpecifier` + 20s 超时 + `onAvailable` 绑定）、ALS `releaseCameraWifi`（callback 必须保持注册，注销即断开相机网络）与 `applyPreferredBand`（5GHz 严格匹配需回退，A7C 热点在 2.4GHz 故不限频段）、本仓库 `HEAD` 原始 `requestCameraNetwork` 实现。不可借鉴：ALS 的 `WifiConfiguration` 直连（Android 10+ 受限）。
+- `CameraPlatformPlugin.kt`：主路径改为「已连目标 SSID 直绑 → `tryEnableSavedNetwork` → `requestViaSpecifier`」；`onAvailable` 绑定进程并**保留 callback**，`onUnavailable` 按 `isSsidVisible` 返回 `join_failed`/`hotspot_missing`；`joinOutcome.detail` 改带 `specifier=1 saved=... visible=... current=...`。删除 `refreshSuggestion`/`triggerRescan`/`waitForCameraWifi` 及相关常量与 `SystemClock` import（suggestion 路径整体退役），`SilentWifiRequest.pollRunnable` 改为可空以承载 specifier callback。`openWifiAddNetworks` 保留为可选兜底。
+- Dart 侧：`camera_platform.dart` 注释改为说明确认框取舍；`connection_controller.dart` 的 `joinFailed` 文案改为「请确认系统弹出的连接确认框已选择连接，或重新输入相机屏幕上的密码」；`connect_page.dart` 重试弹框文案、`app/lib/l10n/tables.dart` 英文词条与 `widget_test.dart` 断言同步。
+- 回归：`camera_platform` 11/11、`app` 49/49、`flutter analyze` 无问题；debug APK 17:47 构建（`classes*.dex` 已校验含 `requestViaSpecifier` / `WifiNetworkSpecifier$Builder`）并覆盖安装、启动无崩溃。用户 18:18 复测反馈「成功连接了，但点击拍摄一直在转圈」——连接已通，转圈根因见下条流水。
+
+### 2026-12-30 · 修复 specifier 请求被框架超时释放导致的「拍摄一直转圈」
+
+- 现场取证：`screencap` 显示实时取景画面与参数栏正常、仅快门按钮 spinner；`dumpsys wifi` 时间线 `02:16:32.295` 相机热点 `DIRECT-auE1:ILCE-7C` 置 `NETWORK_SELECTION_ENABLED` → `02:16:42.440` 家 Wi-Fi `he` 置 enabled（相机网络仅存活 ~10s）；`dumpsys connectivity` 中 `NetworkRequest 2396`（`Specifier ... LITERAL: DIRECT-auE1:ILCE-7C`）仍注册但 `activeRequest: null`，`02:16:32.473 ACQUIRE for [198 WIFI]`；当前 `current SSID(s): {iface=wlan0,ssid="he"}`、`wlan0=192.168.2.209/24`、`/proc/net/tcp` 无 15740(0x3D7C) 连接且 uid 10244 仅余本地监听 —— PTP/IP socket 已死，画面与参数是缓存。
+- 根因：`cm.requestNetwork(request, callback, timeoutMs)` 三参重载由框架在超时后释放请求（即便 `onAvailable` 已触发），系统随即拆除无互联网相机热点并回落到 `he`；此后 `captureStill()` 每个事务按 `CameraSession.timeout=5s` 逐个超时（S1/S2/释放/属性刷新/PostView/备选 `RequestOneShooting`），累计约 1 分钟，故一直转圈。荣耀 ROM 吞第三方 `Log.d` 与 `I/flutter`（`--pid=29994` 无业务日志），只能靠系统侧证据链定位。
+- 按 `AGENTS.md` §5/§7.2 核对来源：SC `CameraConnectionController.kt:593` 用**无 timeout 重载** `cm.requestNetwork(request, callback)`（可借鉴）；ALS `MainActivity.java:501` 用 `only5g ? 15000 : 40000` 三参重载，属短时登记用法（不可借鉴）；ALS `releaseCameraWifi` 的「callback 常驻」注释与此一致。已留痕至 `IMPLEMENTATION_PLAN.md` §11.4。
+- 改动：`CameraPlatformPlugin.kt` 的 `requestViaSpecifier` 改用无 timeout 重载，自管 `mainHandler.postDelayed` 超时（仅未 `onAvailable` 时 `releaseSilentRequest()` 并返回 `hotspot_missing`/`join_failed`）；`onAvailable` 只 `cancelRequestTimeout()`、保留 callback；新增 `cancelRequestTimeout()`，注释同步。 `app/lib/data/capture_controller.dart` 新增可配置 `captureTimeout=30s`（`_exclusive(...).timeout(captureTimeout)`）与 `TimeoutException` 分支文案「拍摄超时：相机网络可能已断开，请重新连接相机 Wi-Fi 后重试」；`app/test/capture_controller_test.dart` 新增挂起序列测试（`_neverRun`）。
+- 回归：`protocol` 139/139、`app` 50/50、`camera_platform` 11/11、`flutter analyze` 无问题；debug APK 18:27 构建（dex 已校验含 `cancelRequestTimeout` / `requestViaSpecifier` / `WifiNetworkSpecifier$Builder`）并覆盖安装、启动无崩溃。**待用户实机确认**：重新连热点（系统确认框选连接）→ 保持 1 分钟以上确认 `current SSID` 未回落 `he` → 点拍摄能出片或明确报错。确认后按计划进入 P1（`0xD213` 合焦门控）。
+
+
+### 2026-12-30 · 系统 2 分钟后回收相机网络：加掉线自动抢回 + 取景会话自动重建
+
+- 用户 02:57 反馈「过一段时间掉了，提示取景失败」。`screencap` 显示实时取景页黑屏、中央 `取景失败：连接命令通道：SocketException: Connection timed out, host: 192.168.122.1, port: 15740`，底部参数全 `--`（App 掉线后尝试重开命令通道失败）。
+- 时间线：`02:53:48.771` 注册 `NetworkRequest 2456`（specifier）、`02:53:48.669 ACQUIRE for [207 WIFI]`、`02:53:52.825` 连上相机热点 → **`02:55:56.289` 系统开始切回 `he`**（`connectedStateTransition isEntering=false`、`handleConnectionStateChanged state=transitioning`），`02:55:57.866 he NETWORK_SELECTION_ENABLED`，约 124 秒；当前 `current SSID: he`、`wlan0=192.168.2.209/24`、`/proc/net/tcp` 无 15740。上一版修复把 10 秒延长到约 2 分钟，说明无 timeout 重载生效，但框架仍会回收。
+- 关键状态：`dumpsys wifi` 中 `WifiNetworkFactory: mActiveSpecificNetworkRequest null`（我们的 2456 仍 `requested=true`）、`mUserApprovedAccessPointMap {dev.fiftyni.image=[AccessPoint: DIRECT-auE1:ILCE-7C, 76:7a:90:0c:cf:81, 2]}`（**用户批准按 App+AP 持久保留**，重复同一 specifier 请求不应再弹框）；`dumpsys connectivity` 中相机网络 207 已消失，只剩 `network{210}` = `he`（`Score 60 ... VALIDATED`）。故不是密码/热点/App 注销 callback，而是 ROM 把无互联网 specifier 网络回收后回落到有互联网的家 Wi-Fi。
+- 改动（native）：`CameraPlatformPlugin.kt` 保存 `cameraSsid`/`cameraPassword`，`requestViaSpecifier` 的 `result` 改为可空（空 = 静默重连）；`onLost` 触发 `scheduleReacquire()`（1.5s 延迟、最多 5 次，用同一已批准 specifier 重新 `requestNetwork`），`onUnavailable`/超时在静默模式下继续重试，`onAvailable` 清零计数；新增 `cancelReacquire()`，`unbindProcessNetwork`/`onDetachedFromEngine` 清理。
+- 改动（Dart）：`live_view_controller.dart` 在 `onFatal` 后 `_scheduleRecovery()`，带 0.5→8s 退避自动 `reconnect()` 重建 PTP 会话；保存 `_host`/`_port`、`_disposed` 与恢复 Timer，`close()`/`dispose()` 取消。`app/test/live_view_test.dart` 新增「poller 耗尽错误预算后自动重开会话」测试。
+- 回归：`app` 51/51、`camera_platform` 11/11、`flutter analyze` 无问题；debug APK 03:0x 构建（dex 已校验含 `scheduleReacquire`/`re-acquiring`/`MAX_REACQUIRE_ATTEMPTS`）并覆盖安装、启动无崩溃。**待用户实机确认**：连上后保持数分钟，观察 2 分钟节点是否自动抢回相机热点且取景恢复（允许短暂黑屏），以及是否不再弹系统确认框。见 `IMPLEMENTATION_PLAN.md` §11.5。
+
+
+### 2026-12-31 · 相机侧「常时连接」检索 + 分层保活（1–4 全执行）
+
+- 用户「1-4 都要执行。不过在此之前，相机本身有没有防止关闭 wifi 的功能？我看他不活跃一会就会关闭，我需要在 app 活跃时阻止这个」。按 §5 步骤 2 定向检索并留痕 `design/03-external-reference-notes.md`：官方 `imedecode` 的 `EnumWiFiPowerOffEnableStatus`(0xD296) 取值 DISABLE=0/ENABLE=1/UNDEFINED=255，`WiFiOffCommandUtil.sendWifiOffCommand` 在 `!= ENABLE` 时提示「常時接続がONです。」且拒绝发 `0xD2E8` 断电命令；**官方只读不写**，该属性是机身菜单项（可写性待实测）。SC 文档有 `0xCC08 WIFI_ON`、`0xCC09 CAMERA_STATUS` 与 idle polling 3.5s；ALS 明确 A7C 无 CC08/CC09、CC02 被 `0x90` 拒绝，BLE 唤醒对本机型不可借鉴。本仓库早已有 `0xD296` 常量但全仓未引用。
+- 真机判别：`03:14–03:19` 时 `current SSID: he`，但扫描结果中 `DIRECT-auE1:ILCE-7C` 仍在（LastRssi -60、ConnectAttempt 0），且 `03:14:47 Ignoring network selection disabled SSID`；说明**这次是手机侧切走，相机热点当时还开着**，相机侧自动关闭是失去客户端后的次级现象。另 `03:12:42 NetworkRequestDialogActivity` 证伪「批准持久、重复请求不再弹框」的旧判断。
+- ① `CameraPlatformPlugin.kt` 连上后 acquire `WifiLock(WIFI_MODE_FULL_LOW_LATENCY)`，解绑/引擎分离 release；② 新增 4s 网络状态哨兵，仅在 `currentWifiSsid() != cameraSsid` 时 `scheduleReacquire()`，健康时不重发请求以免反复弹框，连上状态清零 `reacquireAttempts`；③ 保留 §11.5 兜底；④ `joinOutcome.detail` 增加 `lease=`（`dhcpInfo.leaseDuration`）与 `wifiLock=`，供下次掉线验证/排除 120s DHCP 租约假设。
+- 相机侧新增：`LiveViewController.keepAliveInterval=3.5s` 周期性 `refreshProperties()` 保持 PTP 会话活跃，读 `0xD296` 暴露 `alwaysConnected`（true=机身常时连接开启），OFF 时日志提示去机身菜单开启；不写 0xD296、不发 0xD2E8。`app/test/live_view_test.dart` 新增 keep-alive 与 0xD296 读取/关闭后停表测试。
+- 回归 `protocol` 139/139、`app` 52/52、`camera_platform` 11/11、`flutter analyze` 无问题；debug APK 构建并覆盖安装、启动无崩溃（dex 校验含 `acquireWifiLock`/`startNetworkSentinel`/`SENTINEL_INTERVAL_MS`/`dhcpLeaseSeconds`）。见 `IMPLEMENTATION_PLAN.md` §11.6。**待用户实机确认**：数分钟长连、2 分钟节点自动抢回、失败文案中的 `lease` 值、相机 LCD 是否还自动结束连接。
+
+### 2026-12-31 · `0xD296`/`0xD2E8` 出处溯源 + Sony 官方 API 资料存档
+
+- 用户追问「这个指令哪里来的、官方是否有 API 资料」。核实出处链并留痕 `design/03-external-reference-notes.md` 新小节：`imedecode/decompiled/sources/.../EnumDevicePropCode.java:145` 的 `WiFiPowerOffEnableStatus(53910, "WiFi Power OFF Enable Status")` = `0xD296`、`EnumControlCode.java:36` 的 `WiFiPowerOff(53992)` = `0xD2E8`；`EnumWiFiPowerOffEnableStatus.java` 定义 `DISABLE=0/ENABLE=1/UNDEFINED=255`（ENABLE=允许断电，即机身「常時接続」关）；`WiFiOffCommandUtil.java` 只读该属性来决定是否允许下发 `0xD2E8`，**官方从不写它**。本仓库常量见 `device_property_code.dart:129/375`，本轮新增读取见 `live_view_controller.dart:166-168,344-355`。
+- 官方资料核查：Sony 有 Camera Remote SDK 2.02.00（高层 C++ API，ILCE-7C 在列）、Camera Remote Command 2.02.00（`SDIO_*` 命令语义，2024.1.0 起支持 PTP-IP，ILCE-7C 在列）、Camera Remote API beta v2.40（HTTP/JSON，A7C 不在列）三套；**均无 `0x92xx`/`0xD2xx` 原生码表的公开规范**。Command Reference 需选地区 + 同意许可 + 登记表发放，无静态直链，`pro.sony` 下载页本机 `Access Denied`，本次未取得。
+- 已下载 4 份官方 PDF 存入 `docs/sony-official/`（Camera Remote API beta v2.40 API Reference、Camera Remote SDK 1.05.00 的 API Reference / Readme / RemoteSampleApp_IM），新增该目录 README 记录来源 URL、SHA-256、许可边界（仅本地参考、不随文档站发布）、官方资料全景与 Command Reference 补齐步骤；同步 `docs/README.md` 与根 `README.md` 索引。解压检索全部 PDF 流，`D296`/`0xD2E8`/`SDIO_`/`0x9207` 均无命中，反证码值非来自官方公开文档。
+- 结论：`0xD296` 是 clean-room 只读枚举表得到的协议事实（机身菜单状态镜像），不是官方 API 指令；相机侧保活仍维持 §11.6 方案（3.5s PTP 会话活动 + 只读 `0xD296` 提示），不写该属性、不发 `0xD2E8`。
+
+### 2026-12-31 · 官方 PDF 转 Markdown + 建立索引
+
+- 用户要求「将这些 PDF 文件的内容转为 MD 文件，然后做一个索引」。安装 PyMuPDF（MuPDF 1.28.7）做文本提取，4 份 PDF 全部转为 `docs/sony-official/md/*.md`（286 + 169 + 45 + 12 页，共约 572 KB 文本），并生成 `docs/sony-official/INDEX.md` 与 `md/_manifest.json`。
+- 转换规则：按 PDF block 阅读顺序输出（块内按坐标排序）；大字号短行转标题（各文档按字号体系设阈值 12/16/24）；连续小字号行合并为代码块并保留缩进；过滤重复页眉页脚与纯页码（限定 9.5–11pt 且排除 `{`/`"` 等代码符号，避免误伤 JSON 示例）；每页插 `<a id="page-N"></a>`，PDF 书签生成文件开头「目录」并链接 `#page-N`；自动标签书签（如「スライド番号 N」、重复的 `Sony Corporation.`）改用该页首个大字号标题。表格按原始逐行文本保留，未重建为 MD 表格。
+- 索引 `INDEX.md`：文档总览表、12 条按主题速查（直达具体页锚点，如设备属性 p.61、LiveView p.41/70、快门 p.43、PTP-IP 配对 p.4–15、错误码 p.114/275）、各文档一级章节折叠目录、转换与保真说明、许可边界。校验 103 个链接全部有效，4 份 MD 内部目录无悬空锚点。
+- 同步更新 `docs/sony-official/README.md`（新增「Markdown 转换与索引」节）、`docs/README.md` 与根 `README.md` 索引。转换脚本留在 workspace 根目录 `pdf2md.py` / `make_index.py`，未放入项目仓库。
+
+### 2026-12-31 · 参考项目协议资料定向盘点
+
+- 用户追问「从参考程序里能否找到参考协议相关的内容」。按 §5 步骤 2 对 `G:\git\` 6 个参考项目做关键词全库检索并留痕 `design/03-external-reference-notes.md` 新小节；结论是**官方 4 份 PDF 缺的原生码表，参考项目里有三档现成资料**：`imedecode/docs/PTP_IP_PROTOCOL.md`(381 行/12 章) + `ptpip_enums.json`(76 枚举/1139 项) 为规格与码表档；SonyCompanion `docs/PROTOCOLS_AND_HARDWARE.md`(264 行) + `core/ptp`(25 主源/15 单测) 为实现与实测档；ACL `phonelink/API.md`、ALS `CHANGELOG.md` 为 A7C BLE/DLNA/NFC/5GHz 旁路协议档。`sevensee`/`phonekit` 无 PTP/IP 协议内容。
+- 定量核对：`ptpip_enums.json` 139 个属性码（含 120 个 `0xD2xx`）与 `packages/protocol/.../device_property_code.dart` **139/139 完全一致**；`docs/spec/` 7 篇已列全 16 个 `0x92xx` SDIO 操作、4 个 `0x923x`、31 控制码与 26 事件码表；代码层只用子集（`packets.dart` 25 常量含 8 个 `0x92xx`/4 控制码、`event_channel.dart` 11 事件码）。缺口性质为「有依据、未实现/未实测」。
+- 新增 `devdocs/design/05-reference-protocol-inventory.md`：三档全景、文件级索引、码表覆盖率表、7 项可补清单（RemoteTransfer 四码、未实现 SDIO 操作码、其余 27 控制码、`0x9209` mode3 次级枚举、Picture Profile 整套 α6700 语义、事件/响应码完整分流、连接层实测坑）、与既有文档关系、红线与检索留痕；同步 `devdocs/README.md` 索引与 `AGENTS.md` §7.2 检索入口。未改动任何协议实现或测试。
+
+### 2026-12-31 · 协议资料整体迁出至 `G:\git\sony-camera-protocol`
+
+- 用户新建独立项目 `G:\git\sony-camera-protocol`，要求把协议参考资料全部重写、按功能性质分类、建立索引与代码地图；本轮按要求清理本仓库的重复文件并把入口指向那边。
+- 迁出内容：`docs/spec/` 8 篇脱敏规格、`docs/sony-official/`（4 份官方 PDF + 4 份转写 MD + `INDEX.md`/`README.md`/`_manifest.json`）、`devdocs/design/05-reference-protocol-inventory.md`，共 20 个文件；已整体备份到会话工作区 `_backup_50ni-image-protocol-docs-20261231/`（不入库、不提交）。
+- 新项目产物：12 篇分类文档 + `appendix-codes.md` 完整码表（76 类 / 1139 项）、`INDEX.md`（60+ 条主题速查、81 个锚点）、`CODE_MAP.md`、重写 `README.md`（含贡献者名单）；316 个内部链接/锚点 0 断链。
+- 本仓库改动：`AGENTS.md` §1/§3/§4/§7.1/§7.2/§7.3/§9 改为指向新项目（§7.3 重写为「协议事实库」）；根 `README.md`、`docs/README.md`、`devdocs/README.md`、`IMPLEMENTATION_PLAN.md`、`HANDOFF.md`、`REFERENCE_PROJECTS.md`、`design/03`、`design/04` 同步更新；`PROGRESS.md` 历史流水按 append-only 规则不改写。
+- 红线不变：官方 PDF 及转写版权归 Sony，仅本地检索核对，不得重新拷回本仓库或提交公开仓库；协议事实仍只依据 §2.1 允许来源。纯文档变更，代码与测试未动。
+
+### 2026-12-31 · 长连复测：2 分钟掉线定性为手机 ROM 智能选网
+
+- 接上真机后按 §11.6 做首次完整长连复测（全量 `logcat -v threadtime` + 20 s 粒度 `dumpsys` 采样，日志 `C:\Users\edo\AppData\Local\Temp\50ni-longrun-0542.log`）；装机 APK 校验确认 Kotlin 侧 `WifiLock`/哨兵/重抢与 Dart 侧 3.5 s 保活、`0xD296` 读取全部在位。
+- 时间线：`05:43:11` specifier 请求 → `05:43:17` 连上相机热点（`DIRECT-auE1:ILCE-7C` @5805 MHz，`192.168.0.7/16`）+ `acquireWifiLock lockMode=4` → `05:43:22` 66 ms 取景轮询 → `05:45:20` 掉线（**123 s**，与既有 124 s 一致）→ 三次重抢均弹系统确认框 → `05:45:58` `join timeout (join_failed)` → 此后 9 次采样恒为家 Wi-Fi `he`，未抢回。
+- **定性结论（推翻此前「相机可能随后关热点」的猜测）**：`05:45:20.334` `CMD_START_CONNECT nid=8`（家 Wi-Fi）、`wpa_supplicant ... reason=3 locally_generated=1`、`updateNetworkScore [237 WIFI] → Score(0)`、`isWiFiProSwitchOnGoing=true` → 荣耀 WLAN+ / WiFiPro 智能选网把无互联网热点评分降为 0 后主动切走；掉线后相机热点仍在扫描结果、App 仍显示 `192.168.122.1:15740`，**相机没关 Wi-Fi**，机身「常时连接」不是当前瓶颈。
+- 附带证伪：DHCP `leaseDuration=86400`（24 h），**排除** 120 s 租约假设；`WifiLock` / `MulticastLock` / 3.5 s PTP 保活 / 66 ms 取景流量均挡不住 `ConnectivityService` 层选网；每次 `requestNetwork` 都弹 `NetworkRequestDialogActivity`，无人确认时「静默重抢」实际不成立。
+- 结论已回填 `G:\git\sony-camera-protocol\docs\09-connection-layer.md`（新增 §3.1 完整时间线与 5 条定论、§7 优先级修正、§8 速查两行）与 `docs\10-hardware-and-verification.md`（§2 基线表新增长连复测行、§7 两项待实测标为已定论）。**代码与测试未动**；下一步应先验证「关闭 WLAN+ / 智能选网」能否消除 123 s 周期，再决定重抢路径是否改为前台通知引导。
+
+### 2026-12-31 · 连接体验详细开发文档 + `devdocs` 文档编号规则
+
+- 用户要求「写一个详细的 devdoc，带数字序号」，并规定「`devdocs` 目录下全部文档日后都需要带数字序号，未带的按时间加上」，明确**不执行代码处理**；本轮仅写文档与规则，代码、测试、构建、装机一律未动。
+- 新增 `devdocs/design/05-connection-experience-redesign.md`（约 280 行，13 章 + 3 附录，章节与文件名均带数字序号）：把前几轮定稿的「1–4 修复 + 密码记忆 + 认证失败分流 + 重抢收敛 + 连接界面四轮重设计」方案完整落成开发文档，含现状代码链路与关键符号行号、根因（旧键 `suggestion_password` 孤儿键、三层隐式清除、`join_failed` 判据过宽、700 ms 探测扑空、重抢风暴、残留 endpoint）、累计决策表、分层设计（原生 / 平台 API / Dart 状态机 / UI / 文案）、草图 v3 文字化的收起态与展开态规格、改动文件清单、测试与真机验收清单、风险与 C 待实测项、参考项目检索留痕、真机证据时间线附录。
+- 编号规则落到 `devdocs/README.md` 新 §1（两位数字序号前缀、同目录内按首次纳入时间递增、`README.md` 索引例外、章节数字层级序号、按时间补号对照表 `PROGRESS`=00 / `IMPLEMENTATION_PLAN`=01 / `capture-manual`=02 / `HANDOFF`=03），并在 `AGENTS.md` §4 增加编号约定、§1 增加第 7 条「连接体验任务先读该 devdoc」。**本次不重命名现存文件**（会牵动 20+ 处引用），仅落规则与对照表；`design/05` 序号由已迁出的协议资料盘点释放后复用。
+- 下一步：待用户确认后立即重命名或按方案开工实施（二者互不阻塞）；实施时按 §11 顺序一次做完并跑 `flutter analyze` + 三包测试 + 构建装机 + 7 条真机验收。
+
+### 2026-12-31 · 连接体验重设计实施（`design/05` 一次做完，决策 D32）
+
+- **实施范围**：按 `devdocs/design/05-connection-experience-redesign.md` §11 的要求「§5.1–§5.6 与 UI 整合互相依赖，一次做完」，本次把原生层 → 平台 API → Dart 状态机 → UI → 文案整条链路一次落地（§7.1–§7.8 共 8 个文件）。
+- **原生层**（`camera_platform/android/.../CameraPlatformPlugin.kt`）：动态注册 `SUPPLICANT_STATE_CHANGED_ACTION` 监听 supplicant 认证失败（隐藏 API 以字面量内联；保护性系统广播用 `RECEIVER_EXPORTED`，Android 14 才收得到）；`joinOutcome` 增 `authError` / `attempts` 与 `reason=auth_failed`；`readWifiPassword` 首次读取时把孤儿键 `suggestion_ssid` / `suggestion_password` 迁移到 `wifi_password:<ssid>` 并删除旧键（真机现存 `fUp6t9me` 立即可用）；`clearWifiPassword` 增 `includeLegacy` 双键清除；重抢由固定 1.5 s 改为 1.5→3→6→12→24 s 退避（上限 30 s），达 `MAX_REACQUIRE_ATTEMPTS` 后停止并通过 EventChannel 发 `reacquire_exhausted`；`scheduleReacquire` 与哨兵去重（同一时刻只允许一个 join 在飞）；新请求不再无条件注销上一个网络请求，避免拆掉正在撑着的相机 AP（对应根因 §3.3.5）。
+- **平台 API**（`camera_platform/lib/camera_platform.dart`）：`WifiJoinFailure` 增 `authFailed` / `busy`；`CameraNetworkJoinOutcome` 增 `authError` / `attempts`（顶层字段 + detail 串双通道，Dart 侧两处都读）；新增 `clearWifiPasswordIncludingLegacy` 与 `getCurrentWifiSsid`。
+- **Dart 状态机**（`app/lib/data/connection_controller.dart`）：`joinWifi` 去掉全部隐式清除、改「输入即保存」，返回结构化 `WifiJoinResult`（含 `authFailed`）；确证认证失败或同 SSID 连续第 2 次失败 → 自动清密码并要求重输；`probeCamera` 改真一键（prepare → discover → scan → 唯一相机热点自动 join → 链路就绪轮询 3×700 ms → discover → 握手），多热点才列出供选，无已存密码时用 `pendingPasswordSsid` 让 UI 弹框；切网 / 回前台清 `endpoints` 与 `selected`；重连前校验当前 SSID 仍是相机热点（读不到则放行）；新增 `selectWifi` / `clearPendingPassword` / `discoverAfterJoin`。
+- **UI**（`app/lib/features/connect/connect_page.dart`）：按 §6 重排 —— 默认收起的状态按键条（圆点 + 状态文字 + 展开/收起）、右上角三横线菜单（**仅**「忘记相机密码」，无功能说明 / 无 SnackBar / 无确认弹框）、展开态上列三个圆角矩形（探测相机 / 指定 Wi-Fi / 进入取景，图标 14、无副标题、内边距收窄、radius 16）、热点列表常显（点条目 = 选中并显示「已选」，不直接连接）、底部「显示所有 Wi-Fi」开关、手动 IP 收进折叠项、指定 Wi-Fi 表单默认隐藏且**无独立连接按钮**、底部统一长条「连接」键（路由：表单已填 → 选中热点 → 完整流程）；「进入取景」仅 `connected` 可用；删除「在系统设置登记一次」整条 UI 调用链（`registerWifiWithSystem` 方法保留标未使用）。
+- **文案**（`app/lib/l10n/tables.dart`）：新增「忘记相机密码 / 展开 / 收起 / 探测相机 / 已选 / 显示所有 Wi-Fi / 更多 / 密码不正确：请重新输入相机屏幕上的密码」；删除「在系统设置登记一次」及其说明文案与旧失败弹框文案；`一键探测相机` 改名 `探测相机`。
+- **接口取舍留痕**：§5.4 要求「`WifiPasswordStore` 接口不变」，故「连旧键一起清」做成**可选能力接口** `LegacyKeyAwareWifiPasswordStore`（`implements WifiPasswordStore`），由 `CameraPlatformWifiPasswordStore` 实现；控制器按类型判断后调用，主接口三个方法语义不变。
+- **验证**：`flutter analyze` 全仓无问题（app + camera_platform）；`protocol` 139/139、`protocol_replay` 9/9、`device` 5/5、`camera_platform` 15/15、`app` 63/63 全绿；`flutter build apk --debug` 通过（Kotlin 编译通过，产物 `app/build/app/outputs/flutter-apk/app-debug.apk`）。新增/改写用例覆盖 §8.2 的 7 条（认证失败自动重输、取消/超时不存密码、旧键迁移、双键清除且无提示、唯一热点自动连接与连接键路由、折叠/展开/菜单、残留清理）。
+- **装机与界面目视（2026-12-31 12:15）**：`adb install -r` 装到 GIA-AN00（Android 12 / SDK 31，`lastUpdateTime 2026-12-31 12:15:40`），`am start` 后进程存活、logcat 无 FATAL/AndroidRuntime；截屏确认收起态（状态圆点 + 状态文字 + 右侧「展开」，其下操作区整体隐藏）、展开态（上列三个圆角矩形「探测相机 / 指定 Wi-Fi / 进入取景」，其中「进入取景」未连接时置灰；热点列表常显 +「显示所有 Wi-Fi」开关 +「手动连接」折叠项；指定 Wi-Fi 表单默认隐藏；底部统一长条「连接」）与右上角三横线菜单（**仅**「忘记相机密码」一项）均与 §6 规格一致。
+- **未做与待用户**：**真机连接链路未验**（AI 不假定能直连真机/相机）——按 `design/05` §9 的 7 条清单由用户执行并回填结论；其中「`SUPPLICANT_STATE_CHANGED_ACTION` 在荣耀 Android 12 + specifier 路径能否收到」仍为 **C 待实测**，收不到即走 §5.4 兜底；系统选网 123 s 切走本轮不解决（`reacquire_exhausted` 只通知不做无效重抢）。
+
+### 2026-12-31 · 荣耀持续自动切网：定位为「接入点优先级 + 自动连接」
+
+- 用户反馈关掉 WLAN+ 后仍持续自动切 Wi-Fi，要求排查设置。只读排查设置界面、`settings` 键与 ROM 服务，并对照 §3.1（05:45 长连复测）结论。
+- **用户已关对的**：WLAN+（更多 WLAN 设置里灰色）、网络加速（WLAN 页「已关闭」）、`smart_network_switching=0`、`wifipro_auto_open_state=0`。但 `global/hn_wifipro_enable=true` 且 `WiFi_PRO_WifiProStateMachine` 每秒 `APP_SERVICE_QOE_NOTIFY ... 10244`（本 App uid）评估 QoE，说明关界面开关并未停掉底层服务；`hn_wifipro_enable` 不是该界面开关的对应键。
+- **真正生效的两个设置**：①「设置网络连接方法」= **自动连接**（`system/wifi_ap_manual_connect=1`，另有手动连接/总是询问）；②「更多 WLAN 设置 → 接入点优先级设定」里 `DIRECT-auE1:ILCE-7C` = **优先级 1（最低）**、`he` = 2、`ASUS` = 10。系统按优先级自动选网必然切回 `he`，与 05:45 `CMD_START_CONNECT nid=8` 吻合。叠加 `system/wifi_to_pdp=1`。
+- **App 侧无错**：`NetworkRequest` 已是 `addTransportType(WIFI)` + `removeCapability(INTERNET)` + `setNetworkSpecifier` + 无 timeout 重载，与 SonyCompanion 一致；WifiLock/哨兵/重抢均在位。参考项目按 §5 步骤 2 检索 5 个项目，未命中系统优先级/连接方法相关经验。
+- **已执行可逆修复**：相机热点优先级 1 → **10**（系统 Toast「原优先级=1，新设定=10」，其余顺延）；起 `50ni-priority-test-1237.log` 采集待 ≥5 min 复测。若仍切，再把「设置网络连接方法」改「手动连接」并评估关 `wifi_to_pdp`。
+- 结论已回填 `G://git//sony-camera-protocol//docs//09-connection-layer.md`（新增 §3.2、§8 速查行、§7 修正）与 `docs\10-hardware-and-verification.md` §7 新增 A 待复测行。代码与测试未动。
+
+### 2026-12-31 · 路 3 实施：分级恢复与静默登记（D33）
+
+- 用户选定「先做路 3」（接受会切，让恢复不弹框）。按 §5 步骤 2 先检索参考项目并留痕 `design/03` 新节：ALS `MainActivity.java:615–676` 的「一次性系统登记 + `enableNetwork` 静默回连 + `onLost` 不重抢」与 SC `CameraConnectionController.kt:553–604` 的「无超时请求 + `network.socketFactory` 绑定 + `onLost` 停连接」为可借鉴思路；协议事实库与 `sevensee`/`phonekit`/`imedecode` 未命中恢复策略。未引入任何参考项目代码。
+- 依据 6.5 h 观察日志的 ROM 选网链证据（`HwAutoConnectManager` → `WifiNetworkSelector: netId=8 SSID="he"` → `connectFromUser=false` → `CMD_START_CONNECT`；`WifiConnectivityMonitor` 每小时评估 handover），确认 App 无法阻止切换，改做恢复阶梯：`scheduleReacquire` 重写为观察窗口 + `runRecoveryStep` 三级（系统已回连→bind+`camera_ready`；已存网络→`tryEnableSavedNetwork`+2 s 观察；最后才 specifier），`RECOVERY_OBSERVE_MS=2s`、`savedNetworkReuseTried`/`registrationOffered`/`suggestionStatus` 状态，`detail` 增 `suggestion=`。
+- 连上后 `registerCameraSuggestion()` 用 `WifiManager.addNetworkSuggestions()`（API 29+，不启动 Activity）按 SSID 幂等登记候选；5 次耗尽后一次性 `openWifiAddNetworks` 跳普通 WLAN 设置页并发 `reacquire_exhausted`。Dart 侧 `_onNetworkEvent` 增该分支（状态条一句可执行文案，不弹框、不重抢），`camera_platform.dart` 事件注释同步；新增 1 个控制器用例。
+- **验证**：`flutter analyze` 全仓无问题；`app` 66/66、`camera_platform` 15/15、`protocol` 139/139、`protocol_replay` 9/9、`device` 5/5；`flutter build apk --debug` 通过（补 `ANDROID_HOME=C:/Users/edo/android-sdk`，产物 `app/build/app/outputs/flutter-apk/app-debug.apk`，Kotlin 编译通过）。
+- **未做与待用户**：不改系统设置键（路 1/2）、不加回「在系统设置登记一次」UI、不额外 `bindSocket`；真机 5 条验收见 `design/05` §14.7 与 B7，AI 不声称真机通过。结论已回填 `G:\git\sony-camera-protocol\docs\09-connection-layer.md` §3.3 与 §8。两侧仓库均未提交。
+
+### 2026-12-31 · 路 3 真机验收（D33 复测）：登记成功，但「不弹框恢复」被 ROM 权限与切网封死
+
+- 装 20:00 构建的新 APK（`lastUpdateTime 2026-12-31 23:21:18`），dex 内核对含 `registerCameraSuggestion` / `tryEnableSavedNetwork` / `reacquire_exhausted` / `RECOVERY_OBSERVE_MS` / `suggestion=`。基线：`he`（Net ID 8）、系统 suggestion 仅 `DI1776D531`、无相机热点 suggestion。起 `50ni-route3-verify-2321.log`（12.1 万行）并 `am start` 拉起 App。
+- **首次连接链路成功**：23:24:31 弹 `NetworkRequestDialogActivity`（首次确认，用户点了连接）→ 23:24:33 `prepareForForcedConnection: SSID="DIRECT-auE1:ILCE-7C"` → `23:24:35.082 suggestion registration status=0` + `specifier connected to DIRECT-auE1:ILCE-7C`；系统侧 `WifiService: Upload apk action event: add network suggestion`，`dumpsys wifi` 出现 `Package Name: dev.fiftyni.image / Has user approved: true`。界面「握手成功 / connected / PTP·IP 相机热点模式」，发现相机 `192.168.122.1:15740`。
+- **连上只保持 2 分 3 秒**：`23:26:38.403 CMD_START_CONNECT my state L3ConnectedState nid=8` → `wpa_supplicant: CTRL-EVENT-DISCONNECTED bssid=76:**:**:**:cf:81 reason=3 locally_generated=1` → `connectToNetwork he` → `23:26:38.702 CTRL-EVENT-CONNECTED` 到 `he` 的 bssid。与历史 05:45 / 12:29 复测一致，仍是 ROM 主动切网。
+- **三级阶梯实测结果**：观察窗口 1.5 s 到期时 `currentWifiSsid()` 仍是 `he`（① 不成立）；`tryEnableSavedNetwork` 的 `wifiManager.configuredNetworks` 被拒 —— `23:26:40.044 WifiService: getConfiguredNetworks not allowed for uid=10244`，后续更明确 `Permission violation ... UID 10244 has no location permission`（② 不成立）；`23:26:40.046 re-acquiring ... via specifier (last resort)`，随后弹 `NetworkRequestDialogActivity`（即用户截图里「要与50ni-image搭配使用的设备」），无人确认 → `23:27:40 join timeout (join_failed)`，`23:28:43`/`23:29:49 (hotspot_missing)`，`23:30:01`/`23:30:26 specifier unavailable`，`23:30:26 re-acquire gave up`。
+- **ROM 抢回的硬证据**：`23:26:42.189 AllSingleScanListener: WNS candidate-"DIRECT-auE1:ILCE-7C"` → `connectToNetwork ... Connect to "DIRECT-auE1:ILCE-7C"`，仅 **230 ms** 后 `23:26:42.419 Connect to "he" ... from "DIRECT-auE1:ILCE-7C"`。即 specifier 确实把链路拉回过相机，但 ROM 立刻抢走；App 侧阶梯挡不住这一层。
+- **`hotspot_missing` 是误判**：App 进后台后 `23:30:01.973 Permission violation - getScanResults not allowed for uid=10244 ... has no location permission`，扫描被拒而非相机热点消失（用户截图显示热点「信号强」）。
+- **耗尽兜底未生效**：`23:30:26.043 START ... WIFI_ADD_NETWORKS ... result: 102` → fallback `WIFI_SETTINGS` 同样 `result: 102`，并带 `Background activity start [callingPackage: dev.fiftyni.image ... procState: CACHED_ACTIVITY]`；用户当时切到微信，后台启动 Activity 被系统限制，设置页未打开。
+- **UI 状态未同步（既有缺陷，非路 3 引入）**：`startNetworkWatcher.onLost` 用 `cm.getNetworkCapabilities(network)` 判 `TRANSPORT_WIFI`，网络已丢失时返回 null，`lost` 事件不发，Dart `_onNetworkEvent` 的 `lost` 分支不被触发，所以手机已在 `he` 而 App 仍显示「握手成功 / connected」。
+- **存疑待查**：`dumpsys wifi` 中 `dev.fiftyni.image` 名下唯一 suggestion 的 `SSID=DI1776D531`（另有 `WifiNetworkFactory` 的 specifier 也带 `SSID=DI1776D531`），而日志明确 `status=0 for DIRECT-auE1:ILCE-7C`；荣耀 ROM 是否改写/替换了 suggestion 的 SSID 未定论，不能算「相机热点已登记成功」。
+- **结论**：路 3 的「静默登记 + 耗尽跳设置页」机制有代码与系统侧证据，但**核心目标（切走后不弹框恢复）在这台荣耀上未达成**：①② 被 ROM 权限封死、③ 必然弹框且 ROM 230 ms 抢回。下一步应回到**路 1（让 ROM 没得选：`he` 不自动连接 / 手动连接）**做一次针对性复测，或修上述 App 侧三处缺陷（watcher 的 `lost`、后台跳转、`hotspot_missing` 误判）。代码、测试、两侧仓库本轮均未改动/提交。
+
+### 2026-12-31 · 三横线菜单加 FAQ 与连接稳定性教程（D34）
+
+- 用户在路 3 真机复测结论后另指派：不改系统设置、不继续改恢复逻辑，改为「三横线菜单加 FAQ 子菜单 + 把解决方法写成教程」。按 §5 步骤 2 先检索 6 处参考项目/协议事实库，留痕 `design/03` 新节：**无 App 内 FAQ 页实现经验**，仅 `sevensee` 的 `INSTALL_GUIDE.md` 图文引导可作分步形式参考，未引入其代码/文案/图片。
+- **形态约束**：`connect_page.dart:243` 的 `PopupMenuButton<String>` 不接受嵌套二级菜单，故落为菜单第二项「常见问题」→ `Navigator.push` 到只读 `FaqPage` → `ExpansionTile` 问题列表 → 展开式分步教程（`SelectableText` 便于复制 SSID/设置项名）。与既有 `import '../liveview/live_view_page.dart'` 的页面导航同构，未引入 features 间业务依赖。
+- **教程内容**（`design/06` §4 母本，App 内为同源精简版）：现象 → ROM 智能选网成因与真机证据（`CMD_START_CONNECT nid=8`、`locally_generated=1`、`HwAutoConnectManager → WifiNetworkSelector → connectFromUser=false`、230 ms 抢回、热点仍在扫描结果、租约 86400 s）→ 5 步操作：① 家里 Wi-Fi 取消保存/关自动连接（机制推断最有效，**待实测**）；② 关网络加速/WLAN+（**已实测单独不够**）；③ 接入点优先级调高（**效果空白**，因 1→10 那轮复测没连过相机）；④ 设置网络连接方法改手动连接（**未实测**且有全机副作用）；⑤ 飞行模式砍 Wi-Fi→蜂窝（对 Wi-Fi→Wi-Fi 无用）→ 已知做不到的事、5 步验证法、进阶 adb 只读核对键。专门加一条解释「要与50ni-image搭配使用的设备」是系统 `NetworkRequestDialogActivity` 而非 App 弹框。
+- **改动**：新增 `design/06-faq-and-wifi-stability-guide.md`（带序号 + 数字层级章节）、`app/lib/features/faq/faq_page.dart`；`connect_page.dart` 菜单加项并把 `_onMenuSelected` 改为 if 分发；`l10n/tables.dart` 增 11 条短标签英文映射（长正文暂仅中文，记为 §6.3 待办）；`widget_test.dart` 菜单断言由 `findsOneWidget` 改 `findsNWidgets(2)` 并新增「点常见问题进 FAQ 页」用例；`design/05` §6.1 菜单规格、`devdocs/README.md` 索引同步；`design/03` 追加检索留痕；§4 加 D34、§3 加 B8。
+- **验证**：`flutter analyze`（app + camera_platform）无问题；`app` 67/67、`camera_platform` 15/15、`protocol` 139/139、`protocol_replay` 9/9、`device` 5/5 全绿。真机 4 条验收见 `design/06` §6.2（B8），**AI 不声称真机通过**。
+- **未做**：不改系统设置键、不动路 3 的 Kotlin/Dart 恢复逻辑、不写英文长正文、不还原优先级 1→10 的可逆调整（待按教程第 3 步复测后再定）。两侧仓库均未提交。
+
+### 2026-12-31 · 菜单定稿三项与设置页（D35）
+
+- 用户确认 FAQ 保持「一页 + 答案折叠、点击打开」（上一轮已实现，本轮补 `findsNothing` + `find.byType(ExpansionTile), findsNWidgets(2)` 断言固定），并追加「设置」「主页」两个入口、把「忘记相机密码」移入设置页、设置页加「主题设置」，主页入口正式命名为「主页」。
+- **形态**：菜单三项 `faq` / `settings` / `home`；`_onMenuSelected` 三分支（push `FaqPage` / push `SettingsPage(onForgetPassword: _forgetCameraPassword)` / `popUntil(route.isFirst)`）。设置页两个 `ListTile`：忘记密码（回调注入、静默无提示，保持 `design/05` §5.5）、主题设置（`ValueListenableBuilder` 显示当前配色名）。
+- **主题选择器取舍**：按 §5 步骤 2 检索，phonekit 有 `pickTheme()` / `ThemeController` / `AppTheme.presets`（6 配色）。直接调用 `pickTheme` 时其 `_ThemeDots` 把 63px 圆点塞进 58px `SizedBox`，widget test 抛 6 个 RenderFlex 溢出异常（真机 debug 也会有溢出提示）。**不修改 UI 基座**，改为复用 `AppTheme.presets` + `ThemeController.apply()`、自绘无圆点 `showModalBottomSheet`（`_showThemePicker`）；缺陷与绕开记入 `design/06` §3.4 / §6.3 与 `design/03` 新节留痕。
+- **测试调整**：原「菜单只忘记密码」用例改为「设置页忘记密码」；新增主题选择器用例（打开 6 配色、点「酒红正式」后 `themeId` 变 `gov`，`addTearDown` 还原 `blue`）、主页入口无操作用例；FAQ 用例加默认折叠断言；菜单断言 `findsNWidgets(3)` 且「忘记相机密码」在菜单中 `findsNothing`。
+- **验证**：`flutter analyze`（app + camera_platform）无问题；`app` 69/69、`camera_platform` 15/15、`protocol` 139/139、`protocol_replay` 9/9、`device` 5/5 全绿；`git diff --check` 仅既有 CRLF 警告。真机 5 条验收见 `design/06` §6.2（B8），**AI 不声称真机通过**。
+- **文档**：`design/06` §3（结构规格重写、新增 §3.4）、§5 改动清单、§6 验收与风险；`design/05` §6.1；`devdocs/README.md` 索引；`design/03` 追加留痕；§4 加 D35、§3 更新 B8。教程母本 §4 内容未变。
+- **未做**：不改系统设置键、不动路 3 恢复逻辑、不改 phonekit、不还原优先级 1→10 的可逆调整；两侧仓库均未提交。
+
+### 2026-12-31 · 菜单顺序调整与装机（D36）
+
+- 用户要求把三项顺序倒过来：**主页 → 设置 → 常见问题**。`connect_page.dart:249` 的 `itemBuilder` 顺序改为 `home / settings / faq`；`_onMenuSelected` 的 `faq`/`settings`/`home` 三分支不动，避免牵连导航逻辑。
+- **测试**：`widget_test.dart` 菜单用例新增顺序断言，收集 `tester.widgetList<PopupMenuItem<String>>` 的 `value` 并断言 `['home','settings','faq']`，把顺序固定住。
+- **验证**：`flutter analyze` 无问题；app 69/69 全绿（camera_platform 15、protocol 139、replay 9、device 5 本轮未重复跑，代码未触及）；`flutter build apk --debug` 通过；23:56:46 `adb install -r` 装机成功（GIA_AN00），monkey 启动无崩溃。
+- **真机确认**：`uiautomator dump` 得三项 bounds 自上而下为 `主页 [720,132][1056,276]` / `设置 [720,276][1056,420]` / `常见问题 [720,420][1056,564]`；截图 `50ni_menu_order.png` 目视一致。**B8 第 1 条（菜单三项及顺序）视为已验**，其余 4 条仍等用户。
+- **文档**：`design/06` §3.2.1/§3.3/§5.3/§6.2、`design/05` §6.1、`devdocs/README.md` 索引同步为 D36 顺序；§4 加 D36、§3 更新 B8、`design/03` 追加检索留痕。教程母本 §4 内容未变。
+- **未做**：不动系统设置键、不动路 3 恢复逻辑、不还原优先级 1→10 的可逆调整；两侧仓库均未提交。
+
+### 2027-01-01 · 真机「点两次才能发现相机 / 连不上」的定位与修复（D37）
+
+- **背景**：用户 12-31 12:21 反馈「1 需要点两次才能发现相机 2 连不上，看手机截屏和日志」。本轮先取证（截图 + `dumpsys wifi` + `logcat` + `cmd wifi list-scan-results`）再改代码。期间另一 AI 已把路 3 分级恢复、FAQ 页、设置页、菜单顺序合入工作区（D33–D36，APK 23:56 已装机），本轮在其之上继续，**没有回退或覆盖对方的改动**。
+- **取证结论（三条）**：
+  1. **`DI1776D531` 与相机热点无关**：它是框架给本 App 的网络请求起的内部 configKey（`configKey=DI1776D531 uid=10244 name=dev.fiftyni.image`、`addOrUpdateNetworkInternal` 同一 key 反复出现）。相机的真实 SSID 仍由 `mUserApprovedAccessPointMap {dev.fiftyni.image=[AccessPoint: DIRECT-auE1:ILCE-7C, 76:7a:90:0c:cf:81, 2]}` 与 `NETWORK_CONNECTION_EVENT … "DIRECT-auE1:ILCE-7C"WPA_PSK` 两处互证。**D33 验收里的「存疑」到此更正**：不是 SSID 不匹配，不用改 SSID。
+  2. **系统扫描缓存会过期十分钟**：`cmd wifi list-scan-results` 的条目 `Age(sec)=613`，而 `startScan()` 在被限流时原样返回这份缓存；旧实现「固定等 1.5 s 再读一次」会把「相机就在附近」报成「没有热点」——这正是「点两次才能发现相机」的机制。
+  3. **此刻相机热点没在广播**：2027-01-01 00:0x 强制 `cmd wifi start-scan` 后扫描结果为空，BSSID `76:7a:90:0c:cf:81` 缺席；此前 12:29:36 与 23:26:42 两次 `ASSOCIATION_REJECTION statusCode: 16` 也是相机侧拒绝关联。**当前连不上属物理环境，不是代码路径缺失**。
+- **改动**：
+  - 原生 `CameraPlatformPlugin.kt`：`scanWifiNetworks` 由「固定等 1.5 s 读一次」改为**轮询**（`SCAN_POLL_INTERVAL_MS=400` × `SCAN_POLL_MAX_ATTEMPTS=15`，结果集与扫描前快照不同即提前返回）；`collectScanResults` 每个条目附带 `bssid`；`onAvailable` 成功后 `rememberCameraBssid()` 记住相机 BSSID（相机改名 `DIRECT-<随机>` 也能认出）；新增 `listRememberedSsids` / `cameraBssid` 两个只读通道。
+  - 平台层 `camera_platform.dart`：`WifiNetworkInfo` 增 `bssid`（默认空）；新增 `listRememberedSsids()` / `cameraBssid()`。
+  - 桥接 `network_bridge.dart`：新增 `listRememberedSsids()` / `cameraBssid()`。
+  - Dart `connection_controller.dart`：`probeCamera` 在扫描为空时用**已记住的相机 SSID** 直接发起连接（不再要求先扫到热点）；`scanWifi` 除索尼命名规律外，额外接受「BSSID 等于上次连过的相机」的热点。
+  - UI `connect_page.dart`：两处密码框 `autocorrect: false` + `enableSuggestions: false`，并加「显示/隐藏密码」开关，让用户能逐字核对大小写（真机出现过 `fUp6t9me` 存成 `fUp6T9me`）；`l10n/tables.dart` 增 2 条英文。
+- **验证**：`flutter analyze`（app + camera_platform）无问题；app 71/71、camera_platform 16/16、protocol 139/139、protocol_replay 9/9、device 5/5 全绿；`flutter build apk --debug` 通过并 `adb install -r` 装机。**真机复测待用户**（需相机开启热点且停在等待连接界面）。
+- **未做**：不改 ROM 选网行为、不加回「在系统设置登记一次」UI、不动系统设置键；不猜相机密码内容（必须以相机屏幕为准）；两侧仓库均未提交。
+
+### 2027-01-01 · 拍摄时延预算与提速（D38）
+
+- **背景**：用户反馈「拍摄照片的速度太慢了」。本轮先把一次拍摄拆成分段预算（§7 的 `design/07` §2），再逐段消掉与「拍到」无关的固定开销。
+- **根因**：①**固定 900 ms 半按盲等**——`shooting_controller.dart` 的 `halfPressHold = 900 ms` 与镜头是否合焦无关，`design/03` 的 D31 条目早在三轮前就给出正确做法（按 `0xD213` 合焦门控，官方枚举 + 参考实现三方一致）但代码一直没实施；②拍后诊断属性刷新挡在「已拍摄」之前，还与预览下载抢同一条命令通道；③PostView 探测粒度 200 ms、下载分片 512 KB 各多一次往返；④**UI 要等整条链路跑完才出文案**，把约 1 s 的固定开销全部变成体感等待。
+- **改动**：`packages/protocol/lib/src/capture/shooting_controller.dart`（合焦门控：缓存已合焦立即按 S2，否则 220 ms 后每 110 ms 轮询 `0xD213`，上限 600 ms / 4 次探测；拍后诊断刷新后置；新增 `onShutterReleased` 回调；新增分段耗时埋点）；`packages/protocol/lib/src/capture/post_view.dart`（探测间隔 100 ms、下载分片 1 MiB、下载耗时日志）；`app/lib/data/capture_controller.dart`（两阶段反馈：「已拍摄 · 正在取预览…」→ 预览到手再补「已拍摄 · 预览 N KB」；`shooting` 改为构造体内建以便回调到控制器）。
+- **验证**：`flutter analyze`（app + camera_platform）无问题；app 72/72、camera_platform 16/16、protocol 142/142（新增 3 个合焦门控用例 + 1 个 App 两阶段反馈用例）、protocol_replay 9/9、device 5/5 全绿；`flutter build apk --debug` 通过并 `adb install -r` 装机（`lastUpdateTime 2027-01-01 00:33:03`），启动无崩溃。
+- **待用户实测**：真机按一次快门，抓 `[cap] 拍摄时序：…` 那一行确认合焦门控命中情况与 PostView 下载耗时；「慢」从此有分段数据，不再靠猜。
+- **未做**：不改 S1/S2/S1 控制顺序与协议语义；不为「更快」牺牲对焦正确性；不动 D31 的另一条未闭环结论（遥控快门是否真的让机身出片）；两侧仓库均未提交。
+
+### 2027-01-01 · 三横线菜单改底部导航栏（D39）
+
+- **背景**：用户要求「将三横线菜单改为底部按钮，给我个方案看看」。给出两案并用大白话讲清差别：**A = 连接页底部三条按钮**（点进去是新页面，靠返回键回来）、**B = 全 App 底部标签栏**（三个栏目原地切换、底栏常驻）；用户选定 **B**。
+- **参考项目检索留痕**（§5 步骤 2，见 `design/03` 新节）：检索 6 处 —— `phonekit` **无**底栏组件（故用 Flutter 内置 `NavigationBar`，不动基座、不加第三方依赖）；`SonyCompanion`（GPL-3.0，只读）`navigation/SonyCompanionRoot.kt` + `RootNavigationChrome.kt` 是「根导航壳 + 壳级 `SnackbarHost` + `navigationBarsPadding()`」的现成做法，**思路可借鉴、代码未抄**；`a7c-lut-studio` 只命中系统导航栏配色；`sevensee` / `a7c_custom_lut` 无命中；`imedecode` 只命中 Material 组件库源码（clean-room 红线，不使用）。
+- **改动**：新增 `app/lib/home_shell.dart`（`HomeShell`：全 App 唯一 `Scaffold` + `ThemedAppBar` 标题随栏目变 + `IndexedStack` + Material 3 `NavigationBar` 三目的地「主页 / 设置 / 常见问题」；壳创建并持有 `ConnectionController`、实现「忘记相机密码」回调）；`app/lib/app.dart` 的 `home` 改为 `HomeShell`；`ConnectPage` / `SettingsPage` / `FaqPage` 去掉各自的 `Scaffold` 与标题栏、降级为栏目内容（连接页同时移除三横线菜单、`_onMenuSelected`、`_forgetCameraPassword` 及 faq/settings import）；`widget_test.dart` 4 个菜单用例改走底栏目的地、连接类用例改用 `Scaffold(body: ConnectPage(…))`、新增「底栏三目的地 / 无三横线」断言。`packages/*` 与 `camera_platform` 本轮**一行未改**。
+- **关键取舍**：①三个栏目各带 `Scaffold` 会让 `ScaffoldMessenger` 把 snack bar 投给**最后注册**的 `Scaffold`（`IndexedStack` 会同时建出三个），连接页的提示会落进不可见的 FAQ 栏目 → 改为壳内唯一 `Scaffold`；②连接栏目必须常驻（切走再回来不能重跑 `prepare`/`discover`），设置/FAQ 惰性构建；③取景页仍是 push 的独立 route，底栏不出现，拍摄时全屏无干扰。
+- **验证**：`flutter analyze`（app + camera_platform）无问题；app **72/72**、camera_platform **16/16**、protocol **142/142**、protocol_replay 9/9、device 5/5 全绿。
+- **未做与待用户**：不改协议层/平台层、不改 FAQ 教程正文、不做「再按一次退出」的 `PopScope`；**真机 5 条验收（底栏三项、原地切栏、连接状态不重置、取景全屏）待用户回填**，AI 不声称真机通过。新建设计文档 `devdocs/design/08-bottom-navigation-shell.md`；`design/05` §6.1/§7.6/§8.2.6/§9.5 与 `design/06` §3.1/§3.2/§3.3/§5/§6 按 D39 修订。两侧仓库均未提交。
+
+### 2027-01-01 · 系统确认框被关掉时不再死等 60 秒（D40）
+
+- **背景**：用户反馈「点击探测相机，失败后卡住」。本轮先取证（logcat + uiautomator + 截图）再改代码。
+- **取证**：01:05:20.054 系统启动 `com.android.settings/.wifi.NetworkRequestDialogActivity`；01:05:21.673 确认框消失、焦点回 App，**期间无任何 `prepareForForcedConnection` / `ASSOCIATION`**（用户没点确认）；此后 App 停在 `preparing`，状态条写「连接 Wi-Fi…（请在弹出的系统确认框中点「连接」）」、按钮全禁用，直到 01:06:20.105 原生 60 s 截止 `specifier join timeout (join_failed)` 才恢复。**两个缺陷**：①框架在用户关掉确认框时**不回调 `onUnavailable()`**，App 只能空等自己的截止时间；②超时文案让用户去点一个**根本不存在的「连接」按钮**——截图证实弹框在相机没开机时写的是「找不到设备。请确保设备已开启并可连接到网络。」，按钮只有「取消 / 重试」。
+- **改动**：`app/lib/data/connection_controller.dart` —— `joinWifi` 用 `Future.any` 让平台调用与「取消信号」赛跑，信号由 `onAppResumed()` 触发（确认框属于 Settings 应用，关掉它我们就回前台）；新增可注入的 `joinCancelGrace`（默认 6 s）后复查手机是否已在相机热点上，避免误杀「用户已确认、正在关联」的正常连接；取消**不算失败**：不清密码、不弹重输框、不计失败次数；`WifiJoinResult` 增 `cancelled` 标记；等待中与失败文案补「提示找不到设备时请先让相机开机」。`camera_platform/.../CameraPlatformPlugin.kt` —— 截止时间到且热点一直看得见时单独报 `timeout`（不再混用 `join_failed`），让 Dart 能区分「连不上」与「没确认」。`app/test/connection_controller_test.dart` —— 假桥接支持「永不返回的 join」，新增 2 个用例（关框即收场 / 已确认则继续等）。
+- **验证**：`flutter analyze`（app + camera_platform）无问题；app **74/74**、camera_platform 16/16 全绿（protocol 142 / replay 9 / device 5 本轮未重跑，代码未触及）。**真机已验证**（AI 抓 logcat + 截图）：01:17:25.851 确认框弹出 → 点「取消」→ 状态条立刻变为「已关闭系统确认框，未开始连接相机热点：请重新点「连接」」，阶段回到 `idle`，按钮恢复可点（修复前需等满 60 s）。
+- **未做与待用户**：不做「确认框还在时主动取消」的按钮、不缩短 60 s 截止时间（它只在确认框被无视时兜底）、不改 ROM 行为；**相机的连接成功路径仍待用户实测**（本轮相机热点已不在广播，扫描结果里没有 `DIRECT-…:ILCE-7C`）。两侧仓库均未提交。
+
+### 2027-01-01 · 拍照出错的详细计划与执行（D41）
+
+- **详细计划**：`devdocs/design/09-capture-failure-diagnosis-and-fix.md`（取证、两层成因、参考项目留痕、5 步改动、离线验证矩阵、待用户真机清单）；同步 `devdocs/README.md` 索引与 `design/03` 检索留痕。
+- **取证**：`adb` 只读确认手机已连 `DIRECT-auE1:ILCE-7C`（5180MHz / 5GHz）、`ping 192.168.122.1` 通、当时无 15740 活跃连接、装机包为 01:56:36 的未提交版本；荣耀 ROM 吞 `I/flutter`，logcat 无 `[cap]` 行；取景页错误文案限 3 行导致状态值被截断。**因此本次现场不能定因到单个状态位，修的是确定性缺陷 + 可观测性**。
+- **参考项目检索留痕**（§5 步骤 2）：协议事实库 `06-controls-and-shooting.md` §4.3/§5、`02-handshake-and-session.md` §4.1（A 级），`imedecode/docs/PTP_IP_PROTOCOL.md:307,331`（B 级），`SonyCompanion` `SonyRemoteSession.kt:84`（C 级，仅借命令通道排他思路，未抄代码）；`a7c-lut-studio` / `a7c_custom_lut` 无新命中。详见 `design/09` §2 与 `design/03`。
+- **改动**：① `live_view_controller.dart`：`pause(exclusive: true)` 抑制 3.5s 保活与 `0xC203` 事件刷新，`resume()` 补一次刷新；`kDefaultSocketSessionMode = SessionMode.ptp` 回到 A7C 2.03 实测 `OpenSession(1)` 基线；`addLog` 接收 `[cap]`。② `shooting_controller.dart`：新增 `onShotConfirmed`；首探 `changesOnly: false`；`0xD215` bit15 与 `0xD249` 任一命中即确认出片；机身有阻塞态（`0xD295`/`0xD21D`/`0xD264`/`0xD21A`/张数 0）或 `0xD215` 已就绪时不补发 `RequestOneShooting(0xD2C7)`。③ `capture_controller.dart`：三阶段反馈（快门已发出 → 确认出片 → 已拍摄），错误文案状态值前置，环形缓冲 `captureLogs`（40 行）与 `onCaptureLog`。④ `live_view_page.dart`：`onCaptureLog` 接线，失败时在错误下方显示最后一行 `[cap]` 诊断。
+- **验证**：`dart analyze`/`dart test`（protocol **149/149**，新增 2 个 `0xD215`/阻塞态门控用例与首探全表断言）；`flutter analyze` 全仓无问题；`flutter test`（app **80/80** 新增 3 个用例、camera_platform 16/16、replay 9/9、device 5/5）、Python 工具 23/23 全绿；`flutter build apk --debug` 通过并 `adb install -r` 到 GIA_AN00（`lastUpdateTime 2027-01-01 02:18:34`）。未声称真机拍照通过。
+- **待用户实机回填**：`design/09` §7 五条（完整红色错误文字、相机 LCD / 快门声 / 回放新片、`0xD249` 与 `0xD215`、三阶段文案过渡、连拍两张）；据此再决定是否需要针对某个具体机身状态继续修。两侧仓库均未提交。
+
+### 2027-01-01 · 相机连接设置页、50ni 顶栏与连接状态灯（D42）
+- **计划与拍板**：先写详细计划 `devdocs/design/10-home-shell-and-connection-indicator.md`（同步 `devdocs/README.md`）；用户拍板 **方案 A**（底栏 4 项，主页日后用于图片浏览），并澄清 **相机名称是日后手机端手工输入的用户备注名，与相机 `DeviceInfo.model` 无关**。
+- **参考项目检索留痕**（§5 步骤 2）：`phonekit` `ThemedAppBar` 仅支持 `title/centerTitle/titleSpacing/actions`、无 `leading`/自定义标题，故壳级自绘顶栏并复用 `context.palette`（不改基座，守 §2.2 红线）；`SonyCompanion` 未命中顶栏状态灯换 Wi-Fi 现成组件，仅借 D39 已留痕的「壳级共享 chrome」思路；本仓库 D37/D39/D40 直接复用，未抄 GPL 源码。
+- **改动**：`app/lib/home_shell.dart` 顶栏左上 `50ni` + 紧邻 `ConnectionStatusChip`（`AnimatedBuilder` 监听 `_controller`）、底栏 4 目的地（`home / camera_alt / settings / help`）、原 `ConnectPage` 搬入「相机」页、主页轻量概览并预留图片浏览区；新增 `app/lib/features/connect/connection_status_chip.dart`（红/绿灯 + 单行省略号标签 + 预留 `onSettingsTap`）；`ConnectionController` 新增 `cameraDisplayName`（V1 null）、`isCameraConnected`（仅认 `ConnectionPhase.connected`）、`connectionLabel`、`reconnectLastCamera()`（直连记住的相机 SSID、跳过 SSDP/扫描、沿用 D37/D40 关框快速失败）；`widget_test.dart` D39 断言改 4 目的地并新增 2 个 D42 用例，`connection_controller_test.dart` 新增 3 个用例；`l10n/tables.dart` 补 10 条英文映射。
+- **验证**：`flutter analyze`（app）无问题；`flutter test`（app **85/85**）全绿；`flutter build apk --debug` 通过，`adb install -r` 装机 GIA_AN00（`lastUpdateTime 2027-01-01 02:53:27`），`monkey` 启动 `pidof=4699`，logcat 无 `FATAL EXCEPTION`。未声称真机 UI/换 Wi-Fi 验收通过。
+- **待用户真机回填**：`design/10` §7 五条（50ni 左上与红灯「未连接」、4 栏与相机页内容、连上后绿灯与 SSID、点状态灯一次换 Wi-Fi、切栏不重置与长名称不溢出）；Android 12+ 系统确认框无法静默跳过。两侧仓库均未提交。
 
 ## 8. 本文件的更新约定
 

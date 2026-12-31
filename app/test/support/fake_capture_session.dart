@@ -119,6 +119,19 @@ class PropertyWriteCall {
   final Object value;
 }
 
+/// One `SDIO_SetContentsTransferMode (0x9212)` call.
+class ContentsTransferCall {
+  const ContentsTransferCall(this.mode, this.selectType, this.additionalInfo);
+
+  /// `0` closes the mode, `1` opens it.
+  final int mode;
+
+  /// `1` = camera, `2` = remote device.
+  final int selectType;
+
+  final int additionalInfo;
+}
+
 /// In-memory [LiveSession] fake for app-layer capture tests (no sockets).
 class FakeCaptureSession implements LiveSession {
   FakeCaptureSession({
@@ -144,8 +157,14 @@ class FakeCaptureSession implements LiveSession {
 
   final List<ControlCall> controlCalls = <ControlCall>[];
   final List<PropertyWriteCall> propertyWrites = <PropertyWriteCall>[];
+
+  /// `SDIO_SetContentsTransferMode (0x9212)` calls in arrival order.
+  final List<ContentsTransferCall> contentsTransferCalls =
+      <ContentsTransferCall>[];
   final List<int> refreshCounts = <int>[];
   int getObjectCalls = 0;
+  int freeObjectHandleCalls = 0;
+  int freeObjectHandleResponseCode = ResponseCode.ok;
   bool closed = false;
   int _tid = 0;
 
@@ -260,6 +279,30 @@ class FakeCaptureSession implements LiveSession {
       params: const <int>[],
       data: slice,
     );
+  }
+
+  @override
+  Future<TransactionResult> freeObjectHandle() async {
+    freeObjectHandleCalls++;
+    return _result(freeObjectHandleResponseCode);
+  }
+
+  @override
+  Future<TransactionResult> setContentsTransferMode({
+    int mode = 0,
+    int selectType = 2,
+    int additionalInfo = 0,
+  }) async {
+    contentsTransferCalls.add(
+      ContentsTransferCall(mode, selectType, additionalInfo),
+    );
+    final record = _properties[DevicePropCode.contentsTransferEnableStatus];
+    if (record != null) {
+      _properties.merge(<DevicePropertyRecord>[
+        copyRecord(record, mode == 1 ? 1 : 0),
+      ]);
+    }
+    return _result(ResponseCode.ok);
   }
 
   @override

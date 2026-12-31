@@ -10,7 +10,7 @@ const Map<String, Map<String, String>> kTranslationTables = {
     '尚未探测': 'Not probed yet',
     '握手成功': 'Handshake succeeded',
     '握手失败': 'Handshake failed',
-    '重新探测': 'Probe again',
+    '探测相机': 'Find camera',
     '探测日志': 'Probe log',
     '等待相机响应…': 'Waiting for the camera…',
     '暂无日志': 'No log yet',
@@ -26,9 +26,8 @@ const Map<String, Map<String, String>> kTranslationTables = {
     '连接 Wi-Fi': 'Connect Wi-Fi',
     '发现的相机': 'Discovered cameras',
     '正在发现相机…': 'Discovering cameras…',
-    '暂无发现结果，可点「检测相机 Wi-Fi」或使用下方手动 IP':
-        'No cameras found; tap "Detect camera Wi-Fi" or enter a manual IP below',
-    '检测相机 Wi-Fi': 'Detect camera Wi-Fi',
+    '暂无发现结果，可点「探测相机」或使用下方手动 IP':
+        'No cameras found; tap "Find camera" or enter a manual IP below',
     '检测到的相机热点': 'Detected camera hotspots',
     '疑似索尼相机热点': 'Likely Sony camera hotspot',
     '信号强': 'strong signal',
@@ -37,17 +36,54 @@ const Map<String, Map<String, String>> kTranslationTables = {
     '取消': 'Cancel',
     '相机屏幕显示的密码；无密码留空':
         'Password shown on the camera screen; leave empty if none',
-    '提示：相机需开启「使用智能手机控制」并停在等待连接界面':
-        'Tip: enable "Smartphone control" on the camera and stay on its waiting screen',
-    '未发现相机：请先连接相机热点，或点「检测相机 Wi-Fi」':
-        'No camera found: join the camera hotspot first, or tap "Detect camera Wi-Fi"',
+    '密码不正确：请重新输入相机屏幕上的密码':
+        'Wrong password: re-enter the password shown on the camera screen',
+    '显示密码': 'Show password',
+    '隐藏密码': 'Hide password',
+    '未发现相机：请先连接相机热点，或点「连接」扫描热点':
+        'No camera found: join the camera hotspot first, or tap "Connect" to scan',
     '直连热点': 'Direct hotspot',
     'SSDP 发现': 'SSDP discovery',
     '手动输入': 'Manual entry',
     '手动连接': 'Manual connection',
     '相机 IP': 'Camera IP',
     '连接': 'Connect',
+    '展开': 'Expand',
+    '收起': 'Collapse',
     '展开/收起': 'Expand / collapse',
+    '更多': 'More',
+    '已选': 'Selected',
+    '显示所有 Wi-Fi': 'Show all Wi-Fi',
+    '忘记相机密码': 'Forget camera password',
+    '常见问题': 'FAQ',
+    '设置': 'Settings',
+    '主页': 'Home',
+    '相机': 'Camera',
+    '未连接': 'Not connected',
+    '连接中…': 'Connecting…',
+    '相机已连接': 'Camera connected',
+    '相机连接设置': 'Camera connection settings',
+    '相机连接状态': 'Camera connection status',
+    '首页日后用于图片浏览；连接相机请前往「相机」页。':
+        'Home will be used for image browsing later; open "Camera" to connect.',
+    '连接上次相机 Wi-Fi': 'Connect to last camera Wi-Fi',
+    '尚未记住相机 Wi-Fi，请先在「相机」连接设置页连接一次':
+        'No remembered camera Wi-Fi yet; connect once in "Camera" first',
+    '主题设置': 'Theme',
+    '为什么手机总会自动切回家里 Wi-Fi？':
+        'Why does my phone keep switching back to home Wi-Fi?',
+    '荣耀智能选网会抢走相机热点，按下面的步骤让系统没得选':
+        'Honor smart network selection takes the camera hotspot back; follow the steps below',
+    '「要与50ni-image搭配使用的设备」是什么？':
+        'What is the "Device to use with 50ni-image" dialog?',
+    '系统网络的授权确认框，不是本 App 的对话框':
+        'A system Wi-Fi approval dialog, not an app dialog',
+    '现象': 'Symptom',
+    '原因': 'Cause',
+    '按推荐顺序操作': 'Recommended steps',
+    '已知做不到的事': 'Known limitations',
+    '怎么验证改好了': 'How to verify',
+    '最近一次连接诊断': 'Last join diagnostics',
     '实时取景': 'Live view',
     '进入取景': 'Open live view',
     '重新连接': 'Reconnect',

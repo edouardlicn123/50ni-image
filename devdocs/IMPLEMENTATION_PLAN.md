@@ -179,8 +179,9 @@ Idle → Discovering → Handshaking(InitCommandRequest/Ack)
 | M2-3 | 应用外壳与主题：接入 phonekit（`AppTheme`/`AppPalette`/`ThemeController`/`L10n`/`SurfaceCard` 等），注入中/英翻译表 | 复用 UI 基座 |
 | M2-4 | 连接页：发现列表（fresh/已配对）、手动 IP、配对引导、错误与重试 | Flutter |
 | M2-5 | 断线重连与状态恢复（回前台/切 Wi-Fi） | 退避策略 |
+| M2-6 | 连接体验重设计（2026-12-31，决策 D32，方案见 `design/05-connection-experience-redesign.md`）：真一键探测（唯一相机热点自动 join → 链路就绪 → 握手）、密码记忆修复（输入即保存 / 旧键迁移 / 确证密码错自动重输 / 双键清除）、重抢退避收敛（1.5→3→6→12→24 s + `reacquire_exhausted`）、切网与回前台清残留、连接界面重排（折叠状态条 / 三横线菜单 / 圆角矩形上列 / 常显热点列表 / 统一长条连接键） | 已实现（离线全绿）；真机 7 条清单待用户验收 |
 
-**验收**：连 A7C 自动发现并连上；断 Wi-Fi → 重连成功；飞行模式/拒绝权限有可读提示。
+**验收**：连 A7C 自动发现并连上；断 Wi-Fi → 重连成功；飞行模式/拒绝权限有可读提示；M2-6 追加：点「连接」一次成功、输错密码自动重输、不点系统确认框后密码仍在、重启 App 密码仍在、菜单「忘记相机密码」生效、确认框不反复弹、启动默认收起。
 
 ### M3 · 取景与状态（约 3 天）
 
@@ -316,7 +317,7 @@ Idle → Discovering → Handshaking(InitCommandRequest/Ack)
 - **提交**：`feat(protocol): ...` / `fix(app): ...` 约定式提交；一个提交只做一件事。
 - **分支**：`main` 保护，功能短分支合并；每个里程碑一个 tag（`v0.x`）。
 - **版本**：`0.1.0`(M1) → `0.2.0`(M2) → `0.3.0`(M3–M4) → `0.4.0`(M5) → `0.5.0`(M6) → `1.0.0`(M7)。
-- **目录**：`packages/` 放纯 Dart 协议与模型（`protocol` / `protocol_replay` / `device`）；`camera_platform/` 放 Android 系统胶水插件（Kotlin）；`app/` 放 Flutter 应用；`docs/spec/` 放对外规格（从外部报告脱敏改写，去掉 IEM 类名与内部细节，只留协议事实）；`docs/` 放决策与能力文档；`devdocs/` 放本计划、`PROGRESS.md`、`design/`（不进用户文档站）。
+- **目录**：`packages/` 放纯 Dart 协议与模型（`protocol` / `protocol_replay` / `device`）；`camera_platform/` 放 Android 系统胶水插件（Kotlin）；`app/` 放 Flutter 应用；`docs/` 放决策与能力文档（协议规格已迁出至 `G:\git\sony-camera-protocol`，见 `AGENTS.md` §7.3）；`devdocs/` 放本计划、`PROGRESS.md`、`design/`（不进用户文档站）。
 - **依赖红线**：`packages/protocol` 零第三方依赖、不依赖 Flutter；`camera_platform` 不含协议逻辑；UI 复用 `phonekit`（path 依赖）只用于主题/widgets/l10n/权限基座。
 - **日志**：结构化（tag 前缀，`dart:developer` `log` 封装），默认 INFO，debug 包可开 DEBUG；日志里不打印 GUID 全量、不打印文件路径。
 
@@ -349,7 +350,76 @@ Idle → Discovering → Handshaking(InitCommandRequest/Ack)
 | 路线选择 / 为什么 PTP/IP | `OPEN_SOURCE_APP_PLAN.md` §0 | `docs/OPEN_SOURCE_APP_PLAN.md` |
 | A7C 能力边界 / 实测数字 | `A7C_CAPABILITY.md` | `docs/A7C_CAPABILITY.md` |
 | UI 栈与协议层语言（方案 B） | `design/00-ui-stack-decision.md` | `devdocs/design/00-ui-stack-decision.md` |
-| 握手、操作码、属性、事件、控制码 | `docs/spec/01`–`07`（脱敏改写自 `PTP_IP_PROTOCOL.md` §2–§9） | `docs/spec/`（外部原始参考仍在 `/home/edo/imedecode/docs/`，只读） |
+| 握手、操作码、属性、事件、控制码 | `G:\git\sony-camera-protocol\docs\02..06-*.md`（重写整理自 `PTP_IP_PROTOCOL.md` §2–§9） | `G:\git\sony-camera-protocol\docs\`（外部原始参考仍在 `/home/edo/imedecode/docs/`，只读） |
 | 枚举数值（1139 项） | `ptpip_enums.json` | 外部参考 `/home/edo/imedecode/` |
 | 状态机 / 线程模型 / 数据流 | `CODE_DESIGN.md` §4、§9、§12 | 外部参考 `/home/edo/imedecode/docs/` |
 | 代码规模参考（不需要那么大） | `CODE_MAP.md` | 外部参考 `/home/edo/imedecode/docs/` |
+
+---
+
+## 11. 现场攻坚计划（2026-12-30，不修订 M0–M7 冻结范围）
+
+本节只记录**当前真机阻塞项**的收敛顺序，M0–M7 里程碑表保持不变。每项按 `AGENTS.md` §5/§7.2 留痕检索来源与核实状态；DoD 同为「代码 + 单测 + 文档 +（涉及硬件行为）标注待用户实机确认」。
+
+### 11.1 检索来源与核实状态
+
+| 来源 | 机型 / 核实状态 | 可借鉴 | 不可借鉴 |
+|---|---|---|---|
+| `imedecode` 官方反编译：`EnumFocusIndication`、`StillShootMode`、`S1ButtonOperation`/`S2ButtonOperation`、`cancelAutoFocus`、`SDIO_SetContentsTransferMode` | A7C，请求级事实已只读核对 | 合焦枚举 2/5/6、ActionDown 按住 S1→ActionUp 才 S2、`cancelAutoFocus`=释放 S1；`0x9212` 会让机身进入「正在导入影像」并禁用快门 | 源码/资源/注释不复制（clean-room 红线） |
+| `SonyCompanion`：`SonyRemoteSession.pulseS1FocusLocked`、`PROTOCOLS_AND_HARDWARE.md` | 同类开源实现（A7C 系），思路与踩坑 | S1 后 220ms 起每 110ms 读 `0x9209`，命中合焦指示才抬 S1，上限 650ms；单线程 actor 串行 | 仅借思路，Kotlin 源码不引入 |
+| `a7c-lut-studio`：`MainActivity.connectWifiInternal` / `onActivityResult` | 同类开源实现，思路与踩坑 | `Settings.ACTION_WIFI_ADD_NETWORKS` + `EXTRA_WIFI_NETWORK_LIST` 一次性登记系统网络；`onUnavailable` 区分密码/热点/取消授权 | 其主路径 `WifiNetworkSpecifier` 必然弹系统确认框，与本项目「无二次确认」要求冲突 |
+| 本仓库 `devdocs/design/03-external-reference-notes.md`「针对已出现问题的定向检索」、`PROGRESS.md` §7 | 已核实结论 | Wi-Fi 无确认框路径在参考项目中**无现成答案**；tid 雪崩、`0x920C` 均未命中 | — |
+
+### 11.2 任务顺序
+
+| # | 任务 | 动作 | 验收 / DoD | 依赖 |
+|---|---|---|---|---|
+| **P0** | Wi-Fi「输入密码仍连不上」阻塞修复 | 见 §11.3：静默 suggestion 路径两次证伪后，用户明确要求恢复 `WifiNetworkSpecifier` 并接受系统确认框；主路径改为「已连直绑 → `enableNetwork` 复用已保存配置 → `WifiNetworkSpecifier` 精确请求 + `onAvailable` 绑定」，一次性系统入网引导仅保留为可选兜底 | 离线单测全绿；APK 装机；真机确认点热点输密码后系统弹框可连接相机（`current SSID` 变为相机热点、`bindProcessToNetwork` 生效）；`PROGRESS.md` 记录 `specifier=1` 诊断 | 无（最高优先） |
+| **P1** | D31 快门：合焦门控替代盲等 | `shooting_controller.dart` 把 `halfPressHold=900ms` 改为 S1 期间轮询 `0xD213`（经 `0x9209` 属性读），命中 2/5/6 才发 S2，上限约 650ms；保留异常路径总释放 S1；S2 后诊断属性继续打印 | 协议层单测覆盖命中/超时/释放；APK 装机；真机连拍两张均出片（**待用户实机确认**） | P0（要能连上相机） |
+| **P2** | 排查 `0x9212` 机身锁 | 真机复测前先看相机 LCD 有无「正在从连接的设备导入影像」；`diagnostics.dart` 的 `SDIO_SetContentsTransferMode` 只在 `runExperiments:true` 发，确认连接路径未误发 `mode=0` | 记录到 `G:\git\sony-camera-protocol` 对应功能域文档并标「来源 + 机型 + 核实状态」；若命中则补关闭流程 | P1 |
+| **P3** | 诊断可观测性 | 荣耀 Android 12 会吞第三方 App 的 `Log.d`（本次 `CameraPlatform` tag 全 buffer 0 条），把关键状态（`savedEnabled`/`suggestionStatus`/`visible`/`current`）随 `joinOutcome` 回传 Dart，在探测日志/失败文案里可见 | 失败文案能直接区分「热点不可见」「系统未切换」「需一次性登记」 | P0 |
+| **P4** | 真机回归 | 按 P0→P1→P2 顺序复测：连接 → 取景 → 连拍两张 → 参数/录像 | `PROGRESS.md` §7 流水 + `HANDOFF.md` 现场更新 | P0–P3 |
+
+### 11.3 P0 诊断结论（真机取证，2026-12-30 17:20）
+
+`adb shell dumpsys wifi` 显示：`current SSID(s): {iface=wlan0, ssid="he"}`；扫描结果含 `SSID: "DIRECT-auE1:ILCE-7C"` 但其 `ConnectAttempt: 0`；`WifiNetworkSuggestionsManager` 中 `dev.fiftyni.image` 的 suggestion 为旧 `DI1776D531`，`01:02:16` 新增 `configKey="DIRECT-auE1:ILCE-7C"WPA_PSK_dev.fiftyni.image--1--1`（说明 `refreshSuggestion` 已执行且用户密码已送达系统），但 `WifiClientModeImpl` 在 01:02 之后**没有任何 `CMD_START_CONNECT`**。因此不是密码错、也不是热点没开，而是**系统不愿从有互联网的家 Wi-Fi 切到无互联网热点**——`WifiNetworkSuggestion` 没有强制切换能力。这是 Android 12 的硬约束，参考项目 ALS/SC 用 `WifiNetworkSpecifier`（弹确认框）正是为此。
+
+补充实测：`adb shell cmd package resolve-activity -a android.settings.WIFI_ADD_NETWORKS` 能解析到 `com.android.settings/.Settings$WifiAddActivity`，但 `exported=false`；`am start` 实测抛 `SecurityException: ... not exported from uid 1000`，App 在 `01:42:14` 触发同样被拒（`Permission Denial ... from uid 10244`），回退 `ACTION_WIFI_SETTINGS` 后用户仍未切到相机热点（`current SSID` 仍为 `he`）。
+
+**用户决策（2026-12-30 17:44）**：「不行，还是连不上，你恢复 WifiNetworkSpecifier 试试」——即接受每次连接的系统确认框，换取能真正连上。按 `AGENTS.md` §5 步骤 2 检索到的可落地经验：SC `CameraConnectionController.requestWifiDirectNetwork`（`NetworkRequest.Builder().addTransportType(WIFI).removeCapability(INTERNET).setNetworkSpecifier(...)`、`withTimeoutOrNull(20s)`、`onAvailable` 保存并绑定 network）、ALS `releaseCameraWifi`（callback 必须保持注册，注销会释放请求并断开相机网络）、ALS `applyPreferredBand`（5GHz 优先严格匹配会失败，需能回退不限频段；A7C 热点在 2.4GHz 故直接不限频段）、本仓库 `HEAD` 原始 `requestCameraNetwork` 实现。不可借鉴：ALS 的 5GHz 强制与 `WifiConfiguration` 直连（Android 10+ 受限）。
+
+### 11.4 P0 后续：连接成功但拍摄一直转圈（2026-12-30 18:18）
+
+用户反馈「成功连接了，但点击拍摄一直在转圈」。真机取证（`screencap` 显示取景画面/参数栏正常、仅快门按钮 spinner；`dumpsys wifi` / `dumpsys connectivity` / `/proc/net/tcp`）：
+
+- `02:16:27.234` App 注册 `NetworkRequest 2396`（`Specifier: WifiNetworkSpecifier ... SSID Match pattern=LITERAL: DIRECT-auE1:ILCE-7C`），`02:16:32.473 ACQUIRE for [198 WIFI]`、`02:16:32.295` 相机热点 `setNetworkSelectionStatus ... ENABLED`，用户点系统确认框后进入取景。
+- `02:16:42.440` `setNetworkSelectionStatus: configKey="he"WPA_PSK ... ENABLED` —— **相机网络只存活约 10 秒就被系统切回家 Wi-Fi**；`dumpsys connectivity` 中 2396 仍在注册但 `activeRequest: null`。
+- 当前 `current SSID(s): {iface=wlan0,ssid="he"}`、`wlan0=192.168.2.209/24`（家网段）、`/proc/net/tcp` 无 15740(0x3D7C) 连接，App uid 10244 仅剩本地监听。**PTP/IP socket 已不存在**，取景画面/参数栏均为断网前缓存。
+- 断网后 `captureStill()` 的 S1/S2/释放/`refreshProperties`/PostView/备选 `RequestOneShooting` 各事务按 `CameraSession.timeout=5s` 逐个超时，累计可达约 1 分钟，故表现为「一直转圈」。荣耀 ROM 吞第三方 `Log.d` 与 `I/flutter`（`--pid=29994` 全 buffer 无业务日志），只能从系统侧取证。
+
+根因：`ConnectivityManager.requestNetwork(request, callback, timeoutMs)` 的三参重载会由**框架在超时后释放请求**（即便 `onAvailable` 已触发），网络随即被系统拆除并回落到有互联网的 `he`；SC 用的是**无 timeout 重载** `cm.requestNetwork(request, callback)`，callback 常驻注册，正是 ALS `releaseCameraWifi` 注释所指的约束。核对来源：SC `CameraConnectionController.kt:593`（无 timeout 重载）、ALS `MainActivity.java:501`（`only5g ? 15000 : 40000` 三参重载，属其短时用法，不可借鉴）。
+
+修复（P0 收尾，已完成）：native 改用无 timeout 重载 + 自管 `mainHandler.postDelayed` 加入超时（仅未 `onAvailable` 时注销 callback 并返回 `hotspot_missing`/`join_failed`），`onAvailable` 只 `cancelRequestTimeout()` 不注销 callback；`cancelRequestTimeout()` 新增。同时给 `CaptureController.captureStill()` 加可配置 `captureTimeout=30s` 总超时兜底与「拍摄超时：相机网络可能已断开，请重新连接相机 Wi-Fi 后重试」文案，避免链路再掉时无限转圈。回归 `protocol` 139/139、`app` 50/50（新增 1 条挂起序列测试）、`camera_platform` 11/11、analyze 无问题，APK 18:27 构建并覆盖安装。**待用户实机确认**：重新点热点输密码 → 系统确认框选连接 → 等待超过 1 分钟后确认 `current SSID` 仍是相机热点 → 点拍摄能出片/明确报错。确认后再进入 P1。
+
+
+
+### 11.5 P0 再后续：框架约 2 分钟回收相机网络（2026-12-30 02:57）
+
+用户「过一段时间掉了，提示取景失败，你截图看看」。截图：实时取景黑屏，中央 `取景失败：连接命令通道：SocketException: Connection timed out, host: 192.168.122.1, port: 15740`，参数栏全 `--`。真机时间线 `02:53:48.771` 注册 `NetworkRequest 2456` → `02:53:52.825` 连上相机热点 → `02:55:56.289` 系统切回 `he`（约 124 秒），当前 `current SSID: he`、无 15740 socket。§11.4 的无 timeout 重载修复有效（10s → 2min），但 `dumpsys wifi` 显示 `WifiNetworkFactory: mActiveSpecificNetworkRequest null` 而请求仍 `requested=true`，`mUserApprovedAccessPointMap` 保留 `dev.fiftyni.image=[AccessPoint: DIRECT-auE1:ILCE-7C, ...]`，即 ROM 回收无互联网 specifier 网络后回落到有互联网家 Wi-Fi；批准按 App+AP 持久，重复请求不应再弹框（ALS `releaseCameraWifi`「callback 常驻」经验仍适用，SC 无 timeout 重载仍为可借鉴来源）。
+
+修复（已完成，代码 + 单测 + 文档）：native 在 `onLost` 后 1.5s 用同一已批准 specifier 静默重新 `requestNetwork`（最多 5 次），Dart `LiveViewController` 在取景轮询 fatal 后带退避自动 `reconnect()` 重建 PTP 会话。回归 `app` 51/51、`camera_platform` 11/11、analyze 无问题，APK 装机。**待用户实机确认**：2 分钟节点是否自动抢回并恢复取景（可短暂黑屏）、是否不再弹确认框。此项通过后才进入 P1（`0xD213` 合焦门控）。
+
+
+### 11.6 分层保活与相机侧「不活跃关 Wi-Fi」（2026-12-31 03:19）
+
+用户决策「1-4 都要执行」，并追问「相机本身有没有防止关闭 wifi 的功能？我看他不活跃一会就会关闭，我需要在 app 活跃时阻止这个」。按 `AGENTS.md` §5 步骤 2 检索结论已写入 `design/03-external-reference-notes.md`「相机侧『不活跃自动关闭 Wi-Fi』定向检索」。三方事实：官方 `EnumWiFiPowerOffEnableStatus`(0xD296) `DISABLE=0`/`ENABLE=1`，`WiFiOffCommandUtil.sendWifiOffCommand` 在 `!= ENABLE` 时 Toast「常時接続がONです。」并**拒绝发断电命令**，官方只读不写该属性（机身菜单项，可写性待实测）；SC `0xCC08 WIFI_ON` / `0xCC09 CAMERA_STATUS` 的 BLE 唤醒与 `idle polling 3.5s`；ALS 明确 **A7C 无 CC08/CC09**，BLE 唤醒不可用。故 App 侧可落地的是周期性 PTP 会话活动 + 读 0xD296 呈现状态，绝不发 `0xD2E8`。
+
+| 层 | 措施 | 来源 / 核实状态 |
+|---|---|---|
+| 链路层 | ① `WifiLock`（`WIFI_MODE_FULL_LOW_LATENCY`，连上 acquire、解绑/引擎分离 release），补上原有的 MulticastLock | Android API，非参考项目结论 |
+| 系统层 | ② 网络状态哨兵：4s 断言 `currentWifiSsid()`，**仅真掉线时** `scheduleReacquire()`；健康时绝不重发 `requestNetwork`（03:12:42 实测重复请求会再弹 `NetworkRequestDialogActivity`） | 用户「间隔 ping」直觉的合理内核；03:12 真机证伪「批准持久不再弹框」 |
+| 兜底 | ③ 保留 `onLost` 重抢 + `LiveViewController` fatal 后带退避 `reconnect()` | §11.5 |
+| 诊断 | ④ `detail` 加 `lease=<dhcpInfo.leaseDuration>` 与 `wifiLock=`；下次掉线看 `IpClient`/`DhcpClient` 续租日志，验证/排除 120s DHCP 租约假设 | 待实测 |
+| **相机侧（新增）** | `LiveViewController.keepAliveInterval=3.5s` 周期性 `refreshProperties()`（`SDIO_GetAllExtDevicePropInfo`）+ 读 `0xD296` 暴露 `alwaysConnected`，OFF 时日志提示去机身菜单开启「常时连接」；**不写** 0xD296、**不发** 0xD2E8 | SC idle polling 3.5s / 官方取景流 / `WiFiOffCommandUtil`，A7C 相关均已核实 |
+
+代码：`CameraPlatformPlugin.kt`（`acquireWifiLock`/`releaseWifiLock`/`startNetworkSentinel`/`stopNetworkSentinel`/`dhcpLeaseSeconds`，常量 `SENTINEL_INTERVAL_MS=4000`）、`app/lib/data/live_view_controller.dart`、`app/test/live_view_test.dart` 新增 keep-alive 测试。回归 `protocol` 139/139、`app` 52/52、`camera_platform` 11/11、analyze 无问题，APK 构建并装机无崩溃（dex 已校验 `acquireWifiLock`/`startNetworkSentinel`/`SENTINEL_INTERVAL_MS`）。**待用户实机确认**：连上后保持数分钟，看 2 分钟节点是否自动抢回、`lease` 值、相机 LCD 是否还提示连接结束；`alwaysConnected=false` 时按提示去机身菜单开启「常时连接」。确认后进入 P1。

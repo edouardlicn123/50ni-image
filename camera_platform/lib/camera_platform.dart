@@ -15,8 +15,9 @@ class CameraPlatform {
 
   /// Event channel carrying Wi-Fi availability transitions for reconnect logic.
   ///
-  /// Events are maps with a `type` key: `available` / `lost` / `unavailable`.
-  /// No SSID, BSSID or other identifying data is emitted.
+  /// Events are maps with a `type` key: `available` / `lost` from the Wi-Fi
+  /// watcher, plus `camera_ready` / `reacquire_exhausted` from the native
+  /// recovery ladder. No SSID, BSSID or other identifying data is emitted.
   static const EventChannel networkEvents =
       EventChannel('dev.fiftyni.image/camera_network_events');
 
@@ -51,6 +52,55 @@ class CameraPlatform {
     return ok ?? false;
   }
 
+  /// Reads the remembered WPA2 password for [ssid], or `null` when none was
+  /// saved. An empty string means an open network was explicitly remembered.
+  static Future<String?> readWifiPassword(String ssid) {
+    return channel.invokeMethod<String>(
+      'readWifiPassword',
+      <String, Object>{'ssid': ssid},
+    );
+  }
+
+  /// Remembers the password used to join [ssid] (empty for an open network).
+  static Future<bool> saveWifiPassword(String ssid, String password) async {
+    final ok = await channel.invokeMethod<bool>(
+      'saveWifiPassword',
+      <String, Object>{'ssid': ssid, 'password': password},
+    );
+    return ok ?? false;
+  }
+
+  /// Forgets the remembered password for [ssid].
+  static Future<bool> clearWifiPassword(String ssid) async {
+    final ok = await channel.invokeMethod<bool>(
+      'clearWifiPassword',
+      <String, Object>{'ssid': ssid},
+    );
+    return ok ?? false;
+  }
+
+  /// Forgets the remembered password for [ssid] **and** the abandoned legacy
+  /// keys (`suggestion_ssid` / `suggestion_password`).
+  ///
+  /// Used by the "忘记相机密码" action: clearing only the current key would
+  /// let the next launch migrate the old password back.
+  static Future<bool> clearWifiPasswordIncludingLegacy(String ssid) async {
+    final ok = await channel.invokeMethod<bool>(
+      'clearWifiPassword',
+      <String, Object>{'ssid': ssid, 'includeLegacy': true},
+    );
+    return ok ?? false;
+  }
+
+  /// The SSID the phone is currently connected to, or `null` when it cannot
+  /// be determined (Wi-Fi off, permission missing, unknown SSID).
+  ///
+  /// Used to verify that the phone still sits on the camera hotspot before a
+  /// reconnect handshake.
+  static Future<String?> getCurrentWifiSsid() {
+    return channel.invokeMethod<String>('getCurrentWifiSsid');
+  }
+
   /// Binds the process to the currently connected Wi-Fi network so that all
   /// `dart:io` sockets (PTP/IP command + event) stay on that link instead of
   /// falling back to cellular when the camera AP has no internet.
@@ -62,23 +112,83 @@ class CameraPlatform {
     return ok ?? false;
   }
 
-  /// Requests Android to join [ssid] (with optional WPA2 [password]) via
-  /// `WifiNetworkSpecifier`, then binds the process to the granted network.
+  /// Requests Android to join [ssid] (with optional WPA2 [password]) and binds
+  /// the process to the granted network.
   ///
-  /// Returns `true` when the network became available and was bound; `false`
-  /// when the user cancelled or the request timed out / was unavailable.
-  /// [timeoutMs] is bounded on the native side.
-  static Future<bool> requestCameraNetwork({
+  /// Native side first reuses an already-saved Wi-Fi config (silent), then
+  /// falls back to `WifiNetworkSpecifier` which forces the switch to a
+  /// no-internet camera hotspot. That path shows Android's "connect to this
+  /// network?" sheet; it is the only third-party API able to leave an
+  /// internet-capable Wi-Fi on Android 12, which the user accepted after the
+  /// suggestion-only path proved unable to connect. [timeoutMs] is bounded on
+  /// the native side.
+  static Future<CameraNetworkJoinOutcome> requestCameraNetwork({
     required String ssid,
     String? password,
-    int timeoutMs = 20000,
+    int timeoutMs = 60000,
   }) async {
-    final ok = await channel.invokeMethod<bool>(
+    final raw = await channel.invokeMethod<dynamic>(
       'requestCameraNetwork',
       <String, Object>{
         'ssid': ssid,
         if (password != null && password.isNotEmpty) 'password': password,
         'timeoutMs': timeoutMs,
+      },
+    );
+    if (raw is Map) {
+      final ok = raw['ok'] == true;
+      final detail = raw['detail'] as String?;
+      final reason = ok
+          ? WifiJoinFailure.none
+          : switch (raw['reason']) {
+              'hotspot_missing' => WifiJoinFailure.hotspotMissing,
+              'join_failed' => WifiJoinFailure.joinFailed,
+              'auth_failed' => WifiJoinFailure.authFailed,
+              _ => WifiJoinFailure.timeout,
+            };
+      // The native side reports the confirmed authentication failure and the
+      // consecutive failure count inside the diagnostic string; newer builds
+      // also send them as dedicated fields.
+      final authError = (raw['authError'] as int? ??
+              _detailInt(detail, 'authError') ??
+              0) ==
+          1;
+      final attempts =
+          raw['attempts'] as int? ?? _detailInt(detail, 'attempts') ?? 0;
+      return CameraNetworkJoinOutcome(
+        ok: ok,
+        reason: reason,
+        detail: detail,
+        authError: authError || reason == WifiJoinFailure.authFailed,
+        attempts: attempts,
+      );
+    }
+    // Compatibility with an older native side that returned a plain bool.
+    return CameraNetworkJoinOutcome(
+      ok: raw == true,
+      reason: raw == true ? WifiJoinFailure.none : WifiJoinFailure.timeout,
+    );
+  }
+
+  /// Opens the system "add Wi-Fi network" screen once so [ssid] becomes a
+  /// regular saved network.
+  ///
+  /// Kept for reference only: the connection UI no longer calls it.
+  ///
+  /// A suggestion alone cannot force Android 12 to leave an internet-capable
+  /// Wi-Fi for a no-internet camera hotspot. This is a user-initiated, one-time
+  /// registration (a settings screen, **not** the per-tap bottom-sheet
+  /// confirmation that `WifiNetworkSpecifier` shows); later joins reuse the
+  /// saved config silently. Returns whether the system UI was launched.
+  static Future<bool> openWifiAddNetworks({
+    required String ssid,
+    String? password,
+  }) async {
+    final ok = await channel.invokeMethod<bool>(
+      'openWifiAddNetworks',
+      <String, Object>{
+        'ssid': ssid,
+        if (password != null && password.isNotEmpty) 'password': password,
       },
     );
     return ok ?? false;
@@ -133,6 +243,23 @@ class CameraPlatform {
     return ok ?? false;
   }
 
+  /// SSIDs whose camera password this app remembers.
+  ///
+  /// Used as a fallback when the scan cache is stale and does not list the
+  /// camera hotspot: the system specifier finds the access point by itself, so
+  /// the app must not demand a fresh scan before trying a known SSID.
+  static Future<List<String>> listRememberedSsids() async {
+    final raw = await channel.invokeMethod<dynamic>('listRememberedSsids');
+    if (raw is! List) return const <String>[];
+    return raw.whereType<String>().where((s) => s.isNotEmpty).toList();
+  }
+
+  /// BSSID of the camera access point seen during the last successful join.
+  static Future<String?> cameraBssid() async {
+    final raw = await channel.invokeMethod<dynamic>('cameraBssid');
+    return raw is String && raw.isNotEmpty ? raw : null;
+  }
+
   /// Lists visible Wi-Fi SSIDs sorted by signal strength.
   ///
   /// Expected failures (permission denied, location services off, Wi-Fi off)
@@ -150,9 +277,11 @@ class CameraPlatform {
         final ssid = item['ssid'];
         if (ssid is! String || ssid.trim().isEmpty) continue;
         final rssi = item['rssi'];
+        final bssid = item['bssid'];
         networks.add(WifiNetworkInfo(
           ssid: ssid,
           rssi: rssi is int ? rssi : 0,
+          bssid: bssid is String ? bssid : '',
         ));
       }
     }
@@ -178,12 +307,71 @@ class CameraPlatform {
   }
 }
 
+/// Why joining the camera hotspot failed; `none` means success.
+enum WifiJoinFailure {
+  none,
+  /// The target SSID was not in the latest scan results.
+  hotspotMissing,
+  /// The hotspot was visible but Android never switched to it (typically a
+  /// wrong or stale password / saved network config).
+  joinFailed,
+  /// The supplicant confirmed an authentication failure: the password is
+  /// wrong and has to be entered again.
+  authFailed,
+  timeout,
+  /// Another join was already running.
+  busy,
+}
+
+/// Reads an integer field out of the native diagnostic string.
+int? _detailInt(String? detail, String key) {
+  if (detail == null) return null;
+  final match = RegExp('(^|\\s)$key=(-?\\d+)').firstMatch(detail);
+  if (match == null) return null;
+  return int.tryParse(match.group(2)!);
+}
+
+/// Result of [CameraPlatform.requestCameraNetwork].
+class CameraNetworkJoinOutcome {
+  const CameraNetworkJoinOutcome({
+    required this.ok,
+    this.reason = WifiJoinFailure.none,
+    this.detail,
+    this.authError = false,
+    this.attempts = 0,
+  });
+
+  final bool ok;
+  final WifiJoinFailure reason;
+
+  /// Native diagnostic facts (`saved` / `suggestion` / `visible` / `current`).
+  /// Honor/EMUI drops third-party `Log.d`, so these are surfaced in Dart.
+  final String? detail;
+
+  /// Whether the supplicant confirmed an authentication failure, i.e. the
+  /// password is wrong and has to be entered again.
+  final bool authError;
+
+  /// Consecutive failed joins for the same SSID.
+  final int attempts;
+}
+
 /// A Wi-Fi network reported by [CameraPlatform.scanWifiNetworks].
 class WifiNetworkInfo {
-  const WifiNetworkInfo({required this.ssid, required this.rssi});
+  const WifiNetworkInfo({
+    required this.ssid,
+    required this.rssi,
+    this.bssid = '',
+  });
 
   final String ssid;
   final int rssi;
+
+  /// BSSID of the access point, when the platform reported it.
+  ///
+  /// The camera hotspot name may change (`DIRECT-<random>:<model>`) while the
+  /// BSSID stays the same, so it is a second identity for the camera.
+  final String bssid;
 
   @override
   String toString() => 'WifiNetworkInfo($ssid, $rssi)';

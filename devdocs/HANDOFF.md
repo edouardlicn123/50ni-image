@@ -1,9 +1,15 @@
-# HANDOFF —— 交接文档（2026-12-30）
+# HANDOFF —— 交接文档（2026-12-31）
 
 > 面向下一位接手者（人或 AI）。先读 `AGENTS.md` 与 `devdocs/PROGRESS.md`，再读本文。
-> 本文描述**截至 2026-12-30 16:50 的现场**（含 M2/M3 真机进展、M4 协议层 + App 层实现、两次 M4 真机实测与 D31 定位、最新 debug APK 已装机；早期实验代码清理记录保留在 §2）；进度真相源仍是 `devdocs/PROGRESS.md`。
+> 本文描述**截至 2026-12-31 的现场**（含 M2/M3 真机进展、M4 协议层 + App 层实现、两次 M4 真机实测与 D31 定位、最新 debug APK 已装机；早期实验代码清理记录保留在 §2）；进度真相源仍是 `devdocs/PROGRESS.md`。
 
 ## 0. 一句话现状
+
+- **「点探测相机卡住」已定位并修复（2027-01-01，决策 D40）**：用户反馈点「探测相机」失败后卡住。取证发现系统确认框（`com.android.settings/.wifi.NetworkRequestDialogActivity`）被关掉后，**框架不回调 `onUnavailable()`**，App 空等满 60 s（界面全灰、按钮禁用），且超时文案让用户去点一个**根本不存在的「连接」按钮**（弹框在相机没开机时写「找不到设备」+「取消/重试」）。修复：Dart 让连接调用与「取消信号」赛跑（回前台 = 确认框被关，6 s 后复查是否已在相机热点），取消**不算失败**（不清密码）；原生把「截止时间到且热点可见」单独报 `timeout`；文案改成说人话。离线全绿（app 74 / plugin 16），**真机已验证**：关框后立刻回到可操作状态。详见 `design/05` §16。
+- **三横线菜单已改成底部导航栏（2027-01-01，决策 D39）**：用户要求把连接页右上角的三横线菜单改成底部按钮，在「底部三按钮条」与「真·底部标签栏」两案中选定后者。新增 `app/lib/home_shell.dart`：`HomeShell` 持有全 App **唯一** 的 `Scaffold`，标题栏标题随栏目变（`连接相机` / `设置` / `常见问题`），底部是 Material 3 `NavigationBar` 三目的地「主页 / 设置 / 常见问题」；`ConnectPage` / `SettingsPage` / `FaqPage` 去掉各自的 `Scaffold` 与标题栏、降级为栏目内容，三横线菜单与 `_onMenuSelected` 整体移除。连接栏目常驻（切走再回来不重跑探测），设置/FAQ 惰性构建，取景页仍是全屏 route（底栏不出现）。离线全绿（app 72 / protocol 142 / plugin 16 / replay 9 / device 5），**真机 5 条验收待用户回填**（见 `design/08` §4.2）。
+- **拍摄提速已实施（2027-01-01，决策 D38）**：用户反馈「拍摄照片的速度太慢了」。把一次拍摄拆成分段预算后，消掉三处与「拍到」无关的固定开销：固定 **900 ms 半按盲等**改为 **`0xD213` 合焦门控**（`design/03` D31 条目早有结论但代码未实施；缓存已合焦立即按 S2，否则 220 ms 后每 110 ms 轮询，上限 600 ms / 4 次探测，**只会更快不会更慢**）；拍后诊断属性刷新**后置**到预览之后；PostView 探测 200→100 ms、下载分片 512 KB→1 MiB；并加**两阶段反馈**（快门释放即显示「已拍摄 · 正在取预览…」，预览到手再补「已拍摄 · 预览 N KB」）。新增分段耗时埋点 `[cap] 拍摄时序：合计 N ms（基线快照…、合焦门控…、PostView获取…）`，下次真机复测用 `adb logcat | findstr "[cap]"` 就能知道慢在哪一段。离线全绿（app 72 / protocol 142 / camera_platform 16 / replay 9 / device 5），新 APK 已装机（00:33:03）。详见 `design/07`。
+- **真机两个问题已定位并修复（2027-01-01，决策 D37）**：用户反馈「①需要点两次才能发现相机 ②连不上」。取证结论：`DI1776D531` 是框架给本 App 网络请求的**内部 configKey**（相机热点真实 SSID 仍是 `DIRECT-auE1:ILCE-7C`，**不用改 SSID**）；系统扫描缓存会过期十分钟（`Age(sec)=613`）而旧实现只读一次 → 原生扫描改为轮询式；`probeCamera` 在扫描为空时改用**已记住的相机 SSID** 直接发起连接，**第一次点按就应当连上**；密码框关闭输入法自动更正并加「显示密码」开关（真机出现过 `fUp6t9me` 被存成 `fUp6T9me`）。离线全绿（app 71 / plugin 16 / protocol 139 / replay 9 / device 5），新 APK 已装机，**真机复测待用户**（需相机热点开启）。详见 `design/05` §15。
+- **连接体验重设计已实施（2026-12-31，决策 D32，待真机验收）**：按 `devdocs/design/05-connection-experience-redesign.md` 一次做完原生层 → 平台 API → Dart 状态机 → UI → 文案：真一键探测（唯一相机热点自动加入并握手）、密码记忆修复（输入即保存、`suggestion_*` 旧键迁移、确证密码错自动要求重输、菜单「忘记相机密码」双键清除）、重抢退避 1.5→3→6→12→24 s 并在达上限后发 `reacquire_exhausted`、切网/回前台清残留地址、界面改为「默认收起的状态条 + 右上角三横线菜单 + 展开后上列三圆角矩形 + 常显热点列表 + 底部统一长条连接键」，并删除「在系统设置登记一次」整条调用链。离线全绿（`protocol` 139 / `replay` 9 / `device` 5 / `app` 63 / `camera_platform` 15），`flutter analyze` 无问题，`flutter build apk --debug` 通过并已于 2026-12-31 12:15 `adb install -r` 装机（GIA-AN00，启动无崩溃，界面三项已目视确认）；**连接链路真机未验**。**真机 7 条验收见 `design/05` §9**：点「连接」一次成功 / 故意输错密码自动重输 / 不点系统确认框等超时后密码仍在 / 重启 App 密码仍在 / 菜单「忘记相机密码」生效且无提示 / 5 分钟内确认框不反复弹 / 启动默认收起。其中「supplicant 认证失败广播在荣耀 Android 12 能否收到」为 C 待实测，收不到则自动走「同 SSID 连续第 2 次失败按密码错处理」兜底。
 
 - **已提交并验证**：M1（协议核心 M1-1～M1-6）全部完成，在真机 A7C（固件 2.03）上跑通「持久 GUID 握手 → `GetDeviceInfo` → `0x9209 [0]` 属性表 97 项 → `0xC203` 事件」（M1 收尾时为 `56842a9`，协议包当时 87 单测；当前最新见 §7 最新条，protocol 133 / 全仓库 Dart 193（protocol 133 / replay 9 / device 5 / app 39 / camera_platform 7）+ Python 23 全绿）。
 - **原未提交实验代码已清理提交**：B2 ②卡内枚举 / ③删除 / ④录像键 与 `0x9209 [1]` 增量布局所用的会话 API、`PtpObjectInfo`、`CameraDiagnostics` 已补单测、同步 `FakeCamera` 并提交；`connect_page.dart` 已去掉临时的 `runExperiments: true`（默认 false，常规连接不触发实验/删除）；全仓库回归通过（Dart 125 + Python 23）。**实验结论本身仍未闭环**（见下条与 §3）。
@@ -20,11 +26,11 @@
 
 | 范围 | 内容 | 证据 |
 |---|---|---|
-| M0 底座 | `LICENSE`/`NOTICE`、Flutter 工程骨架（`app/` + `packages/protocol`、`protocol_replay`、`device`、`camera_platform`）、`docs/spec/` 8 篇、`tools/`（`pcap2fixture.py`/`redact.py`/`synth_capture.py` 等 23 单测）、回放引擎 `protocol_replay`（9 单测） | 提交 `0ca8de7`、`9fbcf89`、`e848d81`、`e098a1b` 等 |
+| M0 底座 | `LICENSE`/`NOTICE`、Flutter 工程骨架（`app/` + `packages/protocol`、`protocol_replay`、`device`、`camera_platform`）、协议规格 8 篇（**已迁出至 `G:\git\sony-camera-protocol`**）、`tools/`（`pcap2fixture.py`/`redact.py`/`synth_capture.py` 等 23 单测）、回放引擎 `protocol_replay`（9 单测） | 提交 `0ca8de7`、`9fbcf89`、`e848d81`、`e098a1b` 等 |
 | M1-1～M1-4 | 帧/包编解码、`SocketTransport`、`FrameChannel`、`TransactionEngine`（串行、DataIn/Out、幂等重试、tid 校验）、`EventChannel`、`Handshake`、`CameraSession` 状态机（`ptp`/`remoteControl`/`contentsTransfer` 三路径）、`DeviceInfo` 303B 解码 | `protocol` 87 单测；真机日志见 `PROGRESS.md` §7 |
 | M1-5 | `DevicePropCode` 139 行属性表、`property_codec.dart`（`0x9209` 数据集 + `0x9205` 值）、`DevicePropertySet`、`A7cProfile`/`CameraCapabilities` | 真机 `0x9209 [0]` 3626B / 97 项（参考表命中 81 + 表外 16；`GetSet=1` 48、启用可写 31）；golden `packages/protocol/test/fixtures/a7c_2.03_properties.bin`（LiveView URL 查询串脱敏） |
 | M1-6 | `GuidStore`（Android 走 `camera_platform` 的 SharedPreferences `fifty_ni_image` / `initiator_guid`）、`Pairing`/`PairingGuidance`、连接页掩码 GUID 与配对引导 | 真机重启复用同一 GUID `9394…e776` 直接完成握手 |
-| 关键实测事实 | 本机 2.03 **免配对**（随机/持久 GUID 直接 `InitCommandAck`）；`0x9209` 数据带 8B 头（`u32 recordCount + u32 reserved`）；`GetDeviceInfo.devicePropertiesSupported=0`，属性全走 SDIO 扩展；主动事件 tid=`0xFFFFFFFF` | `docs/spec/01/02/04/05/06`、`docs/A7C_CAPABILITY.md`、`PROGRESS.md` D16–D20 |
+| 关键实测事实 | 本机 2.03 **免配对**（随机/持久 GUID 直接 `InitCommandAck`）；`0x9209` 数据带 8B 头（`u32 recordCount + u32 reserved`）；`GetDeviceInfo.devicePropertiesSupported=0`，属性全走 SDIO 扩展；主动事件 tid=`0xFFFFFFFF` | `G:\git\sony-camera-protocol\docs\`（对应 01/02/04/05/06 主题）、`docs/A7C_CAPABILITY.md`、`PROGRESS.md` D16–D20 |
 
 里程碑状态：**M1 完成**；M0 进行中（M0-1 ① 通过、②③④ 未闭环，M0-3 工具完成待实测 fixture，B2/B3 余项等用户）；**M2 实现完成**（真机验收 1/3）；**M3 实现完成**（真机已见取景画面，帧率/模式跟随/回前台待验）；**M4 实现完成**（App 层已接入，离线全绿，真机未验）；M5～M7 未开始。
 
@@ -62,7 +68,7 @@
 
 | 实验 | 做法 | 观察 | 判断 |
 |---|---|---|---|
-| `0x9209 [1]` 初始（diag5/6/7） | 握手完成后直接 `SDIO_GetAllExtDevicePropInfo [1]` | `0x2001 OK`，DataIn **2805B** = 8B 头（`recordCount=89, reserved=0`）+ 89 条记录，解析耗尽；之后再调（无变化时）返回 **8B**（`recordCount=0, reserved=0`） | ✅ **`[1]` 与 `[0]` 同样带 8 字节头**，只返回变化的属性（无变化 0 条）。已回填 `docs/spec/05` |
+| `0x9209 [1]` 初始（diag5/6/7） | 握手完成后直接 `SDIO_GetAllExtDevicePropInfo [1]` | `0x2001 OK`，DataIn **2805B** = 8B 头（`recordCount=89, reserved=0`）+ 89 条记录，解析耗尽；之后再调（无变化时）返回 **8B**（`recordCount=0, reserved=0`） | ✅ **`[1]` 与 `[0]` 同样带 8 字节头**，只返回变化的属性（无变化 0 条）。已回填当时的 `docs/spec/05`（现见 `G:\git\sony-camera-protocol\docs\05-device-properties.md`） |
 | `SDIO_SetContentsTransferMode(2,1,0)`（diag5/6） | remoteControl 会话就绪后发送（`selectType=2 REMOTE_DEVICE, mode=1 ON, additionalInfo=0`） | `0x2001 OK`；稍后收到 `0xC203 SDIE_ObjectPropChanged tid=0xFFFFFFFF params=[0]`；`0x9209 [1]` 返回 1 条，`0xD295 ContentsTransferEnableStatus` 从 0 → **1**；结束时 `(2,0,0)` 关闭也是 `0x2001 OK` | ✅ 该模式切换被相机接受并生效（注意：diag1 用 `(1,1,0)` 返回 `0x2013`；要用 `selectType=2`） |
 | 卡内枚举（diag4/6） | 内容传输模式开启后调 `GetStorageIDs(0x1004)`、`GetObjectHandles(0x1007)`（storage 试 `0`、`0x80000001`、`0x00010001`）、`GetNumObjects(0x1006)` | 全部 `0x2013 StoreNotAvailable`，DataIn 0B；diag4 另试 `(2,1,0)` 前枚举同样失败；diag6 还看到属性刷新后累计 96 项（原 97 项中少 1 项） | ❓ **未闭环**：模式已开仍拿不到存储。可能原因：会话角色/时序（需在 `contentsTransfer` 会话或模式切换后新开会话？）、相机当前拍摄模式（见录像键实验）或需要 `0xC20C/0xC20D` 等事件/其他准备步骤；待对照参考实现 `ContentsTransferModeSetter`/`EnumResponseCode` 与 B3 抓包 |
 | 删除（diag6） | `DeleteObject(0x100B, params=[0xFFFFFFFF])` 纯能力探测 | 等待 5s 超时 `0x2017`（TransactionException timeout），无响应 | ❓ 未得出「是否支持删除」结论；探测句柄 `0xFFFFFFFF` 可能让相机不应答，应用真实对象句柄测（且先能枚举） |
@@ -136,7 +142,7 @@
 | 用户确认 | **相机没有拍出照片**：无快门声、回放无新图、相机无错误提示；相机自身屏幕一直显示实时取景 |
 
 **结论与纠正**
-- 16:34 那次“实拍成功出片”只有控制命令响应 OK，并没有用户确认相机出片；D30 记录的“A7C 不置 `0xD215` bit15”**证据不成立**（当时根本没拍出照片，`0xD215=0x0000` 是正确状态）。`docs/spec/07` 已同步更正。
+- 16:34 那次“实拍成功出片”只有控制命令响应 OK，并没有用户确认相机出片；D30 记录的“A7C 不置 `0xD215` bit15”**证据不成立**（当时根本没拍出照片，`0xD215=0x0000` 是正确状态）。当时的 `docs/spec/07` 已同步更正（现见 `G:\git\sony-camera-protocol\docs\10-hardware-and-verification.md` 的核实状态节）。
 - 当前阻塞排序：① 遥控快门不生效（最高优先，先让相机真的拍出照片）；② 取景 `GetObject(0xFFFFC002)` 长时间 `AccessDenied`（按快门前就发生，与 PostView 无关）；③ PostView；④ 录像键（2026-12-29 实验同样“命令 OK 无动作、`0xD21D` 始终 0”，**与①同症状，应一起查**）。
 - 官方 App 反编译源码（`/home/edo/imedecode/decompiled/sources/com/sony/playmemories/mobile/ptpip/`，只读事实，禁止拷代码进仓库）核对结果：
   - 快门编码与我们一致：`SDIO_ControlDevice (0x9207)`，params `[controlCode]`（`0xD2C1` S1 / `0xD2C2` S2 / `0xD2C7` RequestOneShooting / `0xD2C8` MovieRecButton），DataOut `u16 LE`，`Down=2`、`Up=1`（`base/transaction/SDIO_ControlDevice.java`、`EnumControlValue.java`、`PtpIpClient.pressButton/releaseButton`）。
@@ -156,7 +162,7 @@
 
 1. `git pull`（`origin/main` 应为本次文档提交之上的最新；本次提交含 D31 诊断日志 + 文档）→ 读 `AGENTS.md`、`devdocs/PROGRESS.md`（D30/D31 与 §7 最新条）、本文 §3.7～§3.9。
 2. **当前唯一主线：查“遥控快门不生效”**（见 §3.9）。相机用户侧正常实时取景，但 `S2 响应 0x2001` 后无快门声/无照片/无错误；录像键也是同症状。先按 §3.9 假设 1→5 排查（相机拍摄条件 → 会话/模式 → `RequestOneShooting`/长半按 → 事件确认 → 取景 AccessDenied）。**不要先改 PostView**：目前没有任何一次成功拍出照片的真机样本，PostView 现象都是“没照片所以没预览”。
-3. 找到能真机拍出照片的控制序列后：① 恢复/验证 `0xD215` 事件驱动的 PostView（官方 App 事实见 §3.9：`0xD215` bit15 变化 → `GetObjectInfo(0xFFFFC001)` → `GetPartialObject` 512KiB 分片 → 完成/取消 `SDIO_FreeObjectHandle (0x920C)`；我们当前是 200ms 轮询 GetObjectInfo，可保留为兜底但应与 `0xD215` 一致）；② 再验录像 10s 起停、参数面板改 3 项；③ 回填 `docs/spec/05/07` 与 `PROGRESS.md` M4 行。
+3. 找到能真机拍出照片的控制序列后：① 恢复/验证 `0xD215` 事件驱动的 PostView（官方 App 事实见 §3.9：`0xD215` bit15 变化 → `GetObjectInfo(0xFFFFC001)` → `GetPartialObject` 512KiB 分片 → 完成/取消 `SDIO_FreeObjectHandle (0x920C)`；我们当前是 200ms 轮询 GetObjectInfo，可保留为兜底但应与 `0xD215` 一致）；② 再验录像 10s 起停、参数面板改 3 项；③ 回填 `G:\git\sony-camera-protocol\docs\05-device-properties.md` / `07-liveview.md`、`08-media-transfer.md` 与 `PROGRESS.md` M4 行。
 4. 手机上的 APK：2026-12-30 16:37 debug 包（含 D31 诊断日志，`lastUpdateTime 16:37`）。`adb logcat -d --pid=$(adb shell pidof dev.fiftyni.image) | grep 'flutter :'` 可直接取 `[cap]`/`[live]` 日志（先 `adb logcat -c` 再复测更干净）。
 5. 暂时无法上真机时：不要空等——可先读官方 App 反编译中 `button/`、`liveview/`、`initialization/` 相关类核对请求级差异（只记协议事实），或做 M5 设计预备（`GetStorageIDs`/`GetObjectHandles` 此前 `0x2013` 未闭环，需等智能控制模式可用后重测）。
 6. 改代码后按 §5 命令跑全仓库离线回归并更新 `PROGRESS.md` 指标；需要新 APK 时由当前有构建环境的机器构建（本机 `/tmp/50ni-build` 副本与缓存仍在；若换机按 §5 重建）。
@@ -195,6 +201,6 @@ export NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1
 ## 6. 参考与红线
 
 - 协议事实只读参考：`/home/edo/imedecode/decompiled/sources/com/sony/playmemories/mobile/ptpip/`（`base/packet/EnumOperationCode.java`、`EnumResponseCode.java`、`EnumEventCode.java`、`base/transaction/SDIO_ControlDevice.java`、`SDIO_SetContentsTransferMode.java`、`mtp/ContentsTransferModeSetter.java`、`ptpipremotecontrol/controller/shoot/mode/MovieRecMode.java` 等）与 `/home/edo/imedecode/docs/PTP_IP_PROTOCOL.md`。
-- **clean-room 红线**：反编译产物/源码片段不得进仓库或提交；只把「协议事实」写进 `docs/spec/`、`docs/A7C_CAPABILITY.md`。
+- **clean-room 红线**：反编译产物/源码片段不得进仓库或提交；协议事实统一整理在 `G:\git\sony-camera-protocol`（见 `AGENTS.md` §7.3），本仓库只保留 `docs/A7C_CAPABILITY.md` 等决策与能力文档。
 - 进度只写 `devdocs/PROGRESS.md`；文档维护约定见 `AGENTS.md`。
 - 不要提交 `captures/` 原始抓包、真实 GUID/序列号/LiveView URL 查询串（脱敏见 `tools/redact.py`）。

@@ -211,7 +211,7 @@ class CameraDiagnostics {
     _log('GetStorageIDs → ${_fmt(idsRes)} DataIn=${idsRes.data.length}B'
         '${idsRes.data.isNotEmpty && idsRes.data.length <= 64 ? ' ${_hex(idsRes.data)}' : ''}');
     if (!idsRes.isOk && allowModeSwitch) {
-      final sw = await session.setContentsTransferMode(selectType: 2);
+      final sw = await session.setContentsTransferMode(mode: 1, selectType: 2);
       _log('SDIO_SetContentsTransferMode(2,1,0) → ${_fmt(sw)}');
       await Future<void>.delayed(pollStep);
       idsRes = await _raw(

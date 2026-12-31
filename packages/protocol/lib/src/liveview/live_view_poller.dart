@@ -15,7 +15,10 @@ typedef LiveViewFetcher = Future<Uint8List> Function();
 class LiveViewPoller {
   LiveViewPoller({
     required this.fetchPayload,
+    this.shouldFetch,
+    this.isTransientError,
     this.interval = const Duration(milliseconds: 33),
+    this.transientBackoff = const Duration(milliseconds: 200),
     this.maxConsecutiveErrors = 15,
     DateTime Function()? clock,
     this.onLog,
@@ -24,7 +27,19 @@ class LiveViewPoller {
         _controller = StreamController<LiveViewFrame>.broadcast(sync: true);
 
   final LiveViewFetcher fetchPayload;
+
+  /// Optional gate checked before each fetch (e.g. `0xD221 LiveViewStatus ==
+  /// 1`). When it returns false, the poller waits [interval] without sending
+  /// a request or consuming the consecutive-error budget.
+  final bool Function()? shouldFetch;
+
+  /// Identifies camera-busy / transient failures (e.g. `AccessDenied 0x200f`
+  /// or a single timed-out frame). These back off without consuming the
+  /// fatal consecutive-error budget, so a busy camera does not kill LiveView.
+  final bool Function(Object error)? isTransientError;
+
   final Duration interval;
+  final Duration transientBackoff;
   final int maxConsecutiveErrors;
   final DateTime Function() clock;
   final void Function(String line)? onLog;
@@ -86,6 +101,11 @@ class LiveViewPoller {
     try {
       while (_running) {
         final started = clock();
+        if (shouldFetch != null && !shouldFetch!()) {
+          final wait = interval - clock().difference(started);
+          if (wait > Duration.zero) await _delay(wait);
+          continue;
+        }
         try {
           final payload = await fetchPayload();
           if (!_running) break;
@@ -94,6 +114,13 @@ class LiveViewPoller {
           _frames++;
           _publish(frame);
         } catch (e) {
+          if (isTransientError?.call(e) ?? false) {
+            _lastError = e;
+            if (!_running) break;
+            _log('取景帧暂不可用（退避 ${transientBackoff.inMilliseconds}ms）：$e');
+            await _delay(transientBackoff);
+            continue;
+          }
           _consecutiveErrors++;
           _lastError = e;
           if (!_running) break;

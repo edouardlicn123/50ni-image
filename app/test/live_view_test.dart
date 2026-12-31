@@ -48,6 +48,13 @@ DevicePropertySet _goldenProps({int battery = 71}) => DevicePropertySet(
       ],
     );
 
+DevicePropertySet _propsWithAlwaysConnected(int value) => DevicePropertySet(
+      <DevicePropertyRecord>[
+        ..._goldenProps().records,
+        _intProp(DevicePropCode.wifiPowerOffEnableStatus, value),
+      ],
+    );
+
 class _FakeSession implements LiveSession {
   _FakeSession({
     DevicePropertySet? properties,
@@ -116,8 +123,25 @@ class _FakeSession implements LiveSession {
       throw UnimplementedError('live view fake does not fetch partial objects');
 
   @override
+  Future<TransactionResult> freeObjectHandle() =>
+      throw UnimplementedError('live view fake does not free object handles');
+
+  @override
   Future<TransactionResult> setProperty(int code, Object value) =>
       throw UnimplementedError('live view fake does not write properties');
+
+  @override
+  Future<TransactionResult> setContentsTransferMode({
+    int mode = 0,
+    int selectType = 2,
+    int additionalInfo = 0,
+  }) async =>
+      TransactionResult(
+        transactionId: 0,
+        responseCode: ResponseCode.ok,
+        params: const <int>[],
+        data: Uint8List(0),
+      );
 
   @override
   Future<int> refreshProperties({bool changesOnly = true}) async {
@@ -223,6 +247,33 @@ void main() {
       expect(controller.status.batteryLabel, '50%');
     });
 
+    test('camera-side keep-alive refreshes properties and reads 0xD296',
+        () async {
+      final session = _FakeSession(properties: _propsWithAlwaysConnected(0));
+      final controller = LiveViewController(
+        sessionOpener: (host, port, store, log) async => session,
+        guidStore: MemoryGuidStore(),
+        frameInterval: const Duration(milliseconds: 5),
+        keepAliveInterval: const Duration(milliseconds: 20),
+      );
+      addTearDown(controller.dispose);
+      await controller.open(host: '192.168.122.1');
+      await _settle(100);
+      expect(session.refreshCalls, greaterThan(0));
+      expect(controller.alwaysConnected, isTrue);
+      expect(controller.logs.any((l) => l.contains('常时连接')), isTrue);
+
+      session.setProperties(_propsWithAlwaysConnected(1));
+      await _settle(100);
+      expect(controller.alwaysConnected, isFalse);
+      expect(controller.logs.any((l) => l.contains('未开启')), isTrue);
+
+      await controller.close();
+      final callsAtClose = session.refreshCalls;
+      await _settle(100);
+      expect(session.refreshCalls, callsAtClose);
+    });
+
     test('pause stops polling and resume restarts it without losing live',
         () async {
       final session = _FakeSession();
@@ -247,6 +298,43 @@ void main() {
       expect(session.getObjectCalls, greaterThan(callsAtPause));
       // Single loop: ~6 calls per 30ms at 5ms interval, not double that.
       expect(session.getObjectCalls - callsAtPause, lessThan(12));
+    });
+
+    test('runWithPollingPaused 独占命令通道：保活与 0xC203 刷新均让路', () async {
+      final session = _FakeSession();
+      final controller = LiveViewController(
+        sessionOpener: (host, port, store, log) async => session,
+        guidStore: MemoryGuidStore(),
+        frameInterval: const Duration(milliseconds: 5),
+        keepAliveInterval: const Duration(milliseconds: 30),
+      );
+      addTearDown(controller.dispose);
+      await controller.open(host: '192.168.122.1');
+      await _settle(10);
+      final before = session.refreshCalls;
+
+      await controller.runWithPollingPaused(() async {
+        // 两轮保活周期 + 事件驱动的 0x9209 刷新都必须被抑制。
+        await _settle(70);
+        session.emitEvent(0xC203);
+        await _settle(10);
+        expect(
+          session.refreshCalls,
+          before,
+          reason: '拍摄期间不得与快门事务争用命令通道',
+        );
+      });
+
+      await _settle(5);
+      expect(
+        session.refreshCalls,
+        before + 1,
+        reason: '独占结束后补一次属性刷新，消费延迟的事件',
+      );
+    });
+
+    test('socketSessionOpener 默认使用 A7C 2.03 实测的 OpenSession(1)', () {
+      expect(kDefaultSocketSessionMode, SessionMode.ptp);
     });
 
     test('opener failure surfaces error and leaves controller closed',
@@ -280,6 +368,30 @@ void main() {
       expect(controller.isLive, isFalse);
       expect(controller.error, contains('取景轮询已停止'));
       expect(controller.error, contains('0x2009'));
+    });
+
+    test('reopens the PTP session after the camera link comes back', () async {
+      final broken = _FakeSession(responseCode: 0x2009);
+      final healthy = _FakeSession();
+      var opens = 0;
+      final controller = LiveViewController(
+        sessionOpener: (host, port, store, log) async {
+          opens++;
+          return opens == 1 ? broken : healthy;
+        },
+        guidStore: MemoryGuidStore(),
+        frameInterval: const Duration(milliseconds: 2),
+        maxConsecutiveErrors: 2,
+      );
+      addTearDown(controller.dispose);
+      await controller.open(host: '192.168.122.1');
+      await _settle(60);
+      expect(controller.isLive, isFalse);
+
+      // First recovery attempt is scheduled 500ms after the fatal error.
+      await _settle(700);
+      expect(opens, greaterThanOrEqualTo(2));
+      expect(controller.isLive, isTrue);
     });
   });
 

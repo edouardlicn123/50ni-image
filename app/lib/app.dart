@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:phonekit/phonekit.dart';
 
-import 'features/connect/connect_page.dart';
+import 'home_shell.dart';
 
 /// Root widget: wires phonekit's theme and locale controllers into MaterialApp.
 class FiftyNiApp extends StatelessWidget {
@@ -24,7 +24,7 @@ class FiftyNiApp extends StatelessWidget {
               locale: locale,
               supportedLocales: L10n.supportedLocales,
               localizationsDelegates: L10n.delegates,
-              home: ConnectPage(probeOnStart: probeOnStart),
+              home: HomeShell(probeOnStart: probeOnStart),
             );
           },
         );

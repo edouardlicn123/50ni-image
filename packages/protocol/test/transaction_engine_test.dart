@@ -182,6 +182,43 @@ void main() {
       expect(next.transactionId, 2);
     });
 
+    test('ignores late frames from an earlier timed-out transaction', () async {
+      final camera = _FakeCamera(onRequest: (req, cam) {
+        if (req.transactionId == 2) {
+          // A timed-out tid=1 transaction finally answers during tid=2.
+          cam.send(
+            PacketType.startData,
+            StartDataPacket(transactionId: 1, totalDataLength: 3).encode(),
+          );
+          cam.send(
+            PacketType.data,
+            DataPacket(
+                    transactionId: 1, data: Uint8List.fromList(<int>[9, 9, 9]))
+                .encode(),
+          );
+          cam.send(
+            PacketType.operationResponse,
+            OperationResponse(
+                    responseCode: 0x2001, transactionId: 1)
+                .encode(includeDataPhase: false),
+          );
+        }
+        cam.respond(req);
+      });
+      final logs = <String>[];
+      final engine = await _open(camera, logs: logs);
+
+      expect((await engine.execute(opCode: 0x1002)).transactionId, 1);
+      final second = await engine.execute(opCode: 0x1009);
+
+      expect(second.isOk, isTrue);
+      expect(second.transactionId, 2);
+      expect(second.data, isEmpty);
+      expect(second.declaredDataLength, isNull);
+      expect(logs.any((l) => l.contains('忽略迟到的旧事务响应')), isTrue);
+      expect(logs.any((l) => l.contains('忽略迟到的旧事务数据帧')), isTrue);
+    });
+
     test('rejects a response with a mismatched tid', () async {
       final camera = _FakeCamera(
         onRequest: (req, cam) => cam.respond(req, tid: req.transactionId + 9),

@@ -35,4 +35,23 @@ abstract class CaptureSession {
 
   /// `GetPartialObject (0x101B)`.
   Future<TransactionResult> getPartialObject(int handle, int offset, int size);
+
+  /// `SDIO_FreeObjectHandle (0x920C)`: releases the temporary PostView object
+  /// handle after a preview has been downloaded, so the camera can expose the
+  /// next shot's preview. Official PostViewStream issues this unconditionally
+  /// after a completed (or cancelled) preview transfer.
+  Future<TransactionResult> freeObjectHandle();
+
+  /// `SDIO_SetContentsTransferMode (0x9212)`: switches the camera's
+  /// content transfer mode.
+  ///
+  /// Content transfer mode puts the body into "importing images from the
+  /// connected device" and **disables the shutter release**, so a session
+  /// that only wants to shoot must keep it off. [mode] `0` closes it,
+  /// `1` opens it.
+  Future<TransactionResult> setContentsTransferMode({
+    int mode = 0,
+    int selectType = 2,
+    int additionalInfo = 0,
+  });
 }

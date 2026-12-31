@@ -8,11 +8,33 @@ abstract class NetworkBridge {
   Future<bool> hasNetworkPermissions();
   Future<bool> requestNetworkPermissions();
   Future<bool> bindCurrentWifiNetwork();
-  Future<bool> requestCameraNetwork({
+  Future<CameraNetworkJoinOutcome> requestCameraNetwork({
     required String ssid,
     String? password,
-    int timeoutMs = 20000,
+    int timeoutMs = 60000,
   });
+
+  /// One-time, user-initiated registration of a camera hotspot as a system
+  /// saved network (opens a settings screen, not a per-tap confirmation).
+  /// One-time system registration of a camera hotspot. Kept for reference;
+  /// the connection UI no longer calls it.
+  Future<bool> openWifiAddNetworks({
+    required String ssid,
+    String? password,
+  });
+
+  /// The SSID the phone is currently connected to, or `null` when unknown.
+  Future<String?> currentWifiSsid();
+
+  /// SSIDs whose camera password this app remembers.
+  ///
+  /// Used as a fallback when the Wi-Fi scan cache does not list the camera
+  /// hotspot, so the app can still try a known SSID right away.
+  Future<List<String>> listRememberedSsids();
+
+  /// BSSID of the camera access point seen during the last successful join.
+  Future<String?> cameraBssid();
+
   Future<bool> unbindProcessNetwork();
   Future<bool> acquireMulticastLock();
   Future<bool> releaseMulticastLock();
@@ -47,16 +69,33 @@ class CameraPlatformBridge implements NetworkBridge {
       CameraPlatform.bindCurrentWifiNetwork();
 
   @override
-  Future<bool> requestCameraNetwork({
+  Future<CameraNetworkJoinOutcome> requestCameraNetwork({
     required String ssid,
     String? password,
-    int timeoutMs = 20000,
+    int timeoutMs = 60000,
   }) =>
       CameraPlatform.requestCameraNetwork(
         ssid: ssid,
         password: password,
         timeoutMs: timeoutMs,
       );
+
+  @override
+  Future<bool> openWifiAddNetworks({
+    required String ssid,
+    String? password,
+  }) =>
+      CameraPlatform.openWifiAddNetworks(ssid: ssid, password: password);
+
+  @override
+  Future<String?> currentWifiSsid() => CameraPlatform.getCurrentWifiSsid();
+
+  @override
+  Future<List<String>> listRememberedSsids() =>
+      CameraPlatform.listRememberedSsids();
+
+  @override
+  Future<String?> cameraBssid() => CameraPlatform.cameraBssid();
 
   @override
   Future<bool> unbindProcessNetwork() => CameraPlatform.unbindProcessNetwork();

@@ -25,6 +25,7 @@ abstract final class SdioOperationCode {
   static const int sdioSetExtDevicePropValue = 0x9205;
   static const int sdioControlDevice = 0x9207;
   static const int sdioGetAllExtDevicePropInfo = 0x9209;
+  static const int sdioFreeObjectHandle = 0x920C;
   static const int sdioOpenSession = 0x9210;
   static const int sdioSetContentsTransferMode = 0x9212;
 }

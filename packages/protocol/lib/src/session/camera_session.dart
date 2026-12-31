@@ -411,6 +411,15 @@ class CameraSession implements CaptureSession {
     }
   }
 
+  /// `SDIO_FreeObjectHandle (0x920C)`: releases the temporary PostView object
+  /// handle so the camera can prepare the next shot's preview.
+  @override
+  Future<TransactionResult> freeObjectHandle() => executeRaw(
+        opCode: SdioOperationCode.sdioFreeObjectHandle,
+        params: const <int>[],
+        label: 'SDIO_FreeObjectHandle(0x920C)',
+      );
+
   /// `DeleteObject (0x100B)`: asks the camera to delete [handle].
   ///
   /// Returns the raw response so callers can distinguish `OK` from
@@ -526,9 +535,14 @@ class CameraSession implements CaptureSession {
 
   /// `SDIO_SetContentsTransferMode (0x9212)`: switches the MTP content
   /// transfer mode on (`mode=1`) or off (`mode=0`).
+  ///
+  /// Content transfer mode makes the body show "importing images from the
+  /// connected device" and disables the shutter release, so a shooting
+  /// session must keep it off.
+  @override
   Future<TransactionResult> setContentsTransferMode({
-    int mode = 1,
-    int selectType = 1,
+    int mode = 0,
+    int selectType = 2,
     int additionalInfo = 0,
   }) {
     return executeRaw(

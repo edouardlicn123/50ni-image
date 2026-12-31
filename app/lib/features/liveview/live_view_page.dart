@@ -90,7 +90,11 @@ class _LiveViewPageState extends State<LiveViewPage>
     if (_capture?.session == session) return;
     _disposeCapture();
     final factory = widget.captureControllerFactory ??
-        (CaptureSession s) => CaptureController(s);
+        (CaptureSession s) => CaptureController(
+              s,
+              runExclusive: _controller.runWithPollingPaused,
+              onCaptureLog: _controller.addLog,
+            );
     final capture = factory(session);
     capture.addListener(_onCaptureChanged);
     _capture = capture;
@@ -301,27 +305,48 @@ class _CaptureBar extends StatelessWidget {
               if (message != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Icon(
-                        failed ? Icons.error_outline : Icons.info_outline,
-                        size: 16,
-                        color: failed
-                            ? theme.colorScheme.error
-                            : theme.colorScheme.primary,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          message,
-                          key: const ValueKey<String>('capture-message'),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: failed ? theme.colorScheme.error : null,
+                      Row(
+                        children: <Widget>[
+                          Icon(
+                            failed ? Icons.error_outline : Icons.info_outline,
+                            size: 16,
+                            color: failed
+                                ? theme.colorScheme.error
+                                : theme.colorScheme.primary,
                           ),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              message,
+                              key: const ValueKey<String>('capture-message'),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: failed ? theme.colorScheme.error : null,
+                              ),
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
+                      // On Honor ROMs stdout diagnostics are swallowed; show
+                      // the last [cap] line on failures so the user can report
+                      // the exact camera-side state from the screen.
+                      if (failed && capture.captureLogs.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 22, top: 2),
+                          child: Text(
+                            capture.captureLogs.last,
+                            key: const ValueKey<String>('capture-diagnostic'),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                     ],
                   ),
                 ),

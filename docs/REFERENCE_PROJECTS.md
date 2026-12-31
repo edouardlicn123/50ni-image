@@ -2,7 +2,7 @@
 
 > 状态：调研记录 v1（2026-12-29）
 > 范围：与本项目（50ni-image，Apache-2.0）主题相近的公开项目。**只借思路、协议事实与工程经验，不拷贝代码**——前三个项目均为 GPL-3.0，与本项目许可证不兼容；sevensee 仓库无源码、无许可证（仅公开文档）。均与 Sony 官方无关。
-> 相关文档：[A7C_CAPABILITY.md](A7C_CAPABILITY.md)、[spec/README.md](spec/README.md)、[../devdocs/PROGRESS.md](../devdocs/PROGRESS.md)；逐文件行号级代码地图见 [../devdocs/design/04-reference-code-map.md](../devdocs/design/04-reference-code-map.md)（内部文档，只读检查浅克隆）
+> 相关文档：[A7C_CAPABILITY.md](A7C_CAPABILITY.md)、[../devdocs/PROGRESS.md](../devdocs/PROGRESS.md)；**协议规格已迁出**至 `G:\git\sony-camera-protocol`（先读其 `INDEX.md`，见 [../AGENTS.md](../AGENTS.md) §7.3）；逐文件行号级代码地图见 [../devdocs/design/04-reference-code-map.md](../devdocs/design/04-reference-code-map.md)（内部文档，只读检查浅克隆）
 
 ## 0. 总览
 
@@ -185,6 +185,6 @@
 
 - SonyCompanion、a7c_custom_lut、a7c-lut-studio 均为 **GPL-3.0**；本项目为 **Apache-2.0**。**不复制任何源码、资源或注释文本**；只记录公开的协议事实（操作码、字段布局、时序）与工程思路，并由本项目独立实现。
 - sevensee 仓库**无源码、无许可证**：只可引用其公开文档中的产品自述并标「第三方自述，未复核」；不复制其文档、截图或安装包。
-- 引用协议事实时在 `docs/spec/` 标注来源与核实状态（「公开开源项目实测，某机型」≠「A7C 已实测」）；未在 A7C 验证的一律写「待实测」。
+- 引用协议事实时在 `G:\git\sony-camera-protocol` 的对应功能域文档标注来源与核实状态（「公开开源项目实测，某机型」≠「A7C 已实测」）；未在 A7C 验证的一律写「待实测」。原 `docs/spec/` 已迁出，见 `AGENTS.md` §7.3。
 - 固件级改造内容（模组、内存补丁、固件符号与偏移、第三方固件运行库）不进入本仓库任何文档与代码。
 - 上游文字/数据如需引用，只做事实转述，不整段摘抄。
